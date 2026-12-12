@@ -12,6 +12,8 @@ namespace Parm
 {
 void set_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value);
 void set_parm_no_wait(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value);
+bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, int index = -1);
+bool set_ramp_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, const godot::Array &stops);
 void remove_multiparm_instance(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position);
 void insert_multiparm_instance(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position);
 

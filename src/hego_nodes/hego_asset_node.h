@@ -42,6 +42,8 @@ public:
 	godot::Ref<HEGoTask> cook();
 	godot::Ref<HEGoTask> set_parm(godot::String parm_name, godot::Variant value);
 	godot::Ref<HEGoTask> set_parms_batch(godot::Dictionary parms);
+	godot::Ref<HEGoTask> revert_parm_to_default(godot::String parm_name, int index = -1);
+	godot::Ref<HEGoTask> set_ramp_parm(godot::String parm_name, godot::Array stops);
 	godot::Ref<HEGoTask> set_preset(godot::PackedByteArray preset);
 	godot::Ref<HEGoTask> get_preset();
 	godot::Ref<HEGoTask> insert_multiparm_instance(int parm_id, int index);

@@ -80,7 +80,9 @@ godot::Dictionary build_parm_dict(const ParmBatchData &batch, int parm_index)
 	parm_dict["ui_min"] = parm.UIMin;
 	parm_dict["ui_max"] = parm.UIMax;
 	parm_dict["choice_list_type"] = static_cast<int>(parm.choiceListType);
+	parm_dict["use_menu_item_token_as_value"] = static_cast<bool>(parm.useMenuItemTokenAsValue);
 	parm_dict["ramp_type"] = static_cast<int>(parm.rampType);
+	parm_dict["is_logarithmic"] = (parm.scriptType == HAPI_PRM_SCRIPT_TYPE_FLOAT_LOG || parm.scriptType == HAPI_PRM_SCRIPT_TYPE_INT_LOG);
 	parm_dict["is_child_of_multiparm"] = static_cast<bool>(parm.isChildOfMultiParm);
 	parm_dict["instance_num"] = parm.instanceNum;
 
@@ -133,7 +135,7 @@ godot::Dictionary build_parm_dict(const ParmBatchData &batch, int parm_index)
 		}
 		parm_dict["values"] = values;
 	}
-	else if (parm.type >= HAPI_PARMTYPE_STRING_START && parm.type <= HAPI_PARMTYPE_STRING_END)
+	else if ((parm.type >= HAPI_PARMTYPE_STRING_START && parm.type <= HAPI_PARMTYPE_STRING_END) || parm.type == HAPI_PARMTYPE_PATH_FILE_DIR)
 	{
 		godot::Array values;
 		if (parm.size > 0 && parm.stringValuesIndex >= 0 &&

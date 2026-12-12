@@ -463,6 +463,42 @@ godot::Ref<HEGoTask> HEGoAssetNode::get_parms_dict()
 	});
 }
 
+godot::Ref<HEGoTask> HEGoAssetNode::revert_parm_to_default(godot::String parm_name, int index)
+{
+	if (get_id() < 0)
+	{
+		return make_failed("Cannot revert parameter - HDA not instantiated or license issue", "Revert parm " + parm_name);
+	}
+
+	HAPI_NodeId nid = node_id;
+	return submit_failable("Revert parm " + parm_name, nid, [nid, parm_name, index](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+		if (!HEGo::Util::Parm::revert_parm_to_default(mgr, nid, parm_name, index))
+		{
+			fail(task, "Failed to revert parameter '" + parm_name + "' to default.");
+			return false;
+		}
+		return true;
+	});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::set_ramp_parm(godot::String parm_name, godot::Array stops)
+{
+	if (get_id() < 0)
+	{
+		return make_failed("Cannot set ramp parameter - HDA not instantiated or license issue", "Set ramp " + parm_name);
+	}
+
+	HAPI_NodeId nid = node_id;
+	return submit_failable("Set ramp " + parm_name, nid, [nid, parm_name, stops](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+		if (!HEGo::Util::Parm::set_ramp_parm(mgr, nid, parm_name, stops))
+		{
+			fail(task, "Failed to set ramp parameter '" + parm_name + "'.");
+			return false;
+		}
+		return true;
+	});
+}
+
 godot::Ref<HEGoTask> HEGoAssetNode::get_input_names()
 {
 	if (get_id() < 0)
@@ -749,6 +785,8 @@ void HEGoAssetNode::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("destroy_node"), &HEGoAssetNode::destroy_node);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parm", "parm_name", "value"), &HEGoAssetNode::set_parm);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parms_batch", "parms"), &HEGoAssetNode::set_parms_batch);
+	godot::ClassDB::bind_method(godot::D_METHOD("revert_parm_to_default", "parm_name", "index"), &HEGoAssetNode::revert_parm_to_default, DEFVAL(-1));
+	godot::ClassDB::bind_method(godot::D_METHOD("set_ramp_parm", "parm_name", "stops"), &HEGoAssetNode::set_ramp_parm);
 	godot::ClassDB::bind_method(godot::D_METHOD("insert_multiparm_instance", "parm_id", "index"), &HEGoAssetNode::insert_multiparm_instance);
 	godot::ClassDB::bind_method(godot::D_METHOD("remove_multiparm_instance", "parm_id", "index"), &HEGoAssetNode::remove_multiparm_instance);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_preset"), &HEGoAssetNode::get_preset);

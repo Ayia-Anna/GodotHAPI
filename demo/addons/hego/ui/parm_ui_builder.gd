@@ -4,9 +4,16 @@ extends RefCounted
 
 ## Builds parameter editor widgets for an [HEGoAssetNode] from HAPI parameter dictionaries.
 ##
-## Extracted from [code]hda_tab.gd[/code] so parameter widget factories (Choice, Color, Ramp,
-## File, FolderList, Separator, etc.) can grow independently without turning the bottom panel
-## coordinator into a monolith.
+## Supports the full Houdini HAPI parameter set:
+## - Int / Float (1..4 tuples), Toggle, Button, String
+## - Choice Menus (Int/String/Mini/Replace) & ButtonStrip / IconStrip
+## - Color (RGB / RGBA)
+## - File / Geo / Image / Directory pickers
+## - Operator Path (Node)
+## - Float Ramp & Color Ramp (with live previews & batched atomic updates)
+## - FolderList (TabContainer), Radio FolderList (OptionButton), Collapsible/Simple Folders
+## - Label, Separator, JoinNext horizontal rows
+## - Disabled state, Tooltip, LabelNone, and right-click Reset to Default
 
 ## Represents a Parm Type from Houdini (mirrors HAPI_ParmType).
 enum HEGoParmType {
@@ -28,6 +35,15 @@ enum HEGoParmType {
 	SEPARATOR = 15,
 	PATH_FILE_DIR = 16,
 }
+
+## Mirrors HAPI_PrmScriptType values needed for specialized widgets.
+const SCRIPT_TYPE_BUTTONSTRIP := 41
+const SCRIPT_TYPE_ICONSTRIP := 42
+const SCRIPT_TYPE_GROUPCOLLAPSIBLE := 1001
+
+## Mirrors HAPI_RampType.
+const RAMP_TYPE_FLOAT := 0
+const RAMP_TYPE_COLOR := 1
 
 const PARM_UI_SCENES := {
 	HEGoParmType.INT: [
@@ -53,7 +69,7 @@ const PARM_UI_SCENES := {
 }
 
 ## Optional custom widget factories keyed by HAPI_ParmType, allowing future or user-defined
-## parameter controls to override or extend the default scenes cleanly.
+## parameter controls to override or extend the default controls cleanly.
 var _custom_factories: Dictionary = {}
 
 
@@ -61,10 +77,40 @@ func register_factory(parm_type: int, factory: Callable) -> void:
 	_custom_factories[parm_type] = factory
 
 
+## Builds an ordered list of parameters under [param parent], honoring [code]join_next[/code]
+## by grouping joined consecutive parameters into shared [HBoxContainer] rows.
+## Optional [param add_fn] (signature [code](parm_dict, target_parent, asset)[/code]) allows
+## subclasses like test stubs to intercept single-parameter widget creation.
+func build_parm_list(parms: Array, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary, add_fn := Callable()) -> void:
+	var active_join_row: HBoxContainer = null
+	for entry in parms:
+		if not (entry is Dictionary):
+			continue
+		if not bool(entry.get("visible", true)):
+			continue
+		var join_next := bool(entry.get("join_next", false))
+		var target_parent: Control = parent
+		if join_next:
+			if active_join_row == null:
+				active_join_row = HBoxContainer.new()
+				active_join_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				parent.add_child(active_join_row)
+			target_parent = active_join_row
+		elif active_join_row != null:
+			target_parent = active_join_row
+			active_join_row = null
+		if add_fn.is_valid():
+			add_fn.call(entry, target_parent, asset)
+		else:
+			add_parm_ui(entry, target_parent, asset, callbacks)
+
+
 ## Builds the widget for one parameter of [param asset] under [param parent].
 ##
-## [param callbacks] carries Callables for:
+## [param callbacks] carries optional Callables for:
 ## - [code]on_value_changed(name, value, asset)[/code]
+## - [code]on_ramp_changed(name, stops, asset)[/code]
+## - [code]on_revert_parm(name, asset)[/code]
 ## - [code]on_multiparm_count_changed(value, parm_dict, asset)[/code]
 ## - [code]on_insert_multiparm(id, index, asset)[/code]
 ## - [code]on_remove_multiparm(id, index, asset)[/code]
@@ -77,19 +123,63 @@ func add_parm_ui(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, c
 			custom_factory.call(parm_dict, parent, asset, callbacks, self)
 			return
 
+	# Containers
+	if parm_type == HEGoParmType.FOLDERLIST or parm_type == HEGoParmType.FOLDERLIST_RADIO:
+		_handle_folder_list_parm(parm_dict, parent, asset, callbacks)
+		return
 	if parm_type == HEGoParmType.FOLDER:
 		_handle_folder_parm(parm_dict, parent, asset, callbacks)
 		return
-	elif parm_type == HEGoParmType.MULTIPARM:
+	if parm_type == HEGoParmType.MULTIPARM:
+		var ramp_type: int = int(parm_dict.get("ramp_type", -1))
+		if ramp_type == RAMP_TYPE_FLOAT or ramp_type == RAMP_TYPE_COLOR:
+			_handle_ramp_parm(parm_dict, parent, asset, callbacks)
+			return
 		_handle_multiparm_parm(parm_dict, parent, asset, callbacks)
 		return
 
+	# Non-value layout controls
+	if parm_type == HEGoParmType.LABEL:
+		var lbl := HEGoLabelParmUI.new()
+		parent.add_child(lbl)
+		lbl.setup(parm_dict)
+		return
+	if parm_type == HEGoParmType.SEPARATOR:
+		var sep := HEGoSeparatorParmUI.new()
+		parent.add_child(sep)
+		sep.setup(parm_dict)
+		return
+
+	# Choice lists & ButtonStrip / IconStrip override default Int/String/Button widgets
+	var choices: Array = parm_dict.get("choices", [])
+	var choice_list_type: int = int(parm_dict.get("choice_list_type", 0))
+	var script_type: int = int(parm_dict.get("script_type", -1))
+	if not choices.is_empty() and choice_list_type != 0:
+		var choice_ui: Control = HEGoButtonStripParmUI.new() \
+			if script_type in [SCRIPT_TYPE_BUTTONSTRIP, SCRIPT_TYPE_ICONSTRIP] \
+			else HEGoChoiceParmUI.new()
+		_setup_common_parm(choice_ui, parm_dict, parent, asset, callbacks)
+		return
+
+	# Native programmatic widgets for Color, File/Dir, and Operator Path
 	var parm_ui := create_parm_ui(parm_type, int(parm_dict.get("size", 1)))
 	if parm_ui != null:
 		_setup_common_parm(parm_ui, parm_dict, parent, asset, callbacks)
 
 
 func create_parm_ui(parm_type: int, size: int) -> Control:
+	match parm_type:
+		HEGoParmType.COLOR:
+			return HEGoColorParmUI.new()
+		HEGoParmType.PATH_FILE, HEGoParmType.PATH_FILE_GEO, HEGoParmType.PATH_FILE_IMAGE, HEGoParmType.PATH_FILE_DIR:
+			return HEGoFileParmUI.new()
+		HEGoParmType.NODE:
+			return HEGoNodeParmUI.new()
+		HEGoParmType.LABEL:
+			return HEGoLabelParmUI.new()
+		HEGoParmType.SEPARATOR:
+			return HEGoSeparatorParmUI.new()
+
 	if not PARM_UI_SCENES.has(parm_type):
 		return null
 
@@ -102,18 +192,88 @@ func create_parm_ui(parm_type: int, size: int) -> Control:
 
 
 func _setup_common_parm(parm_ui: Control, parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
+	parm_ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(parm_ui)
 	parm_ui.setup(parm_dict)
+
 	var help_text := str(parm_dict.get("help", ""))
 	if not help_text.is_empty() and parm_ui.tooltip_text.is_empty():
 		parm_ui.tooltip_text = help_text
+
+	if bool(parm_dict.get("label_none", false)):
+		_hide_leading_label(parm_ui)
+
+	if bool(parm_dict.get("disabled", false)):
+		_apply_disabled_recursive(parm_ui, true)
+
 	if parm_ui.has_signal("value_changed") and callbacks.has("on_value_changed"):
 		var cb: Callable = callbacks["on_value_changed"]
 		if cb.is_valid():
 			parm_ui.value_changed.connect(cb.bind(asset))
 
+	if callbacks.has("on_revert_parm"):
+		var revert_cb: Callable = callbacks["on_revert_parm"]
+		var parm_name := str(parm_dict.get("name", ""))
+		if revert_cb.is_valid() and not parm_name.is_empty():
+			_attach_reset_context_menu(parm_ui, parm_name, asset, revert_cb)
+
+
+func _handle_ramp_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
+	var ramp_ui := HEGoRampParmUI.new()
+	parent.add_child(ramp_ui)
+	ramp_ui.setup(parm_dict)
+	if callbacks.has("on_ramp_changed"):
+		var cb: Callable = callbacks["on_ramp_changed"]
+		if cb.is_valid():
+			ramp_ui.ramp_changed.connect(cb.bind(asset))
+	if callbacks.has("on_revert_parm"):
+		var revert_cb: Callable = callbacks["on_revert_parm"]
+		var parm_name := str(parm_dict.get("name", ""))
+		if revert_cb.is_valid() and not parm_name.is_empty():
+			_attach_reset_context_menu(ramp_ui, parm_name, asset, revert_cb)
+
+
+func _handle_folder_list_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
+	var folder_list_ui := HEGoFolderListParmUI.new()
+	parent.add_child(folder_list_ui)
+	folder_list_ui.setup(parm_dict)
+	if callbacks.has("on_value_changed"):
+		var cb: Callable = callbacks["on_value_changed"]
+		if cb.is_valid():
+			folder_list_ui.value_changed.connect(cb.bind(asset))
+
+	for child in parm_dict.get("children", []):
+		if not (child is Dictionary) or not bool(child.get("visible", true)):
+			continue
+		var page := folder_list_ui.add_folder_page(str(child.get("label", child.get("name", "Tab"))))
+		build_parm_list(child.get("children", []), page, asset, callbacks)
+
+	folder_list_ui.select_initial_page()
+
 
 func _handle_folder_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
+	var script_type: int = int(parm_dict.get("script_type", -1))
+	if script_type == SCRIPT_TYPE_GROUPCOLLAPSIBLE:
+		var wrapper := VBoxContainer.new()
+		wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var toggle_btn := Button.new()
+		toggle_btn.text = "v " + str(parm_dict.get("label", "Folder"))
+		toggle_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		toggle_btn.toggle_mode = true
+		toggle_btn.button_pressed = true
+		var content := VBoxContainer.new()
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := str(parm_dict.get("label", "Folder"))
+		toggle_btn.toggled.connect(func(open: bool) -> void:
+			content.visible = open
+			toggle_btn.text = ("v " if open else "> ") + title
+		)
+		wrapper.add_child(toggle_btn)
+		wrapper.add_child(content)
+		parent.add_child(wrapper)
+		build_parm_list(parm_dict.get("children", []), content, asset, callbacks)
+		return
+
 	var parm_ui: Control = PARM_UI_SCENES[HEGoParmType.FOLDER][0].instantiate()
 	parent.add_child(parm_ui)
 	parm_ui.setup(parm_dict)
@@ -121,8 +281,7 @@ func _handle_folder_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAsse
 		var cb: Callable = callbacks["on_value_changed"]
 		if cb.is_valid():
 			parm_ui.value_changed.connect(cb.bind(asset))
-	for child in parm_dict.get("children", []):
-		add_parm_ui(child, parm_ui.get_container(), asset, callbacks)
+	build_parm_list(parm_dict.get("children", []), parm_ui.get_container(), asset, callbacks)
 
 
 func _handle_multiparm_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
@@ -156,7 +315,50 @@ func _handle_multiparm_parm(parm_dict: Dictionary, parent: Control, asset: HEGoA
 			multiparm_instance_ui.remove_instance.connect(remove_cb.bind(asset))
 
 	for instance in parm_dict.get("instances", []):
-		for instance_parm_dict in instance:
-			var instance_index: int = int(instance_parm_dict.get("instance_num", 0))
-			if instance_index >= 0 and instance_index < instance_containers.size() and instance_containers[instance_index] != null:
-				add_parm_ui(instance_parm_dict, instance_containers[instance_index], asset, callbacks)
+		if not (instance is Array) or instance.is_empty():
+			continue
+		var instance_index: int = int(instance[0].get("instance_num", 0))
+		if instance_index >= 0 and instance_index < instance_containers.size() and instance_containers[instance_index] != null:
+			build_parm_list(instance, instance_containers[instance_index], asset, callbacks)
+
+
+static func _apply_disabled_recursive(node: Node, is_disabled: bool) -> void:
+	if node is BaseButton:
+		node.disabled = is_disabled
+	elif node is LineEdit:
+		node.editable = not is_disabled
+	elif node is TextEdit:
+		node.editable = not is_disabled
+	elif node is SpinBox:
+		node.editable = not is_disabled
+	elif node is Slider:
+		node.editable = not is_disabled
+	for child in node.get_children():
+		_apply_disabled_recursive(child, is_disabled)
+
+
+static func _hide_leading_label(parm_ui: Control) -> void:
+	var direct_lbl := parm_ui.get_node_or_null("Label") as Label
+	if direct_lbl != null:
+		direct_lbl.visible = false
+		return
+	var hbox_lbl := parm_ui.get_node_or_null("HBoxContainer/Label") as Label
+	if hbox_lbl != null:
+		hbox_lbl.visible = false
+
+
+static func _attach_reset_context_menu(parm_ui: Control, parm_name: String, asset: HEGoAssetNode, revert_cb: Callable) -> void:
+	parm_ui.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			var menu := PopupMenu.new()
+			menu.add_item("Reset '%s' to Default" % parm_name, 0)
+			menu.id_pressed.connect(func(_id: int) -> void:
+				revert_cb.call(parm_name, asset)
+				menu.queue_free()
+			)
+			menu.popup_hide.connect(menu.queue_free)
+			parm_ui.add_child(menu)
+			menu.position = Vector2i(parm_ui.get_screen_position() + event.position)
+			menu.popup()
+			parm_ui.accept_event()
+	)

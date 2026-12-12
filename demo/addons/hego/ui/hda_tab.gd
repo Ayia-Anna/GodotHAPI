@@ -395,8 +395,10 @@ func update_ui() -> void:
 		if not _is_rebuild_current(generation, selected_node):
 			return
 		if parm_dict and parm_dict.keys().size() != 0:
+			var ordered_parms := []
 			for key in parm_dict.keys():
-				add_parm_ui(parm_dict[key], container, asset)
+				ordered_parms.append(parm_dict[key])
+			parm_builder.build_parm_list(ordered_parms, container, asset, _parm_callbacks(), add_parm_ui)
 
 	await _build_input_rows(entries[0]["asset"], selected_node, generation)
 	if not _is_rebuild_current(generation, selected_node):
@@ -449,6 +451,8 @@ func _poll_highlight() -> void:
 func _parm_callbacks() -> Dictionary:
 	return {
 		"on_value_changed": _on_value_changed,
+		"on_ramp_changed": _on_ramp_changed,
+		"on_revert_parm": _on_revert_parm,
 		"on_multiparm_count_changed": _on_multiparm_instance_count_changed,
 		"on_insert_multiparm": _on_insert_multiparm_instance,
 		"on_remove_multiparm": _on_remove_multiparm_instance,
@@ -457,6 +461,19 @@ func _parm_callbacks() -> Dictionary:
 
 func add_parm_ui(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode) -> void:
 	parm_builder.add_parm_ui(parm_dict, parent, asset, _parm_callbacks())
+
+
+func _on_ramp_changed(parm_name: String, stops: Array, asset: HEGoAssetNode) -> void:
+	await _await_task(asset.set_ramp_parm(parm_name, stops))
+	if auto_recook_toggle.button_pressed:
+		await recook()
+
+
+func _on_revert_parm(parm_name: String, asset: HEGoAssetNode) -> void:
+	await _await_task(asset.revert_parm_to_default(parm_name))
+	if auto_recook_toggle.button_pressed:
+		await recook()
+	await update_ui()
 
 
 func _on_multiparm_instance_count_changed(value: int, parm_dict: Dictionary, asset: HEGoAssetNode) -> void:

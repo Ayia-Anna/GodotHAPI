@@ -4,7 +4,13 @@
 #include "util/hego_util.h"
 #include "util/log/log.h"
 
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+
+#include <algorithm>
+#include <unordered_map>
+#include <vector>
 
 namespace HEGo
 {
@@ -168,6 +174,154 @@ void set_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Strin
 void set_parm_no_wait(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value)
 {
 	set_parm_impl(session_mgr, node_id, parm_name, value, false);
+}
+
+bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, int index)
+{
+	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0 || parm_name.is_empty())
+	{
+		return false;
+	}
+
+	HAPI_Session *session = session_mgr->get_session();
+	const godot::CharString name_cs = parm_name.utf8();
+	HAPI_Result res = HAPI_RESULT_FAILURE;
+	if (index < 0)
+	{
+		res = HoudiniApi::RevertParmToDefaults(session, node_id, name_cs.get_data());
+	}
+	else
+	{
+		res = HoudiniApi::RevertParmToDefault(session, node_id, name_cs.get_data(), index);
+	}
+
+	if (res != HAPI_RESULT_SUCCESS)
+	{
+		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM,
+				"Failed to revert parameter '" + parm_name + "' to default: " + HEGo::Util::Hapi::get_last_error(session).c_str());
+		return false;
+	}
+
+	session_mgr->wait_for_ready();
+	return true;
+}
+
+bool set_ramp_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, const godot::Array &stops)
+{
+	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0 || parm_name.is_empty())
+	{
+		return false;
+	}
+
+	HAPI_Session *session = session_mgr->get_session();
+	const godot::CharString name_cs = parm_name.utf8();
+	const int stop_count = stops.size();
+
+	// 1. Resize the ramp multiparm to the target number of stops.
+	if (HoudiniApi::SetParmIntValue(session, node_id, name_cs.get_data(), 0, stop_count) != HAPI_RESULT_SUCCESS)
+	{
+		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM,
+				"Failed to set ramp stop count on '" + parm_name + "': " + HEGo::Util::Hapi::get_last_error(session).c_str());
+		return false;
+	}
+
+	if (stop_count <= 0)
+	{
+		session_mgr->wait_for_ready();
+		return true;
+	}
+
+	// 2. Query updated parameter infos so we write each stop's pos / value(or color) / interp
+	// directly by HAPI_ParmInfo indices regardless of naming conventions or start offset.
+	HAPI_ParmId ramp_parm_id = -1;
+	if (HoudiniApi::GetParmIdFromName(session, node_id, name_cs.get_data(), &ramp_parm_id) != HAPI_RESULT_SUCCESS || ramp_parm_id < 0)
+	{
+		return false;
+	}
+
+	HAPI_NodeInfo node_info;
+	if (HoudiniApi::GetNodeInfo(session, node_id, &node_info) != HAPI_RESULT_SUCCESS || node_info.parmCount <= 0)
+	{
+		return false;
+	}
+
+	std::vector<HAPI_ParmInfo> parm_infos(static_cast<size_t>(node_info.parmCount));
+	if (HoudiniApi::GetParameters(session, node_id, parm_infos.data(), 0, node_info.parmCount) != HAPI_RESULT_SUCCESS)
+	{
+		return false;
+	}
+
+	HAPI_ParmInfo ramp_info{};
+	bool found_ramp = false;
+	std::unordered_map<int, std::vector<const HAPI_ParmInfo *>> children_by_instance;
+	for (const HAPI_ParmInfo &p : parm_infos)
+	{
+		if (p.id == ramp_parm_id)
+		{
+			ramp_info = p;
+			found_ramp = true;
+		}
+		else if (p.parentId == ramp_parm_id)
+		{
+			children_by_instance[p.instanceNum].push_back(&p);
+		}
+	}
+
+	if (!found_ramp)
+	{
+		return false;
+	}
+
+	const bool is_color_ramp = (ramp_info.rampType == HAPI_RAMPTYPE_COLOR);
+	const int start_offset = ramp_info.instanceStartOffset;
+
+	for (int i = 0; i < stop_count; ++i)
+	{
+		const godot::Variant &stop_var = stops[i];
+		if (stop_var.get_type() != godot::Variant::DICTIONARY)
+		{
+			continue;
+		}
+		const godot::Dictionary stop = stop_var;
+		const int instance_num = start_offset + i;
+		auto it = children_by_instance.find(instance_num);
+		if (it == children_by_instance.end())
+		{
+			continue;
+		}
+
+		// Houdini ramp instance children arrive in order: [0]=pos (float), [1]=value/color (float/color), [2]=interp (int).
+		const auto &kids = it->second;
+		if (kids.size() >= 1 && stop.has("pos"))
+		{
+			const float pos = static_cast<float>(stop["pos"]);
+			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmFloatValues(session, node_id, &pos, kids[0]->floatValuesIndex, 1));
+		}
+		if (kids.size() >= 2 && stop.has("value"))
+		{
+			const godot::Variant val = stop["value"];
+			if (is_color_ramp || kids[1]->type == HAPI_PARMTYPE_COLOR || kids[1]->size >= 3)
+			{
+				godot::Color c = (val.get_type() == godot::Variant::COLOR) ? godot::Color(val) : godot::Color(1.0f, 1.0f, 1.0f);
+				const float rgb[4] = {c.r, c.g, c.b, c.a};
+				const int write_n = std::min(kids[1]->size > 0 ? kids[1]->size : 3, 4);
+				HOUDINI_CHECK_ERROR(HoudiniApi::SetParmFloatValues(session, node_id, rgb, kids[1]->floatValuesIndex, write_n));
+			}
+			else
+			{
+				const float fval = static_cast<float>(val);
+				HOUDINI_CHECK_ERROR(HoudiniApi::SetParmFloatValues(session, node_id, &fval, kids[1]->floatValuesIndex, 1));
+			}
+		}
+		if (kids.size() >= 3 && stop.has("interp"))
+		{
+			const int interp = static_cast<int>(stop["interp"]);
+			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmIntValues(session, node_id, &interp, kids[2]->intValuesIndex, 1));
+		}
+	}
+
+	session_mgr->wait_for_ready();
+	return true;
 }
 
 void remove_multiparm_instance(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position)
