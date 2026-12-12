@@ -3,27 +3,66 @@
 extends Node3D
 class_name HEGoNode3D
 
-## Brings a Houdini Digital Asset into a Godot scene.
+## Brings a Houdini Digital Asset (HDA) or Houdini geometry file ([code].bgeo[/code] /
+## [code].bgeo.sc[/code]) into a Godot scene.
 ##
-## Pick an HDA with [b]Select HDA[/b], set its parameters in the HEGo bottom panel, and
-## recook. Cooking instantiates the HDA in the running Houdini session, feeds it the nodes
-## wired up as inputs, cooks it, and turns the result into Godot nodes under a child called
-## [code]Outputs[/code].
+## Pick an HDA with [b]Select HDA[/b], drop an imported [HDAResource], or point directly
+## at an HDA file, Expanded HDA folder, or [code].bgeo.sc[/code] file. Cooking instantiates
+## the node in the running Houdini session, feeds it the nodes wired up as inputs, cooks it,
+## and turns the result into Godot nodes under a child called [code]Outputs[/code].
 ##
 ## This node handles the great majority of cases. When you want one that does something it
 ## does not - its own attributes, its own output nodes, several HDAs chained together -
-## write your own and use [HEGoAssetAgent], which is what this node uses. Read
-## [method cook] below first: it is the worked example, and there is nothing in it a script
-## of your own cannot do.
+## write your own and use [HEGoAssetAgent], which is what this node uses.
+
+## Emitted just before a cook begins (not emitted when cooking is paused or re-entrant).
+signal pre_cook
+## Emitted when a cook finishes, with [code]true[/code] on success and [code]false[/code] on failure.
+signal cooked(success: bool)
+## Emitted after [method reload_asset] reloads the HDA definition or geometry file from disk.
+signal reloaded
 
 ## Opens the HDA picker. The chosen operator is written to [member asset_name].
 @export_tool_button('Select HDA', "FileDialog") var select_hda_btn = _show_select_hda_dialog
 ## The asset definition name in Houdini, e.g. Sop/my_tool
-@export var asset_name: String
+@export var asset_name: String = ""
+## Optional imported HDA resource dragged from the FileSystem dock.
+@export var hda_resource: HDAResource:
+	set(value):
+		hda_resource = value
+		if value != null and not value.source_file.is_empty():
+			hda_file_path = value.source_file
+			sub_asset_index = value.sub_asset_index
+			load_from_memory = value.load_from_memory
+			geo_file_path = ""
+## Optional path to a [code].hda[/code]/[code].otl[/code] file or Expanded HDA directory.
+@export_file("*.hda", "*.hdalc", "*.hdanc", "*.otl", "*.otllc", "*.otlnc") var hda_file_path: String = ""
+## Which sub-asset inside a multi-asset HDA library to instantiate.
+@export var sub_asset_index: int = 0
+## When true, loads HDA bytes via memory so Windows does not lock the file on disk.
+@export var load_from_memory: bool = false
+## Optional path to a [code].bgeo[/code], [code].bgeo.sc[/code], or [code].geo[/code] file.
+## When set, this node loads the geometry file directly through [code]Sop/file[/code].
+@export_file("*.bgeo", "*.bgeo.sc", "*.geo") var geo_file_path: String = ""
 ## The HDA's parameters as a blob, so they survive a session restart and a scene reload.
 @export var parm_stash: PackedByteArray
 ## References to the Godot nodes wired into the HDA's inputs, one entry per input.
 @export var input_stash: Array
+
+@export_group("Cook Lifecycle")
+## Automatically recook when this node's transform changes in the scene.
+@export var cook_on_transform_change: bool = false:
+	set(value):
+		cook_on_transform_change = value
+		set_notify_transform(value)
+		if value and is_inside_tree():
+			_last_cooked_transform = global_transform
+## Delay before triggering an automatic transform-change cook, preventing cook spam while dragging.
+@export_range(0.0, 2.0, 0.05) var transform_cook_debounce_sec: float = 0.15
+## Allow an upstream [HEGoNode3D] listed via [member downstream_nodes] to trigger a recook here.
+@export var cook_on_upstream_cook: bool = true
+## Downstream [HEGoNode3D] nodes to recook automatically after this node finishes a successful cook.
+@export var downstream_nodes: Array[NodePath] = []
 
 ## Category this file logs under, shown in the session panel filter.
 const LOG_CATEGORY := "cook"
@@ -32,33 +71,107 @@ const LOG_CATEGORY := "cook"
 ## [HEGoAssetNode]; see [HEGoAssetAgent].
 var agent := HEGoAssetAgent.new(self)
 
+var _is_cooking: bool = false
+var _last_cooked_transform: Transform3D = Transform3D.IDENTITY
+var _transform_debounce_gen: int = 0
 
-# ─────────────────────────────────────────────
-# Cooking
-# ─────────────────────────────────────────────
 
-## Instantiates the HDA if needed, pushes inputs and parameters, cooks it and rebuilds the
-## [code]Outputs[/code] subtree from the result.
-func cook() -> void:
-	if asset_name.is_empty():
+func _ready() -> void:
+	if cook_on_transform_change:
+		set_notify_transform(true)
+		_last_cooked_transform = global_transform
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_on_transform_changed()
+
+
+func _on_transform_changed() -> void:
+	if not cook_on_transform_change or _is_cooking or not is_inside_tree():
+		return
+	var api := HEGoAPI.get_singleton()
+	if api == null or not api.is_session_active() or api.is_cooking_paused():
+		return
+	if global_transform == _last_cooked_transform:
 		return
 
+	_transform_debounce_gen += 1
+	var gen := _transform_debounce_gen
+	if transform_cook_debounce_sec <= 0.0:
+		call_deferred("cook")
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	await tree.create_timer(transform_cook_debounce_sec).timeout
+	if gen != _transform_debounce_gen or not is_inside_tree() or _is_cooking:
+		return
+	if global_transform != _last_cooked_transform:
+		await cook()
+
+
+## Resolves the active [HEGoAssetNode] from [member geo_file_path], [member hda_resource],
+## [member hda_file_path], or [member asset_name]. Returns null if none is configured.
+func _resolve_active_asset() -> HEGoAssetNode:
+	if not geo_file_path.is_empty():
+		return agent.asset_from_geo_file(geo_file_path)
+	if hda_resource != null and not hda_resource.source_file.is_empty():
+		return agent.asset_from_file(hda_resource.source_file, hda_resource.sub_asset_index, hda_resource.load_from_memory)
+	if not hda_file_path.is_empty():
+		return agent.asset_from_file(hda_file_path, sub_asset_index, load_from_memory)
+	if not asset_name.is_empty():
+		return agent.asset(asset_name)
+	return null
+
+
+# ─────────────────────────────────────────────
+# Cooking & Lifecycle
+# ─────────────────────────────────────────────
+
+## Instantiates the HDA (or geometry file) if needed, pushes inputs and parameters, cooks it
+## and rebuilds the [code]Outputs[/code] subtree from the result.
+func cook() -> void:
+	if _is_cooking:
+		return
+
+	var api := HEGoAPI.get_singleton()
+	if api != null and api.is_cooking_paused():
+		HEGoLog.get_singleton().info(LOG_CATEGORY, "Cooking is paused; skipping cook for " + name)
+		return
+
+	var asset := _resolve_active_asset()
+	if asset == null:
+		return
+
+	_is_cooking = true
+	pre_cook.emit()
+
 	var timings := HEGoCookTimings.new()
-	var asset := agent.asset(asset_name)
+	var is_geo_file := not asset.geo_file_path.is_empty()
 
 	timings.begin_phase()
-	if not await agent.instantiate(asset, parm_stash):
+	if not await agent.instantiate(asset, PackedByteArray() if is_geo_file else parm_stash):
 		HEGoLog.get_singleton().info(LOG_CATEGORY, timings.format_summary())
+		_is_cooking = false
+		cooked.emit(false)
 		return
 	timings.end_phase("instantiation")
 
-	timings.begin_phase()
-	await agent.sync_inputs(asset)
-	timings.end_phase("input_setup")
+	# Sync resolved operator name back from file-based HDAs so presets and inspector stay accurate.
+	if not is_geo_file and not asset.op_name.is_empty() and asset_name != asset.op_name:
+		asset_name = asset.op_name
+		if hda_resource != null:
+			hda_resource.cached_asset_names = asset.get_available_asset_names()
 
-	timings.begin_phase()
-	parm_stash = await agent.save_parameters(asset)
-	timings.end_phase("parm_stash")
+	if not is_geo_file:
+		timings.begin_phase()
+		await agent.sync_inputs(asset)
+		timings.end_phase("input_setup")
+
+		timings.begin_phase()
+		parm_stash = await agent.save_parameters(asset)
+		timings.end_phase("parm_stash")
 
 	timings.begin_phase()
 	var cook_result = await agent.task(asset.cook())
@@ -68,6 +181,8 @@ func cook() -> void:
 	if cook_result == null:
 		HEGoLog.get_singleton().error(LOG_CATEGORY, "Cook failed, leaving the previous output in place")
 		HEGoLog.get_singleton().info(LOG_CATEGORY, timings.format_summary())
+		_is_cooking = false
+		cooked.emit(false)
 		return
 
 	# Cleared only now the cook has succeeded, so a failure leaves the last result visible.
@@ -95,6 +210,58 @@ func cook() -> void:
 	if not skipped.is_empty():
 		HEGoLog.get_singleton().debug(LOG_CATEGORY, "Nothing to do for: " + ", ".join(skipped))
 	HEGoLog.get_singleton().info(LOG_CATEGORY, timings.format_summary())
+
+	if is_inside_tree():
+		_last_cooked_transform = global_transform
+
+	_is_cooking = false
+	cooked.emit(true)
+	await _cook_downstream_nodes()
+
+
+## Reloads the HDA definition (or [code].bgeo[/code] file) from disk, preserving parameter
+## values where possible, then recooks.
+func reload_asset(preserve_preset := true) -> void:
+	if _is_cooking:
+		return
+
+	var api := HEGoAPI.get_singleton()
+	if api != null and api.is_cooking_paused():
+		HEGoLog.get_singleton().info(LOG_CATEGORY, "Cooking is paused; skipping reload for " + name)
+		return
+
+	var asset := _resolve_active_asset()
+	if asset == null:
+		return
+
+	var ok := await agent.reload_asset(asset, preserve_preset)
+	if not ok:
+		return
+
+	if asset.geo_file_path.is_empty():
+		if not asset.op_name.is_empty():
+			asset_name = asset.op_name
+		parm_stash = await agent.save_parameters(asset)
+
+	reloaded.emit()
+	await cook()
+
+
+func _cook_downstream_nodes() -> void:
+	if downstream_nodes.is_empty() or not is_inside_tree():
+		return
+	for path in downstream_nodes:
+		if path.is_empty():
+			continue
+		var target := get_node_or_null(path)
+		if target == null or target == self:
+			continue
+		if target.has_method("cook"):
+			if "cook_on_upstream_cook" in target and not target.cook_on_upstream_cook:
+				continue
+			if "_is_cooking" in target and target._is_cooking:
+				continue
+			await target.cook()
 
 
 ## The output handlers a cook runs, in the order it runs them.
@@ -178,6 +345,35 @@ func hego_set_asset_name(new_asset_name: String) -> void:
 	_on_asset_selected(new_asset_name)
 
 
+## Lets the panel load an HDA/OTL file or Expanded HDA directory directly onto this node.
+func hego_set_hda_file(path: String, p_load_from_memory := false) -> void:
+	_clear_hda_data()
+	hda_resource = null
+	hda_file_path = path
+	geo_file_path = ""
+	asset_name = ""
+	sub_asset_index = 0
+	load_from_memory = p_load_from_memory
+	notify_property_list_changed()
+	HEGoLog.get_singleton().info(LOG_CATEGORY, "Selected HDA file: " + path)
+
+
+## Lets the panel load a [code].bgeo[/code] / [code].bgeo.sc[/code] file directly onto this node.
+func hego_set_geo_file(path: String) -> void:
+	_clear_hda_data()
+	hda_resource = null
+	hda_file_path = ""
+	geo_file_path = path
+	asset_name = ""
+	notify_property_list_changed()
+	HEGoLog.get_singleton().info(LOG_CATEGORY, "Selected geometry file: " + path)
+
+
+## Lets the panel trigger a hot-reload of the HDA definition or geometry file from disk.
+func hego_reload_asset() -> void:
+	await reload_asset(true)
+
+
 # ─────────────────────────────────────────────
 # HDA selection
 # ─────────────────────────────────────────────
@@ -211,6 +407,9 @@ func _show_select_hda_dialog() -> void:
 
 func _on_asset_selected(selected_asset: String) -> void:
 	_clear_hda_data()
+	hda_resource = null
+	hda_file_path = ""
+	geo_file_path = ""
 	asset_name = selected_asset
 	notify_property_list_changed()
 	HEGoLog.get_singleton().info(LOG_CATEGORY, "Selected asset: " + selected_asset)
@@ -219,8 +418,14 @@ func _on_asset_selected(selected_asset: String) -> void:
 ## Forgets everything tied to the previous HDA: the Houdini node, its parameters, its inputs
 ## and its output nodes.
 func _clear_hda_data() -> void:
+	var api := HEGoAPI.get_singleton()
+	var active := api != null and api.is_session_active()
 	for existing in agent.assets.values():
-		existing.reset_node_id()
+		if existing is HEGoAssetNode:
+			if active and existing.get_id() >= 0:
+				# Fire-and-forget cleanup on the scheduler; the node id is reset immediately.
+				existing.destroy_node()
+			existing.reset_node_id()
 	agent.assets.clear()
 
 	parm_stash = PackedByteArray()

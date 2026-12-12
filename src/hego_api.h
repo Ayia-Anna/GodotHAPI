@@ -45,13 +45,23 @@ public:
 	// Get dictionary of all loaded HDA libraries with their assets
 	godot::Dictionary get_hda_libraries();
 
-	// Task scheduler
+	// Load an HDA/OTL library (file or Expanded HDA directory) directly into the active session.
+	// Returns { ok, library_id, file_path, assets, error }.
+	godot::Dictionary load_hda_library(const godot::String &file_path, bool load_from_memory = false, bool allow_overwrite = true);
+
+	// Task scheduler & lifecycle controls
 	godot::Ref<HEGoTask> submit_task(godot::Ref<HEGoTask> task);
 	int get_task_pending_count();
 	godot::Ref<HEGoTask> get_current_task();
 	godot::Array get_pending_tasks();
 	godot::Array get_completed_task_history();
 	void clear_completed_task_history();
+	void set_cooking_paused(bool paused);
+	bool is_cooking_paused() const;
+	int cancel_pending_tasks();
+	bool cancel_task(godot::Ref<HEGoTask> task);
+	int cancel_tasks_for_node(int node_id);
+	bool interrupt_cook();
 
 	static HEGoAPI *get_singleton();
 

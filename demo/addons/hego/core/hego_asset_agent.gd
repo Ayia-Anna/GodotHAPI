@@ -102,6 +102,83 @@ func asset(operator_name: String, label := "") -> HEGoAssetNode:
 	return created
 
 
+## The asset node backed by an HDA/OTL file (or Expanded HDA directory) on disk.
+##
+## Reused across cooks by label just like [method asset]. Changing the file path or
+## sub-asset index resets the underlying Houdini node id so the next cook loads the new one.
+func asset_from_file(file_path: String, sub_asset_index := 0, load_from_memory := false, label := "") -> HEGoAssetNode:
+	var key := label if not label.is_empty() else _default_file_label(file_path)
+
+	if assets.has(key):
+		var existing: HEGoAssetNode = assets[key]
+		if existing.hda_file_path != file_path or existing.sub_asset_index != sub_asset_index \
+				or not existing.geo_file_path.is_empty():
+			existing.reset_node_id()
+			existing.op_name = ""
+			existing.geo_file_path = ""
+			existing.hda_file_path = file_path
+			existing.sub_asset_index = sub_asset_index
+		existing.load_from_memory = load_from_memory
+		return existing
+
+	var created := HEGoAssetNode.new()
+	created.hda_file_path = file_path
+	created.sub_asset_index = sub_asset_index
+	created.load_from_memory = load_from_memory
+	assets[key] = created
+	return created
+
+
+## The asset node backed by a geometry file ([code].bgeo[/code], [code].bgeo.sc[/code],
+## [code].geo[/code]). Uses Houdini's [code]Sop/file[/code] operator under the hood so all
+## regular output handlers (meshes, points, curves, heightfields) work identically.
+func asset_from_geo_file(geo_file_path: String, label := "") -> HEGoAssetNode:
+	var key := label if not label.is_empty() else _default_file_label(geo_file_path)
+
+	if assets.has(key):
+		var existing: HEGoAssetNode = assets[key]
+		if existing.geo_file_path != geo_file_path or not existing.hda_file_path.is_empty():
+			existing.reset_node_id()
+			existing.hda_file_path = ""
+			existing.geo_file_path = geo_file_path
+			existing.op_name = "Sop/file"
+		return existing
+
+	var created := HEGoAssetNode.new()
+	created.geo_file_path = geo_file_path
+	created.op_name = "Sop/file"
+	assets[key] = created
+	return created
+
+
+## Reloads [param asset]'s HDA definition (or geometry file) from disk, replacing its Houdini
+## node and optionally restoring its parameter preset. Returns true when re-instantiation succeeded.
+func reload_asset(asset: HEGoAssetNode, preserve_preset := true) -> bool:
+	if asset == null:
+		return false
+	var result = await task(asset.reload_hda(preserve_preset))
+	if result == null or asset.get_id() == UNINSTANTIATED_NODE_ID:
+		HEGoLog.get_singleton().error(LOG_CATEGORY, "Could not reload asset " + asset.op_name)
+		return false
+	if owner_node is Node3D:
+		await task(asset.set_transform(owner_node.global_transform, true))
+	return true
+
+
+## Destroys every tracked Houdini node in the active session and clears local references.
+func destroy_all() -> void:
+	var api := HEGoAPI.get_singleton()
+	var active := api != null and api.is_session_active()
+	for existing in assets.values():
+		if existing is HEGoAssetNode:
+			if active and existing.get_id() >= 0:
+				await task(existing.destroy_node())
+			else:
+				existing.reset_node_id()
+	assets.clear()
+	_input_nodes.clear()
+
+
 ## Makes [param asset] exist in Houdini. False when it could not be created.
 ##
 ## Pushes the owner's transform when it is spatial, and restores
@@ -243,6 +320,16 @@ func output_context(asset: HEGoAssetNode) -> HEGoOutputContext:
 func _default_label(operator_name: String) -> String:
 	var parts := operator_name.split("/", false)
 	return parts[parts.size() - 1] if not parts.is_empty() else "asset"
+
+
+func _default_file_label(file_path: String) -> String:
+	var clean := file_path.trim_suffix("/").trim_suffix("\\")
+	var base := clean.get_file()
+	if base.ends_with(".bgeo.sc"):
+		base = base.substr(0, base.length() - 8)
+	else:
+		base = base.get_basename()
+	return base if not base.is_empty() else "asset"
 
 
 func _label_of(asset: HEGoAssetNode) -> String:

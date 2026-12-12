@@ -24,7 +24,8 @@ public:
 		PENDING = 0,
 		RUNNING = 1,
 		COMPLETED = 2,
-		FAILED = 3
+		FAILED = 3,
+		CANCELLED = 4
 	};
 
 	HEGoTask();
@@ -35,6 +36,7 @@ public:
 
 	// GDScript-bound getters
 	int get_status() const;
+	bool is_cancelled() const;
 	godot::Variant get_result() const;
 	godot::String get_error_message() const;
 	godot::String get_description() const;

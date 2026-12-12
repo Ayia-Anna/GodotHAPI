@@ -20,6 +20,11 @@ class HEGoAssetNode : public HEGoTransformableInputReceiverNode
 
 protected:
 	godot::String op_name;
+	godot::String hda_file_path;
+	int sub_asset_index = 0;
+	bool load_from_memory = false;
+	godot::String geo_file_path;
+	godot::PackedStringArray available_asset_names;
 
 public:
 	HEGoAssetNode();
@@ -27,6 +32,13 @@ public:
 
 	// Returns a task — all HAPI work happens on the scheduler thread
 	godot::Ref<HEGoTask> instantiate() override;
+	godot::Ref<HEGoTask> load_and_instantiate_hda(
+			godot::String file_path, int p_sub_asset_index = 0, bool p_load_from_memory = false, bool allow_overwrite = true);
+	godot::Ref<HEGoTask> load_geo_file(godot::String file_path);
+	godot::Ref<HEGoTask> save_geo_to_file(godot::String file_path);
+	godot::Ref<HEGoTask> reload_hda(bool preserve_preset = true);
+	godot::Ref<HEGoTask> destroy_node();
+
 	godot::Ref<HEGoTask> cook();
 	godot::Ref<HEGoTask> set_parm(godot::String parm_name, godot::Variant value);
 	godot::Ref<HEGoTask> set_parms_batch(godot::Dictionary parms);
@@ -63,6 +75,15 @@ public:
 	// Sync accessors (no HAPI call)
 	void set_op_name(godot::String name);
 	godot::String get_op_name() const;
+	void set_hda_file_path(godot::String path);
+	godot::String get_hda_file_path() const;
+	void set_sub_asset_index(int index);
+	int get_sub_asset_index() const;
+	void set_load_from_memory(bool enabled);
+	bool get_load_from_memory() const;
+	void set_geo_file_path(godot::String path);
+	godot::String get_geo_file_path() const;
+	godot::PackedStringArray get_available_asset_names() const;
 
 	static void _bind_methods();
 };

@@ -51,10 +51,19 @@ var _open_sections: Dictionary = {}
 var new_preset_name_diag: ConfirmationDialog
 var new_preset_name_line_edit: LineEdit
 
+@onready var settings_vbox: VBoxContainer = $HSplitContainer2/Settings/PanelContainer/VBoxContainer
 @onready var auto_recook_toggle: CheckButton = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/VBoxContainer/CheckButton
 @onready var auto_start_session_toggle: CheckButton = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/HBoxContainer2/CheckButton
 @onready var asset_picker_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/AssetPickerButton
 @onready var recook_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/ButtonRecook
+
+var load_file_row: HBoxContainer
+var load_hda_file_button: Button
+var load_expanded_hda_button: Button
+var load_bgeo_button: Button
+var reload_hda_button: Button
+var pause_cooking_toggle: CheckButton
+var cancel_tasks_button: Button
 @onready var load_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/LoadPresetButton
 @onready var save_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/SavePresetButton
 @onready var new_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/NewPresetButton
@@ -101,6 +110,7 @@ func _ready():
 	new_preset_name_diag.confirmed.connect(_on_preset_dialog_confirmed)
 	load_preset_button.pressed.connect(_on_load_preset_button_pressed)
 	save_preset_button.pressed.connect(_on_save_preset_button_pressed)
+	_build_lifecycle_controls()
 	_set_buttons_disabled(true)
 
 	var task_queue_timer = Timer.new()
@@ -132,6 +142,154 @@ func _set_buttons_disabled(disabled: bool):
 	load_preset_button.disabled = disabled
 	save_preset_button.disabled = disabled
 	new_preset_button.disabled = disabled
+	if load_hda_file_button:
+		load_hda_file_button.disabled = disabled
+	if load_expanded_hda_button:
+		load_expanded_hda_button.disabled = disabled
+	if load_bgeo_button:
+		load_bgeo_button.disabled = disabled
+	if reload_hda_button:
+		reload_hda_button.disabled = disabled
+
+
+func _build_lifecycle_controls() -> void:
+	# Pause Cooking toggle (global scheduler pause, UE v3 style)
+	var pause_row := HBoxContainer.new()
+	var pause_label := Label.new()
+	pause_label.text = "Pause Cooking"
+	pause_cooking_toggle = CheckButton.new()
+	pause_cooking_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var api := HEGoAPI.get_singleton()
+	if api:
+		pause_cooking_toggle.button_pressed = api.is_cooking_paused()
+	pause_cooking_toggle.toggled.connect(_on_pause_cooking_toggled)
+	pause_row.add_child(pause_label)
+	pause_row.add_child(pause_cooking_toggle)
+	var insert_idx := auto_start_session_toggle.get_parent().get_index() + 1
+	settings_vbox.add_child(pause_row)
+	settings_vbox.move_child(pause_row, insert_idx)
+
+	# Direct file loading buttons (HDA file, Expanded HDA dir, BGEO file)
+	load_file_row = HBoxContainer.new()
+	load_hda_file_button = Button.new()
+	load_hda_file_button.text = "Load HDA..."
+	load_hda_file_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_hda_file_button.pressed.connect(_on_load_hda_file_pressed)
+
+	load_expanded_hda_button = Button.new()
+	load_expanded_hda_button.text = "Expanded..."
+	load_expanded_hda_button.tooltip_text = "Load an Expanded HDA directory"
+	load_expanded_hda_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_expanded_hda_button.pressed.connect(_on_load_expanded_hda_pressed)
+
+	load_bgeo_button = Button.new()
+	load_bgeo_button.text = "Load BGEO..."
+	load_bgeo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_bgeo_button.pressed.connect(_on_load_bgeo_file_pressed)
+
+	load_file_row.add_child(load_hda_file_button)
+	load_file_row.add_child(load_expanded_hda_button)
+	load_file_row.add_child(load_bgeo_button)
+	settings_vbox.add_child(load_file_row)
+	settings_vbox.move_child(load_file_row, asset_picker_button.get_index() + 1)
+
+	# Reload HDA & Cancel/Interrupt buttons right under Recook
+	var action_row := HBoxContainer.new()
+	reload_hda_button = Button.new()
+	reload_hda_button.text = "Reload HDA"
+	reload_hda_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reload_hda_button.pressed.connect(_on_reload_hda_button_pressed)
+
+	cancel_tasks_button = Button.new()
+	cancel_tasks_button.text = "Cancel Tasks"
+	cancel_tasks_button.tooltip_text = "Cancel pending tasks and interrupt active Houdini cook"
+	cancel_tasks_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel_tasks_button.pressed.connect(_on_cancel_tasks_button_pressed)
+
+	action_row.add_child(reload_hda_button)
+	action_row.add_child(cancel_tasks_button)
+	settings_vbox.add_child(action_row)
+	settings_vbox.move_child(action_row, recook_button.get_index() + 1)
+
+
+func _on_pause_cooking_toggled(paused: bool) -> void:
+	var api := HEGoAPI.get_singleton()
+	if api:
+		api.set_cooking_paused(paused)
+
+
+func _on_cancel_tasks_button_pressed() -> void:
+	var api := HEGoAPI.get_singleton()
+	if api == null:
+		return
+	var cancelled := api.cancel_pending_tasks()
+	api.interrupt_cook()
+	HEGoLog.get_singleton().info("session", "Cancel requested (%d queued task(s) cancelled)." % cancelled)
+
+
+func _on_load_hda_file_pressed() -> void:
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.title = "Load Houdini Digital Asset (HDA / OTL)"
+	dialog.add_filter("*.hda, *.hdalc, *.hdanc, *.otl, *.otllc, *.otlnc ; Houdini Digital Assets")
+	dialog.file_selected.connect(_on_hda_file_selected)
+	dialog.close_requested.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered_ratio(0.6)
+
+
+func _on_load_expanded_hda_pressed() -> void:
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.title = "Load Expanded HDA Directory"
+	dialog.dir_selected.connect(_on_hda_file_selected)
+	dialog.close_requested.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered_ratio(0.6)
+
+
+func _on_load_bgeo_file_pressed() -> void:
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.title = "Load Houdini Geometry File (BGEO)"
+	dialog.add_filter("*.bgeo, *.bgeo.sc, *.geo ; Houdini Geometry Files")
+	dialog.file_selected.connect(_on_bgeo_file_selected)
+	dialog.close_requested.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered_ratio(0.6)
+
+
+func _on_hda_file_selected(path: String) -> void:
+	if not is_instance_valid(hego_tool_node) or not hego_tool_node.has_method("hego_set_hda_file"):
+		return
+	hego_tool_node.hego_set_hda_file(path)
+	if auto_recook_toggle.button_pressed:
+		await _on_recook_button_pressed()
+
+
+func _on_bgeo_file_selected(path: String) -> void:
+	if not is_instance_valid(hego_tool_node) or not hego_tool_node.has_method("hego_set_geo_file"):
+		return
+	hego_tool_node.hego_set_geo_file(path)
+	if auto_recook_toggle.button_pressed:
+		await _on_recook_button_pressed()
+
+
+func _on_reload_hda_button_pressed() -> void:
+	if not is_instance_valid(hego_tool_node) or _cooking or not hego_tool_node.has_method("hego_reload_asset"):
+		return
+	if auto_start_session_toggle.button_pressed:
+		if not HEGoAPI.get_singleton().is_session_active():
+			HEGoAPI.get_singleton().start_session(HEGoAPI.SESSION_NAMED_PIPE, "hapi")
+	_cooking = true
+	_set_buttons_disabled(true)
+	await hego_tool_node.hego_reload_asset()
+	_cooking = false
+	_set_buttons_disabled(false)
+	await update_ui()
 
 
 func _on_new_preset_button_pressed():
@@ -229,6 +387,17 @@ func update_ui():
 
 	_set_buttons_disabled(_cooking)
 	asset_picker_button.visible = _can_pick_asset()
+	if load_file_row:
+		var can_hda_file := hego_tool_node.has_method("hego_set_hda_file")
+		var can_geo_file := hego_tool_node.has_method("hego_set_geo_file")
+		load_hda_file_button.visible = can_hda_file
+		load_expanded_hda_button.visible = can_hda_file
+		load_bgeo_button.visible = can_geo_file
+		load_file_row.visible = can_hda_file or can_geo_file
+	if reload_hda_button:
+		reload_hda_button.visible = hego_tool_node.has_method("hego_reload_asset")
+	if pause_cooking_toggle and HEGoAPI.get_singleton():
+		pause_cooking_toggle.set_pressed_no_signal(HEGoAPI.get_singleton().is_cooking_paused())
 
 	var entries := _panel_assets()
 	hego_asset_node = entries[0]["asset"] if not entries.is_empty() else null
@@ -780,7 +949,10 @@ func _create_task_label(task: HEGoTask, is_running: bool) -> Label:
 		text += "  (node: %d)" % node_id
 
 	var status = task.get_status()
-	if status == HEGoTask.FAILED:
+	if status == HEGoTask.CANCELLED:
+		text += " (cancelled)"
+		label.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	elif status == HEGoTask.FAILED:
 		var err = task.get_error_message()
 		if err != "":
 			text += " - " + err

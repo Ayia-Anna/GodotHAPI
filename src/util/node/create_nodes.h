@@ -4,6 +4,9 @@
 #include "hapi/houdini_api.h"
 #include "hego_session_manager.h"
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/string.hpp>
 #include <string>
 
 namespace HEGo
@@ -12,10 +15,18 @@ namespace Util
 {
 namespace Node
 {
-// Load a new HDA asset
-bool load_asset(HEGoSessionManager *session_mgr, const char *otl_path, HAPI_AssetLibraryId &asset_library_id, std::string &asset_name);
+// Resolve a Godot path (res://, user://, or OS path) to an absolute filesystem path.
+// Must be called on the main thread when ProjectSettings is needed.
+godot::String resolve_godot_path(const godot::String &path);
 
-// Instantiate and asynchronously cook the given node
+// Load an HDA/OTL library from disk (supports single files and Expanded HDA directories)
+// or from an in-memory byte buffer (non-locking on Windows).
+// Populates out_library_id and out_asset_names on success.
+bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &resolved_path, const godot::PackedByteArray &memory_buffer,
+		bool allow_overwrite, HAPI_AssetLibraryId &out_library_id, godot::PackedStringArray &out_asset_names, godot::String &out_error);
+
+// Load a new HDA asset (convenience wrapper returning the first available asset name).
+bool load_asset(HEGoSessionManager *session_mgr, const char *otl_path, HAPI_AssetLibraryId &asset_library_id, std::string &asset_name);
 
 // Query and list the parameters of the given node
 bool get_parms(HEGoSessionManager *session_mgr, HAPI_NodeId node_id);
@@ -26,14 +37,19 @@ bool get_attribs(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_Part
 // Instantiate HDA from name
 HAPI_NodeId instantiate_hda_from_name(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id);
 
-// Instantiate HDA from path
+// Instantiate HDA from path (loads library and instantiates sub_asset_index)
 HAPI_NodeId instantiate_hda_from_path(HEGoSessionManager *session_mgr, const godot::String &path, HAPI_NodeId node_id);
 
 HAPI_NodeId instantiate_hda(HEGoSessionManager *session_mgr, const std::string *asset_name, HAPI_NodeId node_id);
 HAPI_NodeId create_and_cook_node(HEGoSessionManager *session_mgr, const char *operator_name, HAPI_NodeId node_id);
 HAPI_NodeId create_and_cook_input_node(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id);
-
 HAPI_NodeId create_and_cook_input_curve_node(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id);
+
+// Instantiate (or reuse and reload) a Sop/file node pointing at a .bgeo / .bgeo.sc / .geo file.
+HAPI_NodeId instantiate_geo_file(HEGoSessionManager *session_mgr, const godot::String &resolved_path, HAPI_NodeId node_id);
+
+// Delete a node from the active Houdini session (cleans up auto-created OBJ wrapper for SOP nodes).
+bool delete_node(HEGoSessionManager *session_mgr, HAPI_NodeId node_id);
 
 } // namespace Node
 } // namespace Util

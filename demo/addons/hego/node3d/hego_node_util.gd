@@ -28,6 +28,9 @@ static func await_task(host: Node, task: HEGoTask) -> Variant:
 		if task.get_status() >= HEGoTask.COMPLETED:
 			break
 		await host.get_tree().process_frame
+	if task.get_status() == HEGoTask.CANCELLED:
+		HEGoLog.get_singleton().debug(LOG_CATEGORY, "Task cancelled: " + task.get_description())
+		return null
 	if task.get_status() == HEGoTask.FAILED:
 		HEGoLog.get_singleton().error(LOG_CATEGORY, "Task failed: " + task.get_error_message())
 		return null

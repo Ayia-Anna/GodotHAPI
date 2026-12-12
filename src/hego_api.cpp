@@ -10,7 +10,9 @@
 #include "util/parm/set_parms.h"
 
 #include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <vector>
@@ -235,6 +237,64 @@ godot::Dictionary HEGoAPI::get_hda_libraries()
 	return result;
 }
 
+godot::Dictionary HEGoAPI::load_hda_library(const godot::String &file_path, bool load_from_memory, bool allow_overwrite)
+{
+	godot::Dictionary result;
+	result["ok"] = false;
+	result["library_id"] = -1;
+	result["file_path"] = file_path;
+	result["assets"] = godot::PackedStringArray();
+	result["error"] = "";
+
+	godot::String resolved_path = HEGo::Util::Node::resolve_godot_path(file_path);
+	result["file_path"] = resolved_path;
+
+	if (resolved_path.is_empty())
+	{
+		result["error"] = "HDA file path is empty.";
+		return result;
+	}
+
+	godot::PackedByteArray memory_buffer;
+	if (load_from_memory)
+	{
+		if (godot::DirAccess::dir_exists_absolute(resolved_path))
+		{
+			HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE,
+					"Path is an Expanded HDA directory; loading from filesystem instead of memory: " + resolved_path);
+		}
+		else if (godot::FileAccess::file_exists(resolved_path))
+		{
+			memory_buffer = godot::FileAccess::get_file_as_bytes(resolved_path);
+			if (memory_buffer.is_empty())
+			{
+				godot::String err = "Failed to read HDA bytes from '" + resolved_path + "'.";
+				result["error"] = err;
+				HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, err);
+				return result;
+			}
+		}
+		else
+		{
+			godot::String err = "HDA file does not exist: " + resolved_path;
+			result["error"] = err;
+			HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, err);
+			return result;
+		}
+	}
+
+	HAPI_AssetLibraryId library_id = -1;
+	godot::PackedStringArray asset_names;
+	godot::String error_msg;
+	bool ok = HEGo::Util::Node::load_asset_library(&session_mgr, resolved_path, memory_buffer, allow_overwrite, library_id, asset_names, error_msg);
+
+	result["ok"] = ok;
+	result["library_id"] = library_id;
+	result["assets"] = asset_names;
+	result["error"] = error_msg;
+	return result;
+}
+
 godot::Ref<HEGoTask> HEGoAPI::submit_task(godot::Ref<HEGoTask> task) { return scheduler.submit(task); }
 
 int HEGoAPI::get_task_pending_count() { return scheduler.get_pending_count(); }
@@ -247,6 +307,31 @@ godot::Array HEGoAPI::get_completed_task_history() { return scheduler.get_comple
 
 void HEGoAPI::clear_completed_task_history() { scheduler.clear_completed_history(); }
 
+void HEGoAPI::set_cooking_paused(bool paused) { scheduler.set_paused(paused); }
+
+bool HEGoAPI::is_cooking_paused() const { return scheduler.is_paused(); }
+
+int HEGoAPI::cancel_pending_tasks() { return scheduler.cancel_pending_tasks(); }
+
+bool HEGoAPI::cancel_task(godot::Ref<HEGoTask> task) { return scheduler.cancel_task(task); }
+
+int HEGoAPI::cancel_tasks_for_node(int node_id) { return scheduler.cancel_tasks_for_node(static_cast<HAPI_NodeId>(node_id)); }
+
+bool HEGoAPI::interrupt_cook()
+{
+	if (!session_mgr.is_session_active())
+	{
+		return false;
+	}
+	HAPI_Result res = HoudiniApi::Interrupt(session_mgr.get_session());
+	if (res == HAPI_RESULT_SUCCESS)
+	{
+		HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, "Sent cook interrupt to Houdini Engine.");
+		return true;
+	}
+	return false;
+}
+
 void HEGoAPI::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("start_session", "connection_type", "connection_data"), &HEGoAPI::start_session);
@@ -255,14 +340,22 @@ void HEGoAPI::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("set_houdini_installation_path", "path"), &HEGoAPI::set_houdini_installation_path);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_houdini_installation_path"), &HEGoAPI::get_houdini_installation_path);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_hda_libraries"), &HEGoAPI::get_hda_libraries);
+	godot::ClassDB::bind_method(godot::D_METHOD("load_hda_library", "file_path", "load_from_memory", "allow_overwrite"), &HEGoAPI::load_hda_library,
+			DEFVAL(false), DEFVAL(true));
 
-	// Task scheduler
+	// Task scheduler & lifecycle controls
 	godot::ClassDB::bind_method(godot::D_METHOD("submit_task", "task"), &HEGoAPI::submit_task);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_task_pending_count"), &HEGoAPI::get_task_pending_count);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_current_task"), &HEGoAPI::get_current_task);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_pending_tasks"), &HEGoAPI::get_pending_tasks);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_completed_task_history"), &HEGoAPI::get_completed_task_history);
 	godot::ClassDB::bind_method(godot::D_METHOD("clear_completed_task_history"), &HEGoAPI::clear_completed_task_history);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_cooking_paused", "paused"), &HEGoAPI::set_cooking_paused);
+	godot::ClassDB::bind_method(godot::D_METHOD("is_cooking_paused"), &HEGoAPI::is_cooking_paused);
+	godot::ClassDB::bind_method(godot::D_METHOD("cancel_pending_tasks"), &HEGoAPI::cancel_pending_tasks);
+	godot::ClassDB::bind_method(godot::D_METHOD("cancel_task", "task"), &HEGoAPI::cancel_task);
+	godot::ClassDB::bind_method(godot::D_METHOD("cancel_tasks_for_node", "node_id"), &HEGoAPI::cancel_tasks_for_node);
+	godot::ClassDB::bind_method(godot::D_METHOD("interrupt_cook"), &HEGoAPI::interrupt_cook);
 
 	godot::ClassDB::bind_static_method("HEGoAPI", godot::D_METHOD("get_singleton"), &HEGoAPI::get_singleton);
 

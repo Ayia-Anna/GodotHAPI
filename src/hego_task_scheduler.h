@@ -29,6 +29,13 @@ public:
 	// Submit a task to the queue, returns the same task for polling
 	godot::Ref<HEGoTask> submit(godot::Ref<HEGoTask> task);
 
+	// Lifecycle controls (UE v3 Cookable style pause & cancellation)
+	void set_paused(bool p_paused);
+	bool is_paused() const;
+	int cancel_pending_tasks();
+	bool cancel_task(godot::Ref<HEGoTask> task);
+	int cancel_tasks_for_node(HAPI_NodeId node_id);
+
 	// Query methods for UI (callable from main thread)
 	int get_pending_count();
 	godot::Ref<HEGoTask> get_current_task();
@@ -45,6 +52,7 @@ private:
 	std::deque<godot::Ref<HEGoTask>> task_queue;
 
 	std::atomic<bool> running{false};
+	std::atomic<bool> paused{false};
 	HEGoSessionManager *session_mgr = nullptr;
 
 	// Tracking for UI queries

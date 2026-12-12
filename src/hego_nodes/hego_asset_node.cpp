@@ -1,22 +1,27 @@
 #include "hego_nodes/hego_asset_node.h"
 
 #include "hego_api.h"
-#include "hego_asset_node.h"
 #include "util/geo/fetch_curves.h"
 #include "util/geo/fetch_heightfields.h"
 #include "util/geo/fetch_points.h"
+#include "util/geo/fetch_surfaces.h"
 #include "util/geo/geo_cache.h"
 #include "util/geo/geo_output.h"
-#include "util/geo/fetch_surfaces.h"
 #include "util/geo/input.h"
 #include "util/geo/output.h"
+#include "util/hego_enums.h"
+#include "util/hego_util.h"
 #include "util/log/log.h"
 #include "util/node/create_nodes.h"
 #include "util/parm/get_parms.h"
 #include "util/parm/presets.h"
 #include "util/parm/set_parms.h"
-#include "util/hego_enums.h"
 #include "util/task/task_helpers.h"
+
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+
+#include <algorithm>
 
 using HEGo::Util::Task::fail;
 using HEGo::Util::Task::make_failed;
@@ -26,15 +31,55 @@ using HEGo::Util::Task::submit_failable;
 namespace HEGo
 {
 
+namespace
+{
+bool read_hda_memory_buffer_on_main_thread(const godot::String &resolved_path, bool load_from_memory, godot::PackedByteArray &out_buffer, godot::String &out_error)
+{
+	out_buffer.clear();
+	out_error = "";
+	if (!load_from_memory)
+	{
+		return true;
+	}
+	if (godot::DirAccess::dir_exists_absolute(resolved_path))
+	{
+		// Expanded HDA directories are loaded directly by path.
+		return true;
+	}
+	if (!godot::FileAccess::file_exists(resolved_path))
+	{
+		out_error = "HDA file does not exist: " + resolved_path;
+		return false;
+	}
+	out_buffer = godot::FileAccess::get_file_as_bytes(resolved_path);
+	if (out_buffer.is_empty())
+	{
+		out_error = "Failed to read HDA bytes from: " + resolved_path;
+		return false;
+	}
+	return true;
+}
+} // namespace
+
 HEGoAssetNode::HEGoAssetNode() {}
 
 HEGoAssetNode::~HEGoAssetNode() {}
 
 godot::Ref<HEGoTask> HEGoAssetNode::instantiate()
 {
+	if (!geo_file_path.is_empty())
+	{
+		return load_geo_file(geo_file_path);
+	}
+
+	if (!hda_file_path.is_empty())
+	{
+		return load_and_instantiate_hda(hda_file_path, sub_asset_index, load_from_memory, true);
+	}
+
 	if (op_name == "")
 	{
-		return make_failed("Operator name not set, call set_op_name(name) first!", "Instantiate");
+		return make_failed("Operator name not set, call set_op_name(name) or set_hda_file_path(path) first!", "Instantiate");
 	}
 
 	godot::String op = op_name;
@@ -58,6 +103,262 @@ godot::Ref<HEGoTask> HEGoAssetNode::instantiate()
 		}
 
 		return result_id;
+	});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::load_and_instantiate_hda(godot::String file_path, int p_sub_asset_index, bool p_load_from_memory, bool allow_overwrite)
+{
+	if (file_path.is_empty())
+	{
+		return make_failed("HDA file path is empty.", "Load HDA");
+	}
+
+	hda_file_path = file_path;
+	sub_asset_index = p_sub_asset_index;
+	load_from_memory = p_load_from_memory;
+	geo_file_path = "";
+
+	godot::String resolved_path = HEGo::Util::Node::resolve_godot_path(file_path);
+	godot::PackedByteArray memory_buffer;
+	godot::String read_error;
+	if (!read_hda_memory_buffer_on_main_thread(resolved_path, p_load_from_memory, memory_buffer, read_error))
+	{
+		return make_failed(read_error, "Load HDA");
+	}
+
+	godot::String existing_op = op_name;
+	HAPI_NodeId nid = node_id;
+	godot::Ref<HEGoAssetNode> self = this;
+
+	return submit_failable("Load HDA " + file_path.get_file(), nid,
+			[self, resolved_path, memory_buffer, p_sub_asset_index, allow_overwrite, existing_op, nid](
+					HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+				HAPI_AssetLibraryId lib_id = -1;
+				godot::PackedStringArray asset_names;
+				godot::String error_msg;
+				if (!HEGo::Util::Node::load_asset_library(mgr, resolved_path, memory_buffer, allow_overwrite, lib_id, asset_names, error_msg))
+				{
+					fail(task, error_msg);
+					return -1;
+				}
+
+				self->available_asset_names = asset_names;
+
+				godot::String chosen_op = existing_op;
+				bool existing_in_library = false;
+				if (!chosen_op.is_empty())
+				{
+					for (int i = 0; i < asset_names.size(); ++i)
+					{
+						if (asset_names[i] == chosen_op)
+						{
+							existing_in_library = true;
+							break;
+						}
+					}
+				}
+				if (!existing_in_library)
+				{
+					int clamped_idx = std::max(0, std::min(p_sub_asset_index, static_cast<int>(asset_names.size()) - 1));
+					chosen_op = asset_names[clamped_idx];
+					self->op_name = chosen_op;
+				}
+
+				HAPI_NodeId result_id = HEGo::Util::Node::instantiate_hda_from_name(mgr, chosen_op, nid);
+				self->node_id = result_id;
+				if (result_id >= 0)
+				{
+					mgr->register_node(self.ptr());
+					HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Successfully loaded and instantiated HDA: " + chosen_op);
+					return result_id;
+				}
+
+				fail(task, "Failed to instantiate HDA '" + chosen_op + "' from '" + resolved_path + "'.");
+				return -1;
+			});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::load_geo_file(godot::String file_path)
+{
+	if (file_path.is_empty())
+	{
+		return make_failed("Geometry file path is empty.", "Load Geo File");
+	}
+
+	geo_file_path = file_path;
+	hda_file_path = "";
+	op_name = "Sop/file";
+
+	godot::String resolved_path = HEGo::Util::Node::resolve_godot_path(file_path);
+	HAPI_NodeId nid = node_id;
+	godot::Ref<HEGoAssetNode> self = this;
+
+	return submit_failable("Load Geo " + file_path.get_file(), nid,
+			[self, resolved_path, nid](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+				HAPI_NodeId result_id = HEGo::Util::Node::instantiate_geo_file(mgr, resolved_path, nid);
+				self->node_id = result_id;
+				if (result_id >= 0)
+				{
+					mgr->register_node(self.ptr());
+					HEGo::Util::Log::info(HEGo::Util::Log::Category::NODE, "Loaded geometry file: " + resolved_path);
+					return result_id;
+				}
+
+				fail(task, "Failed to load geometry file: " + resolved_path);
+				return -1;
+			});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::save_geo_to_file(godot::String file_path)
+{
+	if (get_id() < 0)
+	{
+		return make_failed("Cannot save geometry - node not instantiated", "Save Geo File");
+	}
+	if (file_path.is_empty())
+	{
+		return make_failed("Destination geometry file path is empty.", "Save Geo File");
+	}
+
+	godot::String resolved_path = HEGo::Util::Node::resolve_godot_path(file_path);
+	HAPI_NodeId nid = node_id;
+
+	return submit_failable("Save Geo " + file_path.get_file(), nid, [nid, resolved_path](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+		HAPI_Session *session = mgr->get_session();
+		HAPI_GeoInfo geo_info{};
+		if (HoudiniApi::GetDisplayGeoInfo(session, nid, &geo_info) != HAPI_RESULT_SUCCESS)
+		{
+			fail(task, "Failed to get display geometry info for node " + godot::String::num_int64(nid));
+			return false;
+		}
+		godot::CharString path_utf8 = resolved_path.utf8();
+		if (HoudiniApi::SaveGeoToFile(session, geo_info.nodeId, path_utf8.get_data()) != HAPI_RESULT_SUCCESS)
+		{
+			fail(task, "Failed to save geometry to '" + resolved_path + "': " + HEGo::Util::Hapi::get_last_error(session).c_str());
+			return false;
+		}
+		return true;
+	});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::reload_hda(bool preserve_preset)
+{
+	if (!geo_file_path.is_empty())
+	{
+		godot::String resolved_geo = HEGo::Util::Node::resolve_godot_path(geo_file_path);
+		HAPI_NodeId nid = node_id;
+		godot::Ref<HEGoAssetNode> self = this;
+
+		return submit_failable("Reload Geo " + geo_file_path.get_file(), nid,
+				[self, resolved_geo, nid](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+					HAPI_NodeId result_id = HEGo::Util::Node::instantiate_geo_file(mgr, resolved_geo, nid);
+					self->node_id = result_id;
+					if (result_id >= 0)
+					{
+						mgr->register_node(self.ptr());
+						return result_id;
+					}
+					fail(task, "Failed to reload geometry file: " + resolved_geo);
+					return -1;
+				});
+	}
+
+	godot::String resolved_hda = HEGo::Util::Node::resolve_godot_path(hda_file_path);
+	godot::PackedByteArray memory_buffer;
+	godot::String read_error;
+	if (!resolved_hda.is_empty() && !read_hda_memory_buffer_on_main_thread(resolved_hda, load_from_memory, memory_buffer, read_error))
+	{
+		return make_failed(read_error, "Reload HDA");
+	}
+
+	if (resolved_hda.is_empty() && op_name.is_empty())
+	{
+		return make_failed("Cannot reload - neither hda_file_path nor op_name is set.", "Reload HDA");
+	}
+
+	int target_sub_idx = sub_asset_index;
+	godot::String current_op = op_name;
+	HAPI_NodeId nid = node_id;
+	godot::Ref<HEGoAssetNode> self = this;
+
+	return submit_failable("Reload HDA", nid,
+			[self, resolved_hda, memory_buffer, target_sub_idx, current_op, nid, preserve_preset](
+					HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+				godot::PackedByteArray saved_preset;
+				if (preserve_preset && nid >= 0)
+				{
+					saved_preset = HEGo::Util::Parm::get_preset(mgr, nid);
+				}
+
+				if (nid >= 0)
+				{
+					HEGo::Util::Node::delete_node(mgr, nid);
+					self->reset_node_id();
+				}
+
+				godot::String chosen_op = current_op;
+				if (!resolved_hda.is_empty())
+				{
+					HAPI_AssetLibraryId lib_id = -1;
+					godot::PackedStringArray asset_names;
+					godot::String error_msg;
+					if (!HEGo::Util::Node::load_asset_library(mgr, resolved_hda, memory_buffer, true, lib_id, asset_names, error_msg))
+					{
+						fail(task, error_msg);
+						return -1;
+					}
+
+					self->available_asset_names = asset_names;
+					bool found = false;
+					for (int i = 0; i < asset_names.size(); ++i)
+					{
+						if (asset_names[i] == chosen_op)
+						{
+							found = true;
+							break;
+						}
+					}
+					if (!found)
+					{
+						int clamped_idx = std::max(0, std::min(target_sub_idx, static_cast<int>(asset_names.size()) - 1));
+						chosen_op = asset_names[clamped_idx];
+						self->op_name = chosen_op;
+					}
+				}
+
+				HAPI_NodeId new_id = HEGo::Util::Node::instantiate_hda_from_name(mgr, chosen_op, -1);
+				self->node_id = new_id;
+				if (new_id < 0)
+				{
+					fail(task, "Failed to re-instantiate HDA '" + chosen_op + "' during reload.");
+					return -1;
+				}
+
+				mgr->register_node(self.ptr());
+
+				if (preserve_preset && !saved_preset.is_empty())
+				{
+					HEGo::Util::Parm::set_preset(mgr, new_id, saved_preset);
+				}
+
+				HEGo::Util::Log::info(HEGo::Util::Log::Category::NODE, "Reloaded HDA: " + chosen_op);
+				return new_id;
+			});
+}
+
+godot::Ref<HEGoTask> HEGoAssetNode::destroy_node()
+{
+	HAPI_NodeId nid = node_id;
+	if (nid < 0)
+	{
+		return HEGo::Util::Task::make_noop("Destroy node (not instantiated)", -1);
+	}
+
+	godot::Ref<HEGoAssetNode> self = this;
+	return submit("Destroy node", nid, [self, nid](HEGoSessionManager *mgr) -> godot::Variant {
+		bool deleted = HEGo::Util::Node::delete_node(mgr, nid);
+		self->reset_node_id();
+		return deleted;
 	});
 }
 
@@ -420,8 +721,32 @@ void HEGoAssetNode::set_op_name(godot::String name) { op_name = name; }
 
 godot::String HEGoAssetNode::get_op_name() const { return op_name; }
 
+void HEGoAssetNode::set_hda_file_path(godot::String path) { hda_file_path = path; }
+
+godot::String HEGoAssetNode::get_hda_file_path() const { return hda_file_path; }
+
+void HEGoAssetNode::set_sub_asset_index(int index) { sub_asset_index = index; }
+
+int HEGoAssetNode::get_sub_asset_index() const { return sub_asset_index; }
+
+void HEGoAssetNode::set_load_from_memory(bool enabled) { load_from_memory = enabled; }
+
+bool HEGoAssetNode::get_load_from_memory() const { return load_from_memory; }
+
+void HEGoAssetNode::set_geo_file_path(godot::String path) { geo_file_path = path; }
+
+godot::String HEGoAssetNode::get_geo_file_path() const { return geo_file_path; }
+
+godot::PackedStringArray HEGoAssetNode::get_available_asset_names() const { return available_asset_names; }
+
 void HEGoAssetNode::_bind_methods()
 {
+	godot::ClassDB::bind_method(godot::D_METHOD("load_and_instantiate_hda", "file_path", "sub_asset_index", "load_from_memory", "allow_overwrite"),
+			&HEGoAssetNode::load_and_instantiate_hda, DEFVAL(0), DEFVAL(false), DEFVAL(true));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_geo_file", "file_path"), &HEGoAssetNode::load_geo_file);
+	godot::ClassDB::bind_method(godot::D_METHOD("save_geo_to_file", "file_path"), &HEGoAssetNode::save_geo_to_file);
+	godot::ClassDB::bind_method(godot::D_METHOD("reload_hda", "preserve_preset"), &HEGoAssetNode::reload_hda, DEFVAL(true));
+	godot::ClassDB::bind_method(godot::D_METHOD("destroy_node"), &HEGoAssetNode::destroy_node);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parm", "parm_name", "value"), &HEGoAssetNode::set_parm);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parms_batch", "parms"), &HEGoAssetNode::set_parms_batch);
 	godot::ClassDB::bind_method(godot::D_METHOD("insert_multiparm_instance", "parm_id", "index"), &HEGoAssetNode::insert_multiparm_instance);
@@ -432,6 +757,15 @@ void HEGoAssetNode::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("get_parms_dict"), &HEGoAssetNode::get_parms_dict);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_op_name", "name"), &HEGoAssetNode::set_op_name);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_op_name"), &HEGoAssetNode::get_op_name);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_hda_file_path", "path"), &HEGoAssetNode::set_hda_file_path);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_hda_file_path"), &HEGoAssetNode::get_hda_file_path);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_sub_asset_index", "index"), &HEGoAssetNode::set_sub_asset_index);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_sub_asset_index"), &HEGoAssetNode::get_sub_asset_index);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_load_from_memory", "enabled"), &HEGoAssetNode::set_load_from_memory);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_load_from_memory"), &HEGoAssetNode::get_load_from_memory);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_geo_file_path", "path"), &HEGoAssetNode::set_geo_file_path);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_geo_file_path"), &HEGoAssetNode::get_geo_file_path);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_available_asset_names"), &HEGoAssetNode::get_available_asset_names);
 	godot::ClassDB::bind_method(godot::D_METHOD("cook"), &HEGoAssetNode::cook);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_point_output", "preload_attribs"), &HEGoAssetNode::get_point_output, DEFVAL(godot::PackedStringArray()));
 	godot::ClassDB::bind_method(godot::D_METHOD("fetch_points", "fetch_point_config"), &HEGoAssetNode::fetch_points);
@@ -445,6 +779,10 @@ void HEGoAssetNode::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("fetch_curves", "read_prim_attribs", "read_point_attribs"), &HEGoAssetNode::fetch_curves,
 			DEFVAL(godot::PackedStringArray()), DEFVAL(godot::PackedStringArray()));
 	ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "op_name"), "set_op_name", "get_op_name");
+	ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "hda_file_path"), "set_hda_file_path", "get_hda_file_path");
+	ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "sub_asset_index"), "set_sub_asset_index", "get_sub_asset_index");
+	ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "load_from_memory"), "set_load_from_memory", "get_load_from_memory");
+	ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "geo_file_path"), "set_geo_file_path", "get_geo_file_path");
 
 	godot::ClassDB::bind_integer_constant(get_class_static(), "", "CURVE_TYPE_BEZIER", HEGo::Util::CURVE_TYPE_BEZIER);
 	godot::ClassDB::bind_integer_constant(get_class_static(), "", "CURVE_TYPE_NURBS", HEGo::Util::CURVE_TYPE_NURBS);

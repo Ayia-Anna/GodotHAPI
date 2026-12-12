@@ -37,7 +37,7 @@ void HEGoTaskScheduler::stop()
 	}
 
 	running.store(false);
-	queue_cv.notify_one();
+	queue_cv.notify_all();
 
 	if (worker_thread.joinable())
 	{
@@ -83,23 +83,154 @@ godot::Ref<HEGoTask> HEGoTaskScheduler::submit(godot::Ref<HEGoTask> task)
 	return task;
 }
 
+void HEGoTaskScheduler::set_paused(bool p_paused)
+{
+	paused.store(p_paused, std::memory_order_release);
+	if (!p_paused)
+	{
+		queue_cv.notify_all();
+	}
+	HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, p_paused ? "Task scheduler paused." : "Task scheduler resumed.");
+}
+
+bool HEGoTaskScheduler::is_paused() const { return paused.load(std::memory_order_acquire); }
+
+int HEGoTaskScheduler::cancel_pending_tasks()
+{
+	std::deque<godot::Ref<HEGoTask>> cancelled;
+	{
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		cancelled.swap(task_queue);
+	}
+
+	const int count = static_cast<int>(cancelled.size());
+	for (godot::Ref<HEGoTask> &task : cancelled)
+	{
+		task->error_message = "Task cancelled.";
+		task->work_fn = nullptr;
+		task->status.store(HEGoTask::CANCELLED, std::memory_order_release);
+	}
+
+	if (count > 0)
+	{
+		std::lock_guard<std::mutex> lock(history_mutex);
+		for (godot::Ref<HEGoTask> &task : cancelled)
+		{
+			completed_history.push_back(task);
+		}
+		while (static_cast<int>(completed_history.size()) > MAX_HISTORY)
+		{
+			completed_history.pop_front();
+		}
+		HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, "Cancelled " + godot::String::num_int64(count) + " pending task(s).");
+	}
+
+	return count;
+}
+
+bool HEGoTaskScheduler::cancel_task(godot::Ref<HEGoTask> task)
+{
+	if (!task.is_valid())
+	{
+		return false;
+	}
+
+	bool found = false;
+	{
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		for (auto it = task_queue.begin(); it != task_queue.end(); ++it)
+		{
+			if (it->ptr() == task.ptr())
+			{
+				task_queue.erase(it);
+				found = true;
+				break;
+			}
+		}
+	}
+
+	if (found)
+	{
+		task->error_message = "Task cancelled.";
+		task->work_fn = nullptr;
+		task->status.store(HEGoTask::CANCELLED, std::memory_order_release);
+
+		std::lock_guard<std::mutex> lock(history_mutex);
+		completed_history.push_back(task);
+		while (static_cast<int>(completed_history.size()) > MAX_HISTORY)
+		{
+			completed_history.pop_front();
+		}
+	}
+
+	return found;
+}
+
+int HEGoTaskScheduler::cancel_tasks_for_node(HAPI_NodeId node_id)
+{
+	if (node_id < 0)
+	{
+		return 0;
+	}
+
+	std::deque<godot::Ref<HEGoTask>> cancelled;
+	{
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		for (auto it = task_queue.begin(); it != task_queue.end();)
+		{
+			if ((*it)->node_id == node_id)
+			{
+				cancelled.push_back(*it);
+				it = task_queue.erase(it);
+			}
+			else
+			{
+				++it;
+			}
+		}
+	}
+
+	const int count = static_cast<int>(cancelled.size());
+	for (godot::Ref<HEGoTask> &task : cancelled)
+	{
+		task->error_message = "Task cancelled for node.";
+		task->work_fn = nullptr;
+		task->status.store(HEGoTask::CANCELLED, std::memory_order_release);
+	}
+
+	if (count > 0)
+	{
+		std::lock_guard<std::mutex> lock(history_mutex);
+		for (godot::Ref<HEGoTask> &task : cancelled)
+		{
+			completed_history.push_back(task);
+		}
+		while (static_cast<int>(completed_history.size()) > MAX_HISTORY)
+		{
+			completed_history.pop_front();
+		}
+	}
+
+	return count;
+}
+
 void HEGoTaskScheduler::worker_loop()
 {
 	while (running.load())
 	{
 		godot::Ref<HEGoTask> task;
 
-		// Wait for a task
+		// Wait for a task (and stay idle while paused)
 		{
 			std::unique_lock<std::mutex> lock(queue_mutex);
-			queue_cv.wait(lock, [this] { return !task_queue.empty() || !running.load(); });
+			queue_cv.wait(lock, [this] { return !running.load() || (!paused.load(std::memory_order_acquire) && !task_queue.empty()); });
 
-			if (!running.load() && task_queue.empty())
+			if (!running.load())
 			{
 				break;
 			}
 
-			if (task_queue.empty())
+			if (paused.load(std::memory_order_acquire) || task_queue.empty())
 			{
 				continue;
 			}

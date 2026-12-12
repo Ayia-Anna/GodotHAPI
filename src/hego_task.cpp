@@ -30,6 +30,8 @@ godot::Variant HEGoTask::execute(HEGoSessionManager *mgr)
 
 int HEGoTask::get_status() const { return status.load(std::memory_order_acquire); }
 
+bool HEGoTask::is_cancelled() const { return status.load(std::memory_order_acquire) == CANCELLED; }
+
 godot::Variant HEGoTask::get_result() const { return result; }
 
 godot::String HEGoTask::get_error_message() const { return error_message; }
@@ -41,6 +43,7 @@ int HEGoTask::get_node_id() const { return static_cast<int>(node_id); }
 void HEGoTask::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("get_status"), &HEGoTask::get_status);
+	godot::ClassDB::bind_method(godot::D_METHOD("is_cancelled"), &HEGoTask::is_cancelled);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_result"), &HEGoTask::get_result);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_error_message"), &HEGoTask::get_error_message);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_description"), &HEGoTask::get_description);
@@ -50,6 +53,7 @@ void HEGoTask::_bind_methods()
 	BIND_ENUM_CONSTANT(RUNNING);
 	BIND_ENUM_CONSTANT(COMPLETED);
 	BIND_ENUM_CONSTANT(FAILED);
+	BIND_ENUM_CONSTANT(CANCELLED);
 }
 
 } // namespace HEGo
