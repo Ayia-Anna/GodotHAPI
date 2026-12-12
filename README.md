@@ -1,92 +1,109 @@
 # GodotHAPI
 
-**Unofficial third-party Houdini Engine integration for Godot 4.8+.**
+**An unofficial third-party Houdini Engine (HAPI) implementation for Godot 4.8+ and Houdini 22.0+.**
 
-GodotHAPI is a C++ GDExtension and GDScript plugin that brings Houdini Engine (HAPI) workflows into Godot 4, enabling procedural content generation with Houdini Digital Assets (HDAs) and a scriptable API.
+GodotHAPI is a C++17 GDExtension and modular GDScript plugin that brings full procedural Houdini Digital Asset (HDA) and geometry workflows into Godot 4. It pairs a high-performance batched C++ HAPI backend with a Godot-native, pluggable scene and editor architecture.
 
-> **中文简介**：GodotHAPI 是一个**第三方非官方实现的 Houdini Engine for Godot 插件**（基于 MIT 协议的 [HEGo](https://github.com/peterprickarz/hego) 独立衍生维护，重点面向 Godot 4.8+ 与 Houdini 22.0+ 进行适配与扩展）。
+> **中文简介**：GodotHAPI 是一个**第三方非官方实现的 Houdini Engine for Godot 插件**（C++17 GDExtension + 模块化 GDScript），面向 **Godot 4.8+** 与 **Houdini 22.0+** 构建，融合了 Houdini Engine for Unreal v3 的底层性能与解耦内核、Houdini Engine for Unity 的轻量场景工作流，以及 HEGo 的 GDExtension 基线实现。
 
 > **Disclaimer & Trademarks**
 >
-> GodotHAPI is an independent, unofficial community project. It is **not** affiliated with, endorsed by, or sponsored by **Side Effects Software Inc.** or the **Godot Foundation**.
+> GodotHAPI is an independent, unofficial community project and is **not** affiliated with, endorsed by, or sponsored by **Side Effects Software Inc.** or the **Godot Foundation**.
 >
 > - *SideFX*, *Houdini*, and *Houdini Engine* are registered trademarks of Side Effects Software Inc.
 > - *Godot* is a trademark of the Godot Foundation.
 
 ---
 
-## Attribution & Origin
+## Reference Baselines / 参考基线
 
-GodotHAPI is derived from **[HEGo](https://github.com/peterprickarz/hego)** (`Copyright (c) 2025 Peter`), originally released under the MIT License. All original copyright and license notices are preserved in [LICENSE](LICENSE).
+GodotHAPI's architecture and feature set are built upon and informed by three parallel reference baselines:
 
-Third-party components and demo assets included or referenced:
-- `godot-cpp`: MIT License ([godot-cpp/LICENSE.md](godot-cpp/LICENSE.md))
-- `demo/addons/terrain_3d`: MIT License ([demo/addons/terrain_3d/LICENSE.txt](demo/addons/terrain_3d/LICENSE.txt))
-- Demo textures: CC0 textures from [ambientCG](https://ambientcg.com/) and [FreeStylized](https://freestylized.com/)
+- **[HEGo](https://github.com/peterprickarz/hego)** *(MIT License, `Copyright (c) 2025 Peter`)* — Initial C++ GDExtension & GDScript plugin baseline for Godot 4 (original MIT license and copyright notices preserved in [LICENSE](LICENSE)).
+- **[Houdini Engine for Unreal v3](https://github.com/sideeffects/HoudiniEngineForUnreal/tree/Houdini22.0-Unreal5.00)** *(SideFX, H22.0 / UE5)* — Reference for decoupled Cookable lifecycle controls, deduplicated batched HAPI IPC, high-throughput C++ geometry/attribute pipelines, and subdomain separation.
+- **[Houdini Engine for Unity](https://github.com/sideeffects/HoudiniEngineForUnity/tree/Houdini22.0)** *(SideFX, H22.0)* — Reference for scene-tree workflows, Expanded HDA & Load-from-Memory support, pluggable input/material/collision pipelines, Baking, Sync, and PDG integration.
 
 ---
 
-## Features
+## Key Features
 
-- **Scriptable API**: Built with GDScript integration in mind (`HEGoAPI`, `HEGoAssetNode`, `HEGoAssetAgent`, `HEGoNode3D`)
-- **Multiple Node Types**: Geometry input, curve input, heightfield input, merge node, and HDA asset nodes
-- **Session Management**: Shared memory, named pipe, and TCP socket sessions (compatible with Houdini Session Sync)
-- **Bidirectional Data Flow**: Convert between Godot meshes/curves/heightfields and Houdini geometry
-- **Parameter Management**: Automatic type conversion between Godot `Variant` and HAPI parameter types, with preset save/load
-- **Mesh & Instance Generation**: Generate Godot `ArrayMesh` (with LODs and collisions), `MultiMeshInstance3D`, spawned scene nodes, and `Path3D` curves
-- **[Terrain3D](https://tokisan.com/terrain3d/) Bridge**: Generate Terrain3D terrains, Terrain3D instancing, and Terrain3D heightfield inputs
+### Direct HDA & BGEO Loading + Cookable Lifecycle
+- **Multiple Loading Modes**: Load `.hda`, `.hdalc`, `.hdanc`, `.otl`, `.otllc`, `.otlnc` files, **Expanded HDA directories** (Git-friendly), **Load From Memory** (non-locking on Windows while iterating in Houdini), and multi-sub-asset libraries via `HDAResource` drag-and-drop or direct paths.
+- **Direct Geometry Files**: Load and save `.bgeo`, `.bgeo.sc`, and `.geo` files directly on `HEGoNode3D` via `Sop/file`.
+- **Lifecycle Controls**: Hot-reload HDA definitions while preserving parameter presets (`reload_asset`), global **Pause Cooking**, pending task cancellation & active cook interruption (`interrupt_cook`), transform-change debounced cooking, upstream → downstream cascading cooks, and `pre_cook` / `cooked(success)` / `reloaded` signals.
+
+### Complete Parameter System & Native Godot UI
+- **Full HAPI Parameter Coverage**: Int/Float (1–4 tuples), Toggle, Button, String, Choice Dropdowns (Int/String/Mini/Replace), ButtonStrip/IconStrip (single & bitmask), Color (RGB/RGBA), File/Geometry/Image/Directory pickers, Operator Path (with SceneTree drag-and-drop), Float Ramp (live 2D curve preview), Color Ramp (live `GradientTexture1D` preview), Tabbed `FolderList`, Radio `FolderList`, Collapsible Folders, Label, Separator, and `join_next` horizontal layout.
+- **Atomic & Ergonomic Operations**: Single-task batched Ramp updates (`set_ramp_parm`), `disabled` / `label_none` / Tooltip support, right-click **Reset to Default** (`revert_parm_to_default`), and binary `.tres` preset save/load.
+
+### High-Performance C++ HAPI Core & Pluggable Architecture
+- **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
+- **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
+- **Rich Output Support**: `ArrayMesh` (with LODs, materials, collisions, and in-place resource overwrite), `MultiMeshInstance3D`, spawned scene objects, `Path3D` curves, and **[Terrain3D](https://tokisan.com/terrain3d/)** heightfield & instancer bridging.
+
+---
+
+## Roadmap
+
+| Priority | Module | Status |
+| :---: | :--- | :---: |
+| **P0.1** | Direct HDA / Expanded / Memory / BGEO Loading & Cookable Lifecycle | Done |
+| **P0.2** | Full Parameter System & Native Godot UI Controls | Done |
+| **P0.3** | Debug & Session Sync Tools (`Save HIP`, `Open in Houdini`, Shared Memory, Editor Menu) | Planned |
+| **P0.4** | One-Click Baking (Scene Nodes / `PackedScene` / Resources) & Inspector Bar | Planned |
+| **P1.5** | Vertex Attribute Splitting (Hard Edges / UV Seams), Simple Colliders, `Area3D` Triggers, Sockets & Metadata | Planned |
+| **P1.6** | Automatic PBR Materials (Principled / OGL / Copernicus) & COPs Texture Output | Planned |
+| **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Planned |
+| **P1.8** | Instancing Enhancements (`MultiMesh` `custom_data`, Packed Primitives / Part Instancer) | Planned |
+| **P1.9** | 3D Viewport Interactive Handles (`EditorNode3DGizmoPlugin`) | Planned |
+| **P2.10–13** | Unified `NodeSync` / `GeoSync` / Viewport Sync, PDG / TOPs Pipeline, Editable Node Brushes | Planned |
+| **P3.14–15** | KineFX Skeleton & Animation, Data Asset Output, Shelf Tools | Planned |
 
 ---
 
 ## Requirements
 
 - **Houdini 22.0** (verified on **Houdini 22.0.466 / HAPI 9.0**; compatible with 22.0.429+).
-  - No license is needed to build.
-  - Runtime requires an active FX, Core, Indie, or commercial Houdini Engine license (*Houdini Indie requires Houdini 22.0.510 or later*).
-- **Godot 4.8+** (verified on Godot `4.8.1-rc`; GDExtension `compatibility_minimum` remains `4.4`).
+  - No license is required to build.
+  - Runtime requires an active FX, Core, Indie, or commercial Houdini Engine license (*Houdini Indie requires 22.0.510+*).
+- **Godot 4.8+** (verified on Godot `4.8.1-rc`; GDExtension `compatibility_minimum` is `4.4`).
+- **Platforms**: Windows x86_64 and Linux x86_64 (*macOS is not supported*).
 
 ---
 
-## Quick Install
+## Quick Start
 
-1. Clone this repository (or copy `demo/addons/hego` into your Godot project's `addons/` folder):
+1. Clone this repository with submodules:
    ```bash
    git clone --recurse-submodules https://github.com/Ayia-Anna/GodotHAPI.git
    ```
-2. Copy `demo/addons/hego` to `<your-project>/addons/hego`.
+2. Copy `demo/addons/hego` into `<your-project>/addons/hego` (or open `demo/project.godot` directly to explore the demo).
 3. Enable the plugin in **Project Settings -> Plugins**.
-4. Configure `hego/houdini_installation_path` in **Project Settings** (or set the `HFS` environment variable) to your Houdini 22.0 installation directory.
+4. Set `hego/houdini_installation_path` in **Project Settings** (or the `HFS` environment variable) to your Houdini 22.0 installation directory.
 
 ---
 
-## Developer Setup & Building
+## Building from Source
+
+Only HAPI headers are needed at compile time; `libHAPIL` is loaded dynamically when a Houdini session starts.
 
 ### Prerequisites
+- **Python 3.8+** with SCons: `python -m pip install 'scons>=4.5,<5'`
+- **C++17 compiler**: Visual Studio 2022 (Windows) or GCC 14 (Linux)
 
-- **Python 3.8+** with SCons: `python -m pip install scons`
-- **C++17 compiler**: Visual Studio 2022 on Windows, or GCC on Linux
-- **Git** for cloning and submodules
-
-Only HAPI headers are required to compile; Houdini itself is loaded dynamically at runtime when a session starts. Linux x86_64 and Windows x86_64 are supported (macOS is not supported). See [BUILDING.md](BUILDING.md) for Linux build details.
-
-### Windows Build
-
-```powershell
-git clone --recurse-submodules https://github.com/Ayia-Anna/GodotHAPI.git
-cd GodotHAPI
-$env:HFS = "C:\Program Files\Side Effects Software\Houdini 22.0.466"
-```
+### Windows (MSVC)
 
 From a **VS2022 x64 Developer Command Prompt** (or via `vcvarsall.bat x64`):
 
 ```cmd
-scons platform=windows target=template_debug
-scons platform=windows target=template_release
+set "HFS=C:\Program Files\Side Effects Software\Houdini 22.0.466"
+scons platform=windows target=template_debug -j8
+scons platform=windows target=template_release -j8
 ```
 
-Built libraries are written to `demo/addons/hego/bin/`.
+Built DLLs are written to `demo/addons/hego/bin/`.
 
-### Linux Build
+### Linux
 
 ```bash
 python3 -m venv .venv
@@ -96,10 +113,32 @@ export HFS=/opt/hfs22.0
 scripts/build.sh linux
 ```
 
-For header-only builds without a local Houdini installation, run `python scripts/fetch_hapi_headers.py` and point `HFS` to `build/deps/houdini`.
+For header-only builds without a local Houdini installation, run `python scripts/fetch_hapi_headers.py` and set `HFS=$PWD/build/deps/houdini`. See [BUILDING.md](BUILDING.md) for containerised glibc-compatible Linux builds.
 
 ---
 
-## License
+## Running Tests
 
-This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
+Automated headless offline and live Houdini integration tests live in `demo/tests/`:
+
+```powershell
+$env:HFS = "C:\Program Files\Side Effects Software\Houdini 22.0.466"
+godot --headless --path demo --script res://tests/hego_lifecycle_test.gd
+godot --headless --path demo --script res://tests/hego_hda_bgeo_live_test.gd
+godot --headless --path demo --script res://tests/hego_parms_p02_test.gd
+godot --headless --path demo --script res://tests/hego_refactor_test.gd
+```
+
+Named-pipe session ownership tests can be run via Houdini's Python:
+```bash
+hython scripts/test_named_pipe_sessions.py --godot /path/to/godot
+```
+
+---
+
+## Third-Party Components & License
+
+- **GodotHAPI**: Licensed under the **MIT License** — see [LICENSE](LICENSE).
+- **`godot-cpp`**: MIT License ([godot-cpp/LICENSE.md](godot-cpp/LICENSE.md)).
+- **`demo/addons/terrain_3d`**: MIT License ([demo/addons/terrain_3d/LICENSE.txt](demo/addons/terrain_3d/LICENSE.txt)).
+- **Demo Textures**: CC0 assets from [ambientCG](https://ambientcg.com/) and [FreeStylized](https://freestylized.com/).
