@@ -169,6 +169,15 @@ class HEGoSurfaceOutput : public godot::RefCounted
 	GDCLASS(HEGoSurfaceOutput, godot::RefCounted)
 
 public:
+	/// Who an attribute belongs to, mirroring HAPI_AttributeOwner.
+	enum Owner
+	{
+		OWNER_VERTEX = HAPI_ATTROWNER_VERTEX,
+		OWNER_POINT = HAPI_ATTROWNER_POINT,
+		OWNER_PRIM = HAPI_ATTROWNER_PRIM,
+		OWNER_DETAIL = HAPI_ATTROWNER_DETAIL,
+	};
+
 	HEGoSurfaceOutput() = default;
 
 	/// Built by HEGoAssetNode::get_surface_output(); not meant to be constructed by hand.
@@ -176,29 +185,42 @@ public:
 	/// must run on the worker thread.
 	bool setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const godot::PackedStringArray &point_attribs);
 
+	/// Same as setup(), targeting a specific mesh part (enables multi-part extraction).
+	bool setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
+			const godot::PackedStringArray &point_attribs);
+
 	/// Whether the cook produced a mesh part with faces.
 	bool is_valid() const;
+
+	/// Houdini part ID backing this surface output, or -1 if invalid.
+	int get_part_id() const;
 
 	/// Number of primitives in the output.
 	int get_primitive_count() const;
 
-	/// Names of every primitive attribute, available without loading anything.
-	godot::PackedStringArray get_attribute_names() const;
+	/// Number of points in the mesh part.
+	int get_point_count() const;
 
-	/// Whether a primitive attribute of that name exists.
-	bool has_attribute(const godot::String &name) const;
+	/// Number of face-corner vertices in the mesh part.
+	int get_vertex_count() const;
 
-	/// The primitive attribute names starting with [param prefix].
-	godot::PackedStringArray get_attribute_names_with_prefix(const godot::String &prefix) const;
+	/// Names of every attribute of [param owner] (defaults to OWNER_PRIM), available without loading values.
+	godot::PackedStringArray get_attribute_names(int owner = OWNER_PRIM) const;
 
-	/// Reads primitive attributes so filtering, splitting and get_surface() can use them.
-	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names);
+	/// Whether an attribute of that name and owner exists.
+	bool has_attribute(const godot::String &name, int owner = OWNER_PRIM) const;
+
+	/// The attribute names starting with [param prefix] for [param owner].
+	godot::PackedStringArray get_attribute_names_with_prefix(const godot::String &prefix, int owner = OWNER_PRIM) const;
+
+	/// Reads attributes of [param owner] so filtering, splitting and get_surface() can use them.
+	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
 	/// Synchronous worker-only preload, for use inside an existing task.
-	void load_attributes_now(const godot::PackedStringArray &names);
+	void load_attributes_now(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
-	/// The values of a loaded primitive attribute, one per primitive.
-	godot::Array get_attribute(const godot::String &name) const;
+	/// The values of a loaded attribute of [param owner].
+	godot::Array get_attribute(const godot::String &name, int owner = OWNER_PRIM) const;
 
 	/// Every primitive, as a selection to filter and split further.
 	godot::Ref<HEGoSurfaceSelection> select_all();
@@ -215,7 +237,7 @@ protected:
 private:
 	friend class HEGoSurfaceSelection;
 
-	godot::Array get_attribute_readonly(const godot::String &name) const;
+	godot::Array get_attribute_readonly(const godot::String &name, int owner = OWNER_PRIM) const;
 
 	std::shared_ptr<HEGo::Util::Geo::GeoCache> my_cache;
 	HAPI_NodeId my_node_id = -1;
@@ -269,5 +291,6 @@ private:
 } // namespace HEGo
 
 VARIANT_ENUM_CAST(HEGo::HEGoPointOutput::Owner);
+VARIANT_ENUM_CAST(HEGo::HEGoSurfaceOutput::Owner);
 
 #endif // HEGO_GEO_OUTPUT_H

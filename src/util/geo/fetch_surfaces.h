@@ -17,6 +17,10 @@ namespace Geo
 godot::Dictionary fetch_surfaces(
 		HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook = true);
 
+// Everything a surface build needs from Houdini for a specific mesh part.
+bool prepare_surface_data_for_part(HEGo::Util::Geo::GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs,
+		godot::Array &out_prims, godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs);
+
 // Everything a surface build needs from Houdini for the display mesh part: the
 // per-primitive vertex ranges, the vertex list mapping each vertex to its point,
 // and the point attributes.

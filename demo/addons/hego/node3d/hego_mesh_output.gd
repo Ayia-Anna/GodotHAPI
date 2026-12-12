@@ -35,29 +35,12 @@ const STORAGE_MODE_RESOURCE := 1
 ## hego_storage_mode: save the mesh as a resource and add an instance of it to the scene.
 const STORAGE_MODE_RESOURCE_AND_INSTANCE := 2
 
-## hego_col_type values.
-const COLLISION_NONE := 0
-const COLLISION_MULTIPLE_CONVEX := 1
-const COLLISION_CONVEX := 2
-const COLLISION_TRIMESH := 3
-
-## Properties of [MeshConvexDecompositionSettings] an HDA may override through
-## the hego_col_decomp_settings dictionary. Names match the Godot property names.
-const DECOMPOSITION_PROPERTIES := [
-	"convex_hull_approximation",
-	"convex_hull_downsampling",
-	"max_concavity",
-	"max_convex_hulls",
-	"max_num_vertices_per_convex_hull",
-	"min_volume_per_convex_hull",
-	"mode",
-	"normalize_mesh",
-	"plane_downsampling",
-	"project_hull_vertices",
-	"resolution",
-	"resolution_axes_clipping_bias",
-	"symmetry_planes_clipping_bias",
-]
+## hego_col_type values (re-exported from HEGoCollisionBuilder for backwards compatibility).
+const COLLISION_NONE := HEGoCollisionBuilder.COLLISION_NONE
+const COLLISION_MULTIPLE_CONVEX := HEGoCollisionBuilder.COLLISION_MULTIPLE_CONVEX
+const COLLISION_CONVEX := HEGoCollisionBuilder.COLLISION_CONVEX
+const COLLISION_TRIMESH := HEGoCollisionBuilder.COLLISION_TRIMESH
+const DECOMPOSITION_PROPERTIES := HEGoCollisionBuilder.DECOMPOSITION_PROPERTIES
 
 
 ## Name of the cook phase this handler is timed under.
@@ -106,7 +89,7 @@ static func fetch_meshes(context: HEGoOutputContext) -> Dictionary:
 	var groups := await fetch_surface_groups(context)
 	var meshes := {}
 	for mesh_instance_key in groups:
-		var mesh := build_array_mesh(groups[mesh_instance_key])
+		var mesh := build_array_mesh(groups[mesh_instance_key], context.materials, context)
 		if mesh != null:
 			meshes[mesh_instance_key] = mesh
 	return meshes
@@ -132,7 +115,7 @@ static func handle(context: HEGoOutputContext) -> void:
 	for mesh_instance_key in groups:
 		var surfaces: Dictionary = groups[mesh_instance_key]
 
-		var array_mesh := build_array_mesh(surfaces)
+		var array_mesh := build_array_mesh(surfaces, context.materials, context)
 		if array_mesh == null:
 			continue
 		mesh_instance_count += 1
@@ -164,8 +147,9 @@ static func handle(context: HEGoOutputContext) -> void:
 			continue
 
 		var mesh_instance := _spawn_mesh_instance(context, mesh_instance_key, array_mesh, storage_mode, resource_save_path)
-		if _generate_collision(mesh_instance, first_surface):
+		if HEGoCollisionBuilder.build(mesh_instance, first_surface, context):
 			collision_generation_count += 1
+		context.post_process(mesh_instance, first_surface)
 
 	var gds_processing_msec := HEGoCookTimings.elapsed_msec(processing_start_usec)
 	HEGoLog.get_singleton().debug(
@@ -188,9 +172,10 @@ static func handle(context: HEGoOutputContext) -> void:
 ## Builds one [ArrayMesh] from a { material path: surface data } dictionary,
 ## adding a surface per material and wiring up LODs and materials.
 ## Returns null if empty or any surface is invalid; partial meshes are never published.
-static func build_array_mesh(surfaces: Dictionary) -> ArrayMesh:
+static func build_array_mesh(surfaces: Dictionary, material_resolver: HEGoMaterialResolver = null, context: HEGoOutputContext = null) -> ArrayMesh:
 	if surfaces.is_empty():
 		return null
+	var resolver := material_resolver if material_resolver != null else HEGoMaterialResolver.new()
 	var array_mesh := ArrayMesh.new()
 	var surface_id := 0
 	for material_key in surfaces:
@@ -237,8 +222,8 @@ static func build_array_mesh(surfaces: Dictionary) -> ArrayMesh:
 			return _invalid_surface(material_key, "Godot rejected the surface arrays")
 
 		if material_key != null:
-			var material: Resource = load(material_key)
-			if material is Material:
+			var material := resolver.resolve(material_key, surface, context)
+			if material != null:
 				array_mesh.surface_set_material(surface_id, material)
 		surface_id += 1
 	return array_mesh
@@ -267,26 +252,9 @@ static func _spawn_mesh_instance(context: HEGoOutputContext, mesh_instance_key: 
 	return mesh_instance
 
 
-## Generates the collision shape the HDA asked for. Returns true if one was generated.
+## Generates the collision shape the HDA asked for. Delegated to [HEGoCollisionBuilder].
 static func _generate_collision(mesh_instance: MeshInstance3D, surface_data: Dictionary) -> bool:
-	var collision_type: int = _first_or_default(surface_data, "hego_col_type", COLLISION_NONE)
-	match collision_type:
-		COLLISION_MULTIPLE_CONVEX:
-			var decomp_settings := MeshConvexDecompositionSettings.new()
-			var overrides: Variant = _first_or_default(surface_data, "hego_col_decomp_settings", null)
-			if overrides is Dictionary:
-				for property_name in DECOMPOSITION_PROPERTIES:
-					if overrides.has(property_name):
-						decomp_settings.set(property_name, overrides[property_name])
-			mesh_instance.create_multiple_convex_collisions(decomp_settings)
-			return true
-		COLLISION_CONVEX:
-			mesh_instance.create_convex_collision()
-			return true
-		COLLISION_TRIMESH:
-			mesh_instance.create_trimesh_collision()
-			return true
-	return false
+	return HEGoCollisionBuilder.build(mesh_instance, surface_data)
 
 
 ## Reads a detail attribute that arrives as a single element array,

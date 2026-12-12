@@ -197,15 +197,7 @@ func cook() -> void:
 	var context := await agent.output_context(asset)
 	timings.end_phase("output_summary")
 
-	var skipped := PackedStringArray()
-	for handler in output_handlers():
-		var phase: String = handler.output_phase()
-		timings.begin_phase()
-		if handler.should_handle(context.summary):
-			await handler.handle(context)
-		else:
-			skipped.append(phase.trim_suffix("_output").replace("_", " "))
-		timings.end_phase(phase)
+	var skipped := await HEGoOutputPipeline.run(context, output_handlers(), timings)
 
 	if not skipped.is_empty():
 		HEGoLog.get_singleton().debug(LOG_CATEGORY, "Nothing to do for: " + ", ".join(skipped))
@@ -266,24 +258,10 @@ func _cook_downstream_nodes() -> void:
 
 ## The output handlers a cook runs, in the order it runs them.
 ##
-## Each is a script with [code]output_phase()[/code], [code]should_handle(summary)[/code] and
-## [code]handle(context)[/code]. Override this in a subclass to add one of your own, to drop
-## one this node does not need, or to change the order.
-##
-## A function rather than a constant, because GDScript cannot build a constant out of other
-## classes' references, and because the Terrain3D pair can then be left out entirely when
-## that addon is absent rather than being asked on every cook.
+## Defaults to the globally registered [HEGoOutputPipeline] handlers. Override this in a
+## subclass to customize, reorder, or restrict which outputs a specific node builds.
 func output_handlers() -> Array:
-	var handlers := [
-		HEGoMeshOutput,
-		HEGoMultiMeshOutput,
-		HEGoObjectOutput,
-	]
-	if HEGoTerrain3DUtil.is_available():
-		handlers.append(HEGoTerrain3DOutput)
-		handlers.append(HEGoTerrain3DInstancer)
-	handlers.append(HEGoCurveOutput)
-	return handlers
+	return HEGoOutputPipeline.get_handlers()
 
 
 # ─────────────────────────────────────────────

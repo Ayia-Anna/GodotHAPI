@@ -4,6 +4,8 @@ extends EditorPlugin
 var bottom_panel
 var import_plugin
 var editor_selection: EditorSelection
+var _editor_modules: Array[HEGoEditorModule] = []
+var _is_attached: bool = false
 
 const ImportPlugin = preload("hda_import_plugin.gd")
 
@@ -31,6 +33,52 @@ func _enter_tree():
 	_add_project_settings()
 	_add_logging_property_info()
 
+	_is_attached = true
+	for module in _editor_modules:
+		module.attach(self, bottom_panel)
+
+
+## Registers a modular editor extension (menu, Inspector plugin, 3D Gizmo, brush tool, dock tab).
+func register_editor_module(module: HEGoEditorModule) -> void:
+	if module == null:
+		return
+	unregister_editor_module(module.get_module_id())
+	_editor_modules.append(module)
+	if _is_attached:
+		module.attach(self, bottom_panel)
+
+
+## Detaches and removes a registered editor module by ID.
+func unregister_editor_module(module_id: String) -> void:
+	for i in range(_editor_modules.size() - 1, -1, -1):
+		if _editor_modules[i].get_module_id() == module_id:
+			var module := _editor_modules[i]
+			_editor_modules.remove_at(i)
+			if _is_attached:
+				module.detach(self, bottom_panel)
+
+
+func get_editor_module_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for module in _editor_modules:
+		ids.append(module.get_module_id())
+	return ids
+
+
+func _handles(object: Object) -> bool:
+	for module in _editor_modules:
+		if module.handles_object(object):
+			return true
+	return false
+
+
+func _forward_3d_gui_input(viewport_camera: Camera3D, event: InputEvent) -> int:
+	for module in _editor_modules:
+		var result := module.forward_3d_gui_input(viewport_camera, event)
+		if result != EditorPlugin.AFTER_GUI_INPUT_PASS:
+			return result
+	return EditorPlugin.AFTER_GUI_INPUT_PASS
+
 
 ## Prints whatever the scheduler thread logged since the last frame.
 ##
@@ -45,7 +93,12 @@ func _process(_delta):
 func _exit_tree():
 	# Clean-up of the plugin goes here.
 	HEGoLog.get_singleton().info("session", "Plugin exiting, cleaning up Houdini session...")
-	
+
+	_is_attached = false
+	for i in range(_editor_modules.size() - 1, -1, -1):
+		_editor_modules[i].detach(self, bottom_panel)
+	_editor_modules.clear()
+
 	# Stop any active Houdini session
 	_cleanup_houdini_session()
 	
@@ -91,6 +144,8 @@ func _on_selection_changed():
 		selected_node = null
 
 	bottom_panel.set_selected_node(selected_node)
+	for module in _editor_modules:
+		module.on_selection_changed(selected_node)
 
 
 func _add_project_settings():
@@ -161,5 +216,5 @@ func _default_houdini_path() -> String:
 			# The symlink SideFX maintains, so a new production build needs no change here.
 			return "/opt/hfs22.0"
 		"macOS":
-			return "/Applications/Houdini/Houdini22.0.429/Frameworks/Houdini.framework/Versions/Current/Resources"
-	return "C:/Program Files/Side Effects Software/Houdini 22.0.429"
+			return "/Applications/Houdini/Houdini22.0.466/Frameworks/Houdini.framework/Versions/Current/Resources"
+	return "C:/Program Files/Side Effects Software/Houdini 22.0.466"

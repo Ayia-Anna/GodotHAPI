@@ -62,6 +62,12 @@ public:
 	/// The parts of one type, e.g. HAPI_PARTTYPE_MESH.
 	std::vector<HAPI_PartInfo> parts_of_type(HAPI_PartType part_type) const;
 
+	/// All mesh parts carrying at least one face (for multi-part surface extraction).
+	std::vector<HAPI_PartInfo> mesh_parts() const;
+
+	/// All packed-primitive / part instancer parts.
+	std::vector<HAPI_PartInfo> instancer_parts() const;
+
 	/// The mesh part holding loose points, i.e. points without vertices, which is
 	/// what the point outputs read. Returns null when the geo has none.
 	const HAPI_PartInfo *points_part() const;

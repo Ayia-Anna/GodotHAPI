@@ -80,37 +80,21 @@ godot::Array invert_vector3_array(const godot::Array &values)
 	return inverted;
 }
 
-bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point_attribs, HAPI_PartInfo &out_part, godot::Array &out_prims,
+bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs, godot::Array &out_prims,
 		godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs)
 {
-	const HAPI_Session *session = cache.session();
-	const HAPI_GeoInfo &geo_info = cache.geo_info();
-
-	// Read mesh part directly from the GeoCache instead of re-querying GetPartInfo over IPC.
-	bool found_mesh = false;
-	for (const HAPI_PartInfo &part : cache.parts())
+	if (part.type != HAPI_PARTTYPE_MESH || part.faceCount <= 0)
 	{
-		if (part.type == HAPI_PARTTYPE_MESH && part.faceCount > 0)
-		{
-			out_part = part;
-			found_mesh = true;
-			break;
-		}
-	}
-	if (!found_mesh)
-	{
-		const std::vector<HAPI_PartInfo> mesh_parts = cache.parts_of_type(HAPI_PARTTYPE_MESH);
-		if (mesh_parts.empty())
-		{
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
-		}
 		return false;
 	}
 
-	std::vector<int> face_counts(out_part.faceCount);
-	HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::GetFaceCounts(session, geo_info.nodeId, out_part.id, face_counts.data(), 0, out_part.faceCount), false);
-	std::vector<int> vertex_point_indices(out_part.vertexCount);
-	HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::GetVertexList(session, geo_info.nodeId, out_part.id, vertex_point_indices.data(), 0, out_part.vertexCount), false);
+	const HAPI_Session *session = cache.session();
+	const HAPI_GeoInfo &geo_info = cache.geo_info();
+
+	std::vector<int> face_counts(part.faceCount);
+	HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::GetFaceCounts(session, geo_info.nodeId, part.id, face_counts.data(), 0, part.faceCount), false);
+	std::vector<int> vertex_point_indices(part.vertexCount);
+	HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::GetVertexList(session, geo_info.nodeId, part.id, vertex_point_indices.data(), 0, part.vertexCount), false);
 
 	out_prims = convert_face_counts_to_array(face_counts);
 
@@ -122,7 +106,7 @@ bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point
 	}
 
 	out_point_attrs = godot::Dictionary();
-	out_point_attrs["P"] = cache.attribute(out_part, HAPI_ATTROWNER_POINT, "P");
+	out_point_attrs["P"] = cache.attribute(part, HAPI_ATTROWNER_POINT, "P");
 
 	for (int i = 0; i < point_attribs.size(); i++)
 	{
@@ -130,20 +114,37 @@ bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point
 		if (name == "uv" || name == "uv2")
 		{
 			// Houdini's UV origin is bottom-left, Godot's is top-left.
-			out_point_attrs[name] = flip_uv_v_axis(cache.attribute(out_part, HAPI_ATTROWNER_POINT, name));
+			out_point_attrs[name] = flip_uv_v_axis(cache.attribute(part, HAPI_ATTROWNER_POINT, name));
 		}
 		else if (name == "tangents")
 		{
-			out_point_attrs["tangentu"] = cache.attribute(out_part, HAPI_ATTROWNER_POINT, "tangentu");
-			out_point_attrs["tangentv"] = invert_vector3_array(cache.attribute(out_part, HAPI_ATTROWNER_POINT, "tangentv"));
+			out_point_attrs["tangentu"] = cache.attribute(part, HAPI_ATTROWNER_POINT, "tangentu");
+			out_point_attrs["tangentv"] = invert_vector3_array(cache.attribute(part, HAPI_ATTROWNER_POINT, "tangentv"));
 		}
 		else
 		{
-			out_point_attrs[name] = cache.attribute(out_part, HAPI_ATTROWNER_POINT, name);
+			out_point_attrs[name] = cache.attribute(part, HAPI_ATTROWNER_POINT, name);
 		}
 	}
 
 	return true;
+}
+
+bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point_attribs, HAPI_PartInfo &out_part, godot::Array &out_prims,
+		godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs)
+{
+	const std::vector<HAPI_PartInfo> meshes = cache.mesh_parts();
+	if (meshes.empty())
+	{
+		if (cache.parts_of_type(HAPI_PARTTYPE_MESH).empty())
+		{
+			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
+		}
+		return false;
+	}
+
+	out_part = meshes[0];
+	return prepare_surface_data_for_part(cache, out_part, point_attribs, out_prims, out_vertex_point_indices, out_point_attrs);
 }
 
 godot::Dictionary fetch_surfaces(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook)

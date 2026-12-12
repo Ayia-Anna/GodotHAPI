@@ -1,9 +1,10 @@
 ## Verifies the C++ performance & GDScript architecture refactorings:
 ## 1. Pluggable HEGoInputNodes adapter registry (priority ordering & custom adapters)
-## 2. Modular HEGoParmUIBuilder custom factory hook
-## 3. Bulk get_parms_dict() metadata + set_parm BOOL/COLOR/Vector3 batching
-## 4. O(N) split_by() on 10,000+ primitives + PackedVector2Array UVs
-## 5. Worker-safe single-pass HEGoInputNode mesh extraction & hash caching
+## 2. Pluggable Output Pipeline, MaterialResolver, CollisionBuilder, PostProcessor & Editor tabs
+## 3. Modular HEGoParmUIBuilder custom factory hook
+## 4. Bulk get_parms_dict() metadata + set_parm BOOL/COLOR/Vector3 batching
+## 5. O(N) split_by() on 10,000+ primitives + PackedVector2Array UVs + 4-owner SurfaceOutput
+## 6. Worker-safe single-pass HEGoInputNode mesh extraction & hash caching
 extends SceneTree
 
 var failures := 0
@@ -54,6 +55,53 @@ func run() -> void:
 	check(synced == "custom_token" and custom_calls == ["CustomMarker:ok"], "custom input adapter receives node and settings")
 	HEGoInputNodes.unregister_adapter("test_custom")
 	check(not HEGoInputNodes.get_registered_adapters().has("test_custom"), "unregister_adapter removes custom adapter")
+
+	# 1b. Pluggable Output Pipeline, MaterialResolver, CollisionBuilder, PostProcessor & Dynamic Tabs
+	var out_ids := HEGoOutputPipeline.get_registered_handler_ids()
+	check(out_ids.has("mesh") and out_ids.has("multimesh") and out_ids.has("curve"),
+		"HEGoOutputPipeline registers built-in handlers: " + str(out_ids))
+
+	var custom_mat := StandardMaterial3D.new()
+	HEGoMaterialResolver.register_resolver("test_custom_mat", 500, func(key, _surf, _ctx):
+		return custom_mat if str(key) == "custom://test" else null
+	)
+	var mat_resolver := HEGoMaterialResolver.new()
+	check(mat_resolver.resolve("custom://test") == custom_mat, "HEGoMaterialResolver invokes custom high-priority resolver")
+	HEGoMaterialResolver.unregister_resolver("test_custom_mat")
+
+	var col_hits: Array[String] = []
+	HEGoCollisionBuilder.register_generator("test_custom_col", 500, func(mi: MeshInstance3D, surf: Dictionary, _ctx) -> bool:
+		if surf.get("custom_trigger", false):
+			col_hits.append(mi.name)
+			return true
+		return false
+	)
+	var dummy_mi := MeshInstance3D.new()
+	dummy_mi.name = "ColTestMesh"
+	check(HEGoCollisionBuilder.build(dummy_mi, {"custom_trigger": true}) and col_hits == ["ColTestMesh"],
+		"HEGoCollisionBuilder invokes custom generator")
+	HEGoCollisionBuilder.unregister_generator("test_custom_col")
+
+	HEGoOutputPostProcessor.register_hook("test_meta_hook", 100, func(node: Node, meta: Dictionary, _ctx) -> void:
+		node.set_meta("hego_test_tag", meta.get("tag", ""))
+	)
+	HEGoOutputPostProcessor.apply(dummy_mi, {"tag": "verified"})
+	check(dummy_mi.get_meta("hego_test_tag", "") == "verified", "HEGoOutputPostProcessor applies hooks uniformly")
+	HEGoOutputPostProcessor.unregister_hook("test_meta_hook")
+	dummy_mi.free()
+
+	var panel := preload("res://addons/hego/hego_control.tscn").instantiate()
+	host.add_child(panel)
+	await process_frame
+	var dynamic_tab := VBoxContainer.new()
+	check(panel.register_tab("PDG_Test", dynamic_tab), "hego_control.register_tab adds dynamic tab")
+	check(panel.get_tab_titles().has("PDG_Test") and panel.get_tab("PDG_Test") == dynamic_tab,
+		"hego_control.get_tab locates dynamically registered tab")
+	panel.unregister_tab("PDG_Test")
+	await process_frame
+	check(not panel.get_tab_titles().has("PDG_Test"), "hego_control.unregister_tab removes dynamic tab")
+	host.remove_child(panel)
+	panel.free()
 
 	# 2. Modular HEGoParmUIBuilder custom factory hook
 	var builder := HEGoParmUIBuilder.new()
@@ -138,6 +186,10 @@ func run() -> void:
 	}))
 	await _await_task(host, uv_node.cook())
 	var uv_out: HEGoSurfaceOutput = await _await_task(host, uv_node.get_surface_output(PackedStringArray(["uv"])))
+	check(uv_out.get_part_id() >= 0 and uv_out.get_point_count() == 3 and uv_out.get_vertex_count() == 3,
+		"HEGoSurfaceOutput exposes part_id, point_count, and vertex_count")
+	check(uv_out.has_attribute("uv", HEGoSurfaceOutput.OWNER_POINT),
+		"HEGoSurfaceOutput supports four-owner attribute queries (OWNER_POINT)")
 	var uv_surf: Dictionary = uv_out.select_all().get_surface()
 	var uv_arr = uv_surf.get("surface_array", [])[Mesh.ARRAY_TEX_UV]
 	check(uv_arr is PackedVector2Array and uv_arr.size() == 3 and is_equal_approx(uv_arr[0].y, 0.8),

@@ -26,6 +26,13 @@ var asset: HEGoAssetNode
 ## so [method handle] can read what it was selected for rather than working it out again.
 var summary: Dictionary
 
+## Per-cook material resolver shared across all output handlers (cached per cook).
+var materials: HEGoMaterialResolver = HEGoMaterialResolver.new()
+
+## Every Godot node placed or reused during this cook, in creation order.
+## Used by post-processors and by the Baking system (P0.4).
+var created_nodes: Array[Node] = []
+
 
 ## Builds a context for [param host_node]'s cook of [param asset_node].
 static func create(host_node: Node, asset_node: HEGoAssetNode, cook_summary: Dictionary) -> HEGoOutputContext:
@@ -33,7 +40,14 @@ static func create(host_node: Node, asset_node: HEGoAssetNode, cook_summary: Dic
 	context.host = host_node
 	context.asset = asset_node
 	context.summary = cook_summary
+	context.materials = HEGoMaterialResolver.new()
+	context.created_nodes = []
 	return context
+
+
+## Applies all registered [HEGoOutputPostProcessor] hooks to [param node].
+func post_process(node: Node, metadata: Dictionary = {}) -> void:
+	HEGoOutputPostProcessor.apply(node, metadata, self)
 
 
 ## Waits for [param task] and returns its result, or [code]null[/code] if it failed.
@@ -87,6 +101,7 @@ func place(node_path: String, default_name: String, factory: Callable, unique :=
 			configure.call(spawned)
 		parent.add_child(spawned)
 		own(spawned)
+		created_nodes.append(spawned)
 		return spawned
 
 	var created: Node = factory.call()
@@ -94,6 +109,7 @@ func place(node_path: String, default_name: String, factory: Callable, unique :=
 	if existing != null:
 		if existing.get_class() == created.get_class():
 			created.free()
+			created_nodes.append(existing)
 			return existing
 		# Detached before being freed, so the name is free again this frame. queue_free()
 		# alone defers the removal and Godot would rename the replacement to avoid a clash.
@@ -105,6 +121,7 @@ func place(node_path: String, default_name: String, factory: Callable, unique :=
 		configure.call(created)
 	parent.add_child(created)
 	own(created)
+	created_nodes.append(created)
 	return created
 
 

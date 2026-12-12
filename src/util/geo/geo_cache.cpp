@@ -141,6 +141,24 @@ std::vector<HAPI_PartInfo> GeoCache::parts_of_type(HAPI_PartType part_type) cons
 	return result;
 }
 
+std::vector<HAPI_PartInfo> GeoCache::mesh_parts() const
+{
+	std::vector<HAPI_PartInfo> result;
+	for (const HAPI_PartInfo &part : my_parts)
+	{
+		if (part.type == HAPI_PARTTYPE_MESH && part.faceCount > 0)
+		{
+			result.push_back(part);
+		}
+	}
+	return result;
+}
+
+std::vector<HAPI_PartInfo> GeoCache::instancer_parts() const
+{
+	return parts_of_type(HAPI_PARTTYPE_INSTANCER);
+}
+
 const HAPI_PartInfo *GeoCache::points_part() const
 {
 	// Points arrive as a mesh part with no vertices; a mesh part with vertices is

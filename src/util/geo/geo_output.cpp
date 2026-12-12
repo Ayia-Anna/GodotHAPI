@@ -368,29 +368,55 @@ bool HEGoSurfaceOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &
 	my_valid = HEGo::Util::Geo::prepare_surface_data(*cache, point_attribs, my_part, my_prims, my_vertex_point_indices, my_point_attrs);
 	if (my_valid)
 	{
-		my_cache->attribute_names(my_part, HAPI_ATTROWNER_PRIM);
+		for (int owner = HAPI_ATTROWNER_VERTEX; owner < HAPI_ATTROWNER_MAX; ++owner)
+		{
+			my_cache->attribute_names(my_part, static_cast<HAPI_AttributeOwner>(owner));
+		}
+	}
+	return my_valid;
+}
+
+bool HEGoSurfaceOutput::setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
+		const godot::PackedStringArray &point_attribs)
+{
+	my_cache = cache;
+	my_node_id = node_id;
+	my_part = part;
+	my_valid = HEGo::Util::Geo::prepare_surface_data_for_part(*cache, my_part, point_attribs, my_prims, my_vertex_point_indices, my_point_attrs);
+	if (my_valid)
+	{
+		for (int owner = HAPI_ATTROWNER_VERTEX; owner < HAPI_ATTROWNER_MAX; ++owner)
+		{
+			my_cache->attribute_names(my_part, static_cast<HAPI_AttributeOwner>(owner));
+		}
 	}
 	return my_valid;
 }
 
 bool HEGoSurfaceOutput::is_valid() const { return my_valid; }
 
+int HEGoSurfaceOutput::get_part_id() const { return my_valid ? static_cast<int>(my_part.id) : -1; }
+
 int HEGoSurfaceOutput::get_primitive_count() const { return my_valid ? my_prims.size() : 0; }
 
-godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names() const
+int HEGoSurfaceOutput::get_point_count() const { return my_valid ? my_part.pointCount : 0; }
+
+int HEGoSurfaceOutput::get_vertex_count() const { return my_valid ? my_part.vertexCount : 0; }
+
+godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names(int owner) const
 {
 	if (!my_valid)
 	{
 		return godot::PackedStringArray();
 	}
-	return my_cache->cached_attribute_names(my_part, HAPI_ATTROWNER_PRIM);
+	return my_cache->cached_attribute_names(my_part, to_hapi_owner(owner));
 }
 
-bool HEGoSurfaceOutput::has_attribute(const godot::String &name) const { return get_attribute_names().has(name); }
+bool HEGoSurfaceOutput::has_attribute(const godot::String &name, int owner) const { return get_attribute_names(owner).has(name); }
 
-godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names_with_prefix(const godot::String &prefix) const
+godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names_with_prefix(const godot::String &prefix, int owner) const
 {
-	const godot::PackedStringArray names = get_attribute_names();
+	const godot::PackedStringArray names = get_attribute_names(owner);
 	godot::PackedStringArray matching;
 	for (int i = 0; i < names.size(); ++i)
 	{
@@ -402,7 +428,7 @@ godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names_with_prefix(cons
 	return matching;
 }
 
-godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStringArray &names)
+godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
 	{
@@ -411,46 +437,48 @@ godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStrin
 
 	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
 	const HAPI_PartInfo part = my_part;
+	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 
 	return HEGo::Util::Task::submit("load_attributes", my_node_id,
-			[cache, part, names](HEGoSessionManager *) -> godot::Variant
+			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
 			{
 				for (int i = 0; i < names.size(); ++i)
 				{
-					cache->attribute(part, HAPI_ATTROWNER_PRIM, names[i]);
+					cache->attribute(part, hapi_owner, names[i]);
 				}
 				return godot::Variant();
 			});
 }
 
-void HEGoSurfaceOutput::load_attributes_now(const godot::PackedStringArray &names)
+void HEGoSurfaceOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
 	{
 		return;
 	}
+	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 	for (int i = 0; i < names.size(); ++i)
 	{
-		my_cache->attribute(my_part, HAPI_ATTROWNER_PRIM, names[i]);
+		my_cache->attribute(my_part, hapi_owner, names[i]);
 	}
 }
 
-godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name) const
+godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name, int owner) const
 {
-	if (!my_valid || !has_attribute(name))
+	if (!my_valid || !has_attribute(name, owner))
 	{
 		return godot::Array();
 	}
-	return my_cache->cached_attribute(my_part, HAPI_ATTROWNER_PRIM, name);
+	return my_cache->cached_attribute(my_part, to_hapi_owner(owner), name);
 }
 
-godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name) const
+godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name, int owner) const
 {
-	if (!my_valid || !has_attribute(name))
+	if (!my_valid || !has_attribute(name, owner))
 	{
 		return godot::Array();
 	}
-	return my_cache->cached_attribute_readonly(my_part, HAPI_ATTROWNER_PRIM, name);
+	return my_cache->cached_attribute_readonly(my_part, to_hapi_owner(owner), name);
 }
 
 godot::Ref<HEGoSurfaceSelection> HEGoSurfaceOutput::select_all()
@@ -479,15 +507,24 @@ godot::Dictionary HEGoSurfaceOutput::split_by(const godot::String &name) { retur
 void HEGoSurfaceOutput::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("is_valid"), &HEGoSurfaceOutput::is_valid);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_part_id"), &HEGoSurfaceOutput::get_part_id);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_primitive_count"), &HEGoSurfaceOutput::get_primitive_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names"), &HEGoSurfaceOutput::get_attribute_names);
-	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name"), &HEGoSurfaceOutput::has_attribute);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix"), &HEGoSurfaceOutput::get_attribute_names_with_prefix);
-	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names"), &HEGoSurfaceOutput::load_attributes);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name"), &HEGoSurfaceOutput::get_attribute);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_point_count"), &HEGoSurfaceOutput::get_point_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_vertex_count"), &HEGoSurfaceOutput::get_vertex_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names", "owner"), &HEGoSurfaceOutput::get_attribute_names, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name", "owner"), &HEGoSurfaceOutput::has_attribute, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HEGoSurfaceOutput::get_attribute_names_with_prefix,
+			DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HEGoSurfaceOutput::load_attributes, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HEGoSurfaceOutput::get_attribute, DEFVAL(OWNER_PRIM));
 	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoSurfaceOutput::select_all);
 	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoSurfaceOutput::filter_by);
 	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoSurfaceOutput::split_by);
+
+	BIND_ENUM_CONSTANT(OWNER_VERTEX);
+	BIND_ENUM_CONSTANT(OWNER_POINT);
+	BIND_ENUM_CONSTANT(OWNER_PRIM);
+	BIND_ENUM_CONSTANT(OWNER_DETAIL);
 }
 
 // ─────────────────────────────────────────────

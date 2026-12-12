@@ -35,7 +35,10 @@ const ALL_CATEGORIES := "All categories"
 @onready var session_sync_status: RichTextLabel = %Session/%SessionSyncStatusLabel
 @onready var logs: RichTextLabel = %Session/%Logs
 @onready var log_toolbar: HBoxContainer = %Session/%LogToolbar
+@onready var tab_container: TabContainer = $TabContainer
 @onready var library_control: Control = $TabContainer/Library
+
+var _dynamic_tabs: Dictionary = {} # title: String -> Control
 
 var _log_cursor: int = 0
 var _visible_lines: int = 0
@@ -70,6 +73,53 @@ func _notification(what):
 ## Tells the HDA tab which node is selected, or null when none is.
 func set_selected_node(node: Node):
 	selected_hego_node_changed.emit(node)
+
+
+# ─────────────────────────────────────────────
+# Dynamic tab extension API (PDG, NodeSync, Shelf Tools, etc.)
+# ─────────────────────────────────────────────
+
+## Registers a dynamic tab inside the HEGo bottom panel without modifying [code]hego_control.tscn[/code].
+## Replaces any existing dynamic tab with the same [param title].
+func register_tab(title: String, control: Control) -> bool:
+	if title.is_empty() or control == null or tab_container == null:
+		return false
+	unregister_tab(title)
+	control.name = title
+	tab_container.add_child(control)
+	_dynamic_tabs[title] = control
+	return true
+
+
+## Unregisters and frees a dynamically registered tab by [param title].
+func unregister_tab(title: String) -> void:
+	if not _dynamic_tabs.has(title):
+		return
+	var existing: Control = _dynamic_tabs[title]
+	_dynamic_tabs.erase(title)
+	if is_instance_valid(existing):
+		if existing.get_parent() != null:
+			existing.get_parent().remove_child(existing)
+		existing.queue_free()
+
+
+## Returns a tab Control by [param title] (checks both built-in and dynamic tabs).
+func get_tab(title: String) -> Control:
+	if _dynamic_tabs.has(title) and is_instance_valid(_dynamic_tabs[title]):
+		return _dynamic_tabs[title]
+	if tab_container != null:
+		return tab_container.get_node_or_null(title) as Control
+	return null
+
+
+## Returns all tab titles currently present in the bottom panel.
+func get_tab_titles() -> PackedStringArray:
+	var titles := PackedStringArray()
+	if tab_container == null:
+		return titles
+	for i in range(tab_container.get_tab_count()):
+		titles.append(tab_container.get_tab_title(i))
+	return titles
 
 
 # ─────────────────────────────────────────────
