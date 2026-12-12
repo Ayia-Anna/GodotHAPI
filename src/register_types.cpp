@@ -70,9 +70,13 @@ void uninitialize_hego_module(ModuleInitializationLevel p_level)
 		return;
 	}
 
-	// Closes the log file. The HEGoAPI singleton is deliberately left alone here:
-	// tearing it down stops the session and joins the scheduler thread, which is
-	// handled by the plugin before the extension unloads.
+	// Tear down HEGoAPI before HEGoLog so its destructor can still log if a session
+	// was left open, and so neither the singleton nor completed task refs leak in ObjectDB.
+	if (HEGo::HEGoAPI *api = HEGo::HEGoAPI::get_singleton())
+	{
+		memdelete(api);
+	}
+
 	if (HEGo::Util::Log::HEGoLog *log = HEGo::Util::Log::HEGoLog::get_singleton())
 	{
 		memdelete(log);

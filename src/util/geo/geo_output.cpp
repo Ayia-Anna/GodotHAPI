@@ -1,9 +1,11 @@
 #include "util/geo/geo_output.h"
 
 #include "hego_api.h"
-#include "util/log/log.h"
 #include "util/geo/fetch_surfaces.h"
+#include "util/log/log.h"
 #include "util/task/task_helpers.h"
+
+#include <cstring>
 
 namespace HEGo
 {
@@ -21,6 +23,50 @@ HAPI_AttributeOwner to_hapi_owner(int owner)
 		default:
 			return HAPI_ATTROWNER_POINT;
 	}
+}
+
+// Groups selection indices by attribute value in O(N) time without triggering
+// Godot PackedInt32Array Copy-On-Write reallocations inside a Dictionary.
+struct GroupedIndices
+{
+	std::vector<godot::Variant> keys;
+	std::vector<std::vector<int>> buckets;
+};
+
+GroupedIndices group_indices_by_value(const std::vector<int> &indices, const godot::Array &values)
+{
+	GroupedIndices out;
+	godot::Dictionary key_to_bucket;
+	const int val_size = values.size();
+
+	for (const int index : indices)
+	{
+		const godot::Variant key = index < val_size ? values[index] : godot::Variant();
+		const godot::Variant slot_var = key_to_bucket.get(key, -1);
+		int bucket_idx = static_cast<int>(slot_var);
+		if (bucket_idx < 0)
+		{
+			bucket_idx = static_cast<int>(out.buckets.size());
+			key_to_bucket[key] = bucket_idx;
+			out.keys.push_back(key);
+			out.buckets.emplace_back();
+		}
+		out.buckets[static_cast<size_t>(bucket_idx)].push_back(index);
+	}
+
+	return out;
+}
+
+godot::PackedInt32Array pack_indices(const std::vector<int> &indices)
+{
+	godot::PackedInt32Array packed;
+	if (!indices.empty())
+	{
+		packed.resize(static_cast<int64_t>(indices.size()));
+		static_assert(sizeof(int) == sizeof(int32_t), "int must match int32_t");
+		std::memcpy(packed.ptrw(), indices.data(), indices.size() * sizeof(int32_t));
+	}
+	return packed;
 }
 } // namespace
 
@@ -135,6 +181,15 @@ godot::Array HEGoPointOutput::get_attribute(const godot::String &name, int owner
 	return my_cache->cached_attribute(*my_cache->points_part(), to_hapi_owner(owner), name);
 }
 
+godot::Array HEGoPointOutput::get_attribute_readonly(const godot::String &name, int owner) const
+{
+	if (!is_valid() || !has_attribute(name, owner))
+	{
+		return godot::Array();
+	}
+	return my_cache->cached_attribute_readonly(*my_cache->points_part(), to_hapi_owner(owner), name);
+}
+
 godot::Ref<HEGoPointSelection> HEGoPointOutput::select_all()
 {
 	std::vector<int> indices;
@@ -187,16 +242,7 @@ void HEGoPointSelection::setup(const godot::Ref<HEGoPointOutput> &output, const 
 
 int HEGoPointSelection::size() const { return static_cast<int>(my_indices.size()); }
 
-godot::PackedInt32Array HEGoPointSelection::get_indices() const
-{
-	godot::PackedInt32Array indices;
-	indices.resize(static_cast<int>(my_indices.size()));
-	for (size_t i = 0; i < my_indices.size(); ++i)
-	{
-		indices.set(static_cast<int>(i), my_indices[i]);
-	}
-	return indices;
-}
+godot::PackedInt32Array HEGoPointSelection::get_indices() const { return pack_indices(my_indices); }
 
 godot::Ref<HEGoPointSelection> HEGoPointSelection::filter_by(const godot::String &name, const godot::Variant &value)
 {
@@ -208,7 +254,7 @@ godot::Ref<HEGoPointSelection> HEGoPointSelection::filter_by(const godot::String
 		return selection;
 	}
 
-	const godot::Array values = my_output->get_attribute(name, HEGoPointOutput::OWNER_POINT);
+	const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
 	if (values.is_empty())
 	{
 		HEGo::Util::Log::warning(HEGo::Util::Log::Category::OUTPUT,
@@ -241,7 +287,7 @@ godot::Dictionary HEGoPointSelection::split_by(const godot::String &name)
 	// points simply form one unnamed group, which is what the handlers expect when
 	// they see a null key. Not having loaded an attribute that does exist is a
 	// mistake worth saying out loud.
-	const godot::Array values = my_output->get_attribute(name, HEGoPointOutput::OWNER_POINT);
+	const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
 	if (values.is_empty())
 	{
 		if (my_output->has_attribute(name, HEGoPointOutput::OWNER_POINT))
@@ -253,36 +299,13 @@ godot::Dictionary HEGoPointSelection::split_by(const godot::String &name)
 		return groups;
 	}
 
-	// Group the indices first, then wrap each group once, so a split over many
-	// distinct values does not allocate a selection per point.
-	godot::Dictionary grouped;
-	for (const int index : my_indices)
+	const GroupedIndices grouped = group_indices_by_value(my_indices, values);
+	for (size_t i = 0; i < grouped.keys.size(); ++i)
 	{
-		const godot::Variant key = index < values.size() ? values[index] : godot::Variant();
-		if (!grouped.has(key))
-		{
-			grouped[key] = godot::PackedInt32Array();
-		}
-		godot::PackedInt32Array group_indices = grouped[key];
-		group_indices.append(index);
-		grouped[key] = group_indices;
-	}
-
-	const godot::Array keys = grouped.keys();
-	for (int i = 0; i < keys.size(); ++i)
-	{
-		const godot::PackedInt32Array group_indices = grouped[keys[i]];
-		std::vector<int> indices;
-		indices.reserve(group_indices.size());
-		for (int j = 0; j < group_indices.size(); ++j)
-		{
-			indices.push_back(group_indices[j]);
-		}
-
 		godot::Ref<HEGoPointSelection> selection;
 		selection.instantiate();
-		selection->setup(my_output, indices);
-		groups[keys[i]] = selection;
+		selection->setup(my_output, grouped.buckets[i]);
+		groups[grouped.keys[i]] = selection;
 	}
 
 	return groups;
@@ -305,7 +328,7 @@ godot::Dictionary HEGoPointSelection::get_points(const godot::PackedStringArray 
 	for (int n = 0; n < wanted.size(); ++n)
 	{
 		const godot::String name = wanted[n];
-		const godot::Array values = my_output->get_attribute(name, HEGoPointOutput::OWNER_POINT);
+		const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
 		if (values.is_empty())
 		{
 			continue;
@@ -421,6 +444,15 @@ godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name) const
 	return my_cache->cached_attribute(my_part, HAPI_ATTROWNER_PRIM, name);
 }
 
+godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name) const
+{
+	if (!my_valid || !has_attribute(name))
+	{
+		return godot::Array();
+	}
+	return my_cache->cached_attribute_readonly(my_part, HAPI_ATTROWNER_PRIM, name);
+}
+
 godot::Ref<HEGoSurfaceSelection> HEGoSurfaceOutput::select_all()
 {
 	std::vector<int> indices;
@@ -470,16 +502,7 @@ void HEGoSurfaceSelection::setup(const godot::Ref<HEGoSurfaceOutput> &surfaces, 
 
 int HEGoSurfaceSelection::size() const { return static_cast<int>(my_indices.size()); }
 
-godot::PackedInt32Array HEGoSurfaceSelection::get_indices() const
-{
-	godot::PackedInt32Array indices;
-	indices.resize(static_cast<int>(my_indices.size()));
-	for (size_t i = 0; i < my_indices.size(); ++i)
-	{
-		indices.set(static_cast<int>(i), my_indices[i]);
-	}
-	return indices;
-}
+godot::PackedInt32Array HEGoSurfaceSelection::get_indices() const { return pack_indices(my_indices); }
 
 godot::Ref<HEGoSurfaceSelection> HEGoSurfaceSelection::filter_by(const godot::String &name, const godot::Variant &value)
 {
@@ -490,7 +513,7 @@ godot::Ref<HEGoSurfaceSelection> HEGoSurfaceSelection::filter_by(const godot::St
 		return selection;
 	}
 
-	const godot::Array values = my_surfaces->get_attribute(name);
+	const godot::Array values = my_surfaces->get_attribute_readonly(name);
 	if (values.is_empty())
 	{
 		HEGo::Util::Log::warning(HEGo::Util::Log::Category::OUTPUT,
@@ -521,7 +544,7 @@ godot::Dictionary HEGoSurfaceSelection::split_by(const godot::String &name)
 
 	// As with points, an attribute the HDA never sets groups everything under one
 	// null key rather than losing the primitives.
-	const godot::Array values = my_surfaces->get_attribute(name);
+	const godot::Array values = my_surfaces->get_attribute_readonly(name);
 	if (values.is_empty())
 	{
 		if (my_surfaces->has_attribute(name))
@@ -533,34 +556,13 @@ godot::Dictionary HEGoSurfaceSelection::split_by(const godot::String &name)
 		return groups;
 	}
 
-	godot::Dictionary grouped;
-	for (const int index : my_indices)
+	const GroupedIndices grouped = group_indices_by_value(my_indices, values);
+	for (size_t i = 0; i < grouped.keys.size(); ++i)
 	{
-		const godot::Variant key = index < values.size() ? values[index] : godot::Variant();
-		if (!grouped.has(key))
-		{
-			grouped[key] = godot::PackedInt32Array();
-		}
-		godot::PackedInt32Array group_indices = grouped[key];
-		group_indices.append(index);
-		grouped[key] = group_indices;
-	}
-
-	const godot::Array keys = grouped.keys();
-	for (int i = 0; i < keys.size(); ++i)
-	{
-		const godot::PackedInt32Array group_indices = grouped[keys[i]];
-		std::vector<int> indices;
-		indices.reserve(group_indices.size());
-		for (int j = 0; j < group_indices.size(); ++j)
-		{
-			indices.push_back(group_indices[j]);
-		}
-
 		godot::Ref<HEGoSurfaceSelection> selection;
 		selection.instantiate();
-		selection->setup(my_surfaces, indices);
-		groups[keys[i]] = selection;
+		selection->setup(my_surfaces, grouped.buckets[i]);
+		groups[grouped.keys[i]] = selection;
 	}
 
 	return groups;
@@ -592,7 +594,7 @@ godot::Dictionary HEGoSurfaceSelection::get_surface(const godot::PackedStringArr
 	for (int i = 0; i < read_attribs.size(); ++i)
 	{
 		const godot::String name = read_attribs[i];
-		const godot::Array values = my_surfaces->get_attribute(name);
+		const godot::Array values = my_surfaces->get_attribute_readonly(name);
 		if (values.is_empty())
 		{
 			continue;

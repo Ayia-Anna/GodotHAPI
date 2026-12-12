@@ -100,6 +100,8 @@ protected:
 private:
 	friend class HEGoPointSelection;
 
+	godot::Array get_attribute_readonly(const godot::String &name, int owner = OWNER_POINT) const;
+
 	std::shared_ptr<HEGo::Util::Geo::GeoCache> my_cache;
 	HAPI_NodeId my_node_id = -1;
 };
@@ -212,6 +214,8 @@ protected:
 
 private:
 	friend class HEGoSurfaceSelection;
+
+	godot::Array get_attribute_readonly(const godot::String &name) const;
 
 	std::shared_ptr<HEGo::Util::Geo::GeoCache> my_cache;
 	HAPI_NodeId my_node_id = -1;

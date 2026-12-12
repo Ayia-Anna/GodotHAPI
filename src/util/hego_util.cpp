@@ -1,6 +1,9 @@
 #include "hego_util.h"
 
+#include <algorithm>
+#include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace HEGo
@@ -79,6 +82,95 @@ std::string get_string(const HAPI_Session *session, HAPI_StringHandle string_han
 godot::String get_godot_string(const HAPI_Session *session, HAPI_StringHandle string_handle)
 {
 	return godot::String::utf8(get_string(session, string_handle).c_str());
+}
+
+std::vector<godot::String> get_strings_batch(const HAPI_Session *session, const HAPI_StringHandle *handles, int count)
+{
+	std::vector<godot::String> result;
+	if (session == nullptr || handles == nullptr || count <= 0)
+	{
+		return result;
+	}
+
+	result.resize(static_cast<size_t>(count));
+
+	// Deduplicate positive handles before crossing IPC so repeated strings (e.g.
+	// material paths across 100k primitives, or shared parm labels) only cross once.
+	std::vector<HAPI_StringHandle> unique_handles;
+	unique_handles.reserve(static_cast<size_t>(std::min(count, 256)));
+	std::unordered_map<HAPI_StringHandle, size_t> handle_to_unique_idx;
+	handle_to_unique_idx.reserve(static_cast<size_t>(std::min(count, 256)));
+
+	for (int i = 0; i < count; ++i)
+	{
+		const HAPI_StringHandle h = handles[i];
+		if (h <= 0)
+		{
+			continue;
+		}
+		if (handle_to_unique_idx.find(h) == handle_to_unique_idx.end())
+		{
+			handle_to_unique_idx.emplace(h, unique_handles.size());
+			unique_handles.push_back(h);
+		}
+	}
+
+	if (unique_handles.empty())
+	{
+		return result;
+	}
+
+	int buffer_size = 0;
+	if (HoudiniApi::GetStringBatchSize(session, unique_handles.data(), static_cast<int>(unique_handles.size()), &buffer_size) != HAPI_RESULT_SUCCESS ||
+			buffer_size <= 0)
+	{
+		return result;
+	}
+
+	std::vector<char> buffer(static_cast<size_t>(buffer_size) + 1, '\0');
+	if (HoudiniApi::GetStringBatch(session, buffer.data(), buffer_size) != HAPI_RESULT_SUCCESS)
+	{
+		return result;
+	}
+
+	std::vector<godot::String> unique_strings(unique_handles.size());
+	const char *cursor = buffer.data();
+	const char *end = buffer.data() + buffer_size;
+	for (size_t u = 0; u < unique_handles.size() && cursor < end; ++u)
+	{
+		const size_t len = std::strlen(cursor);
+		unique_strings[u] = godot::String::utf8(cursor, static_cast<int64_t>(len));
+		cursor += len + 1;
+	}
+
+	for (int i = 0; i < count; ++i)
+	{
+		const HAPI_StringHandle h = handles[i];
+		if (h <= 0)
+		{
+			continue;
+		}
+		auto it = handle_to_unique_idx.find(h);
+		if (it != handle_to_unique_idx.end())
+		{
+			result[static_cast<size_t>(i)] = unique_strings[it->second];
+		}
+	}
+
+	return result;
+}
+
+godot::PackedStringArray get_strings_batch_packed(const HAPI_Session *session, const HAPI_StringHandle *handles, int count)
+{
+	const std::vector<godot::String> strings = get_strings_batch(session, handles, count);
+	godot::PackedStringArray packed;
+	packed.resize(static_cast<int64_t>(strings.size()));
+	godot::String *dst = packed.ptrw();
+	for (size_t i = 0; i < strings.size(); ++i)
+	{
+		dst[i] = strings[i];
+	}
+	return packed;
 }
 
 std::string get_composed_cook_result(const HAPI_Session *session, HAPI_NodeId node_id)

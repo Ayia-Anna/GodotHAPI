@@ -71,7 +71,10 @@ public:
 	godot::Array attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
 
 	/// Reads already loaded values without HAPI calls. Warns when not loaded.
+	/// Returns a duplicate so GDScript callers cannot mutate the cache.
 	godot::Array cached_attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
+	/// Internal read-only accessor that skips the deep copy when C++ callers only index into values.
+	godot::Array cached_attribute_readonly(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
 	godot::PackedStringArray cached_attribute_names(const HAPI_PartInfo &part, HAPI_AttributeOwner owner);
 
 	/// Names of every attribute of one owner on one part, as Houdini reports them.

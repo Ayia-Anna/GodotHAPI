@@ -4,8 +4,10 @@
 #include "hapi/houdini_api.h"
 #include "util/log/log.h"
 
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <string>
+#include <vector>
 
 namespace HEGo
 {
@@ -24,6 +26,12 @@ std::string get_string(const HAPI_Session *session, HAPI_StringHandle string_han
 
 // Same as get_string(), for the places that need a Godot string. HAPI hands out UTF-8.
 godot::String get_godot_string(const HAPI_Session *session, HAPI_StringHandle string_handle);
+
+// Resolves many HAPI string handles in one deduplicated GetStringBatchSize / GetStringBatch
+// round trip (UE v3 FHoudiniEngineString::ToFStrings pattern). Preserves input order and
+// returns empty strings for handle <= 0 or failed lookups.
+std::vector<godot::String> get_strings_batch(const HAPI_Session *session, const HAPI_StringHandle *handles, int count);
+godot::PackedStringArray get_strings_batch_packed(const HAPI_Session *session, const HAPI_StringHandle *handles, int count);
 
 // Composed cook result of a node, i.e. the errors and warnings its last cook produced.
 std::string get_composed_cook_result(const HAPI_Session *session, HAPI_NodeId node_id);

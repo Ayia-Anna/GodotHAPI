@@ -3,10 +3,9 @@
 #include "util/hego_util.h"
 #include "util/log/log.h"
 
-#include "fetch_attribs.h"
+#include <cstdint>
+#include <godot_cpp/classes/json.hpp>
 #include <vector>
-
-#include "godot_cpp/classes/json.hpp"
 
 namespace HEGo
 {
@@ -14,6 +13,184 @@ namespace Util
 {
 namespace Attribs
 {
+namespace
+{
+godot::Array parse_dictionary_handles(const HAPI_Session *session, const HAPI_StringHandle *handles, int count, const char *attrib_name, bool log_errors)
+{
+	godot::Array attrib_data;
+	if (count <= 0)
+	{
+		return attrib_data;
+	}
+
+	const std::vector<godot::String> json_strings = HEGo::Util::Hapi::get_strings_batch(session, handles, count);
+	attrib_data.resize(count);
+
+	int invalid_count = 0;
+	int first_invalid_index = -1;
+	for (int i = 0; i < count; ++i)
+	{
+		const godot::String &json_string = json_strings[static_cast<size_t>(i)];
+		if (json_string.is_empty())
+		{
+			attrib_data[i] = godot::Variant();
+			continue;
+		}
+		godot::Variant parsed = godot::JSON::parse_string(json_string);
+		if (parsed.get_type() == godot::Variant::DICTIONARY)
+		{
+			attrib_data[i] = parsed;
+		}
+		else
+		{
+			attrib_data[i] = godot::Variant();
+			invalid_count++;
+			if (first_invalid_index < 0)
+			{
+				first_invalid_index = i;
+			}
+		}
+	}
+
+	if (log_errors && invalid_count > 0)
+	{
+		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB,
+				godot::String(attrib_name) + " contains invalid JSON dictionary format on " + godot::String::num_int64(invalid_count) +
+						" element(s), first at index " + godot::String::num_int64(first_invalid_index));
+	}
+
+	return attrib_data;
+}
+
+template <typename T>
+void pack_int_tuples(const std::vector<T> &raw, int count, int tuple_size, godot::Array &out_values)
+{
+	out_values.resize(count);
+	if (tuple_size == 1)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			out_values[i] = static_cast<int64_t>(raw[static_cast<size_t>(i)]);
+		}
+	}
+	else if (tuple_size == 2)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 2;
+			out_values[i] = godot::Vector2i(static_cast<int32_t>(raw[base]), static_cast<int32_t>(raw[base + 1]));
+		}
+	}
+	else if (tuple_size == 3)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 3;
+			out_values[i] = godot::Vector3i(static_cast<int32_t>(raw[base]), static_cast<int32_t>(raw[base + 1]), static_cast<int32_t>(raw[base + 2]));
+		}
+	}
+	else if (tuple_size == 4)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 4;
+			out_values[i] = godot::Vector4i(static_cast<int32_t>(raw[base]), static_cast<int32_t>(raw[base + 1]), static_cast<int32_t>(raw[base + 2]),
+					static_cast<int32_t>(raw[base + 3]));
+		}
+	}
+}
+
+template <typename T>
+void pack_float_tuples(const std::vector<T> &raw, int count, int tuple_size, godot::Array &out_values)
+{
+	out_values.resize(count);
+	if (tuple_size == 1)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			out_values[i] = static_cast<double>(raw[static_cast<size_t>(i)]);
+		}
+	}
+	else if (tuple_size == 2)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 2;
+			out_values[i] = godot::Vector2(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]));
+		}
+	}
+	else if (tuple_size == 3)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 3;
+			out_values[i] = godot::Vector3(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]), static_cast<float>(raw[base + 2]));
+		}
+	}
+	else if (tuple_size == 4)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 4;
+			out_values[i] = godot::Vector4(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]), static_cast<float>(raw[base + 2]),
+					static_cast<float>(raw[base + 3]));
+		}
+	}
+}
+
+godot::Variant fetch_float_tuple(const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info,
+		HAPI_AttributeOwner owner, const char *attrib_name, int expected_tuple_size)
+{
+	HAPI_AttributeInfo attrib_info;
+	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
+
+	if (!attrib_info.exists)
+	{
+		return godot::Variant();
+	}
+	if (attrib_info.tupleSize != expected_tuple_size)
+	{
+		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
+		return godot::Variant();
+	}
+
+	std::vector<float> temp_data(static_cast<size_t>(attrib_info.count) * static_cast<size_t>(expected_tuple_size));
+	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
+			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+
+	godot::Array attrib_data;
+	pack_float_tuples(temp_data, attrib_info.count, expected_tuple_size, attrib_data);
+	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + godot::String::num_int64(attrib_data.size()));
+	return attrib_data;
+}
+
+godot::Variant fetch_int_tuple(const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info,
+		HAPI_AttributeOwner owner, const char *attrib_name, int expected_tuple_size)
+{
+	HAPI_AttributeInfo attrib_info;
+	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
+
+	if (!attrib_info.exists)
+	{
+		return godot::Variant();
+	}
+	if (attrib_info.tupleSize != expected_tuple_size)
+	{
+		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
+		return godot::Variant();
+	}
+
+	std::vector<int> temp_data(static_cast<size_t>(attrib_info.count) * static_cast<size_t>(expected_tuple_size));
+	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
+			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+
+	godot::Array attrib_data;
+	pack_int_tuples(temp_data, attrib_info.count, expected_tuple_size, attrib_data);
+	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + godot::String::num_int64(attrib_data.size()));
+	return attrib_data;
+}
+} // namespace
+
 godot::Variant fetch_dict(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
@@ -24,297 +201,69 @@ godot::Variant fetch_dict(
 	{
 		return godot::Variant();
 	}
-
-	// Verify that the attribute is a dictionary type
 	if (attrib_info.storage != HAPI_STORAGETYPE_DICTIONARY)
 	{
 		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " is not a dictionary attribute!");
 		return godot::Variant();
 	}
 
-	// Allocate array for string handles
-	std::vector<HAPI_StringHandle> temp_data(attrib_info.count * attrib_info.tupleSize);
+	const int total = attrib_info.count * attrib_info.tupleSize;
+	std::vector<HAPI_StringHandle> temp_data(static_cast<size_t>(total));
 	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeDictionaryData(
 			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, temp_data.data(), 0, attrib_info.count));
 
-	godot::Array attrib_data;
-	// A malformed attribute is usually malformed on every element, so the failures
-	// are counted and reported once instead of once per element.
-	int invalid_count = 0;
-	int first_invalid_index = -1;
-	for (int i = 0; i < attrib_info.count * attrib_info.tupleSize; ++i)
-	{
-		// Retrieve the string immediately as handles are only valid until the next call
-		std::string json_string = HEGo::Util::Hapi::get_string(session, temp_data[i]);
-		if (json_string.empty())
-		{
-			attrib_data.append(godot::Variant());
-			continue;
-		}
-		// Parse the JSON string into a Godot dictionary
-		godot::Variant parsed = godot::JSON::parse_string(json_string.c_str());
-		if (parsed.get_type() == godot::Variant::DICTIONARY)
-		{
-			attrib_data.append(parsed);
-		}
-		else
-		{
-			invalid_count++;
-			if (first_invalid_index < 0)
-			{
-				first_invalid_index = i;
-			}
-		}
-	}
-
-	if (invalid_count > 0)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB,
-				godot::String(attrib_name) + " contains invalid JSON dictionary format on " + std::to_string(invalid_count).c_str() + " element(s), first at index " +
-						std::to_string(first_invalid_index).c_str());
-	}
-
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " dictionary attribute count: " + std::to_string(attrib_data.size()).c_str());
+	godot::Array attrib_data = parse_dictionary_handles(session, temp_data.data(), total, attrib_name, true);
+	HEGo::Util::Log::debug(
+			HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " dictionary attribute count: " + godot::String::num_int64(attrib_data.size()));
 	return attrib_data;
 }
+
 godot::Variant fetch_float(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 1)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<float> temp_data(attrib_info.count);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (float value : temp_data)
-	{
-		attrib_data.append(value);
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_float_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 1);
 }
 
 godot::Variant fetch_vector2(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 2)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<float> temp_data(attrib_info.count * 2);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 2)
-	{
-		attrib_data.append(godot::Vector2(temp_data[i], temp_data[i + 1]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_float_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 2);
 }
 
 godot::Variant fetch_vector3(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 3)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<float> temp_data(attrib_info.count * 3);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 3)
-	{
-		attrib_data.append(godot::Vector3(temp_data[i], temp_data[i + 1], temp_data[i + 2]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_float_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 3);
 }
 
 godot::Variant fetch_vector4(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 4)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<float> temp_data(attrib_info.count * 4);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 4)
-	{
-		attrib_data.append(godot::Vector4(temp_data[i], temp_data[i + 1], temp_data[i + 2], temp_data[i + 3]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_float_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 4);
 }
 
 godot::Variant fetch_int(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 1)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<int> temp_data(attrib_info.count);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (int value : temp_data)
-	{
-		attrib_data.append(value);
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_int_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 1);
 }
 
 godot::Variant fetch_vector2i(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 2)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<int> temp_data(attrib_info.count * 2);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 2)
-	{
-		attrib_data.append(godot::Vector2i(temp_data[i], temp_data[i + 1]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_int_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 2);
 }
 
 godot::Variant fetch_vector3i(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 3)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<int> temp_data(attrib_info.count * 3);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 3)
-	{
-		attrib_data.append(godot::Vector3i(temp_data[i], temp_data[i + 1], temp_data[i + 2]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_int_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 3);
 }
 
 godot::Variant fetch_vector4i(
 		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
 {
-	HAPI_AttributeInfo attrib_info;
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
-
-	if (!attrib_info.exists)
-	{
-		return godot::Variant();
-	}
-
-	if (attrib_info.tupleSize != 4)
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
-		return godot::Variant();
-	}
-
-	std::vector<int> temp_data(attrib_info.count * 4);
-	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-
-	godot::Array attrib_data;
-	for (size_t i = 0; i < temp_data.size(); i += 4)
-	{
-		attrib_data.append(godot::Vector4i(temp_data[i], temp_data[i + 1], temp_data[i + 2], temp_data[i + 3]));
-	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
-	return attrib_data;
+	return fetch_int_tuple(session, mesh_geo_info, mesh_part_info, owner, attrib_name, 4);
 }
 
 godot::Variant fetch_string(
@@ -327,29 +276,24 @@ godot::Variant fetch_string(
 	{
 		return godot::Variant();
 	}
-
 	if (attrib_info.tupleSize != 1)
 	{
 		HEGo::Util::Log::error(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " has wrong tuple size!");
 		return godot::Variant();
 	}
 
-	std::vector<int> string_handles(attrib_info.count);
+	std::vector<HAPI_StringHandle> string_handles(static_cast<size_t>(attrib_info.count));
 	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeStringData(
 			session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, string_handles.data(), 0, attrib_info.count));
 
+	const std::vector<godot::String> resolved = HEGo::Util::Hapi::get_strings_batch(session, string_handles.data(), attrib_info.count);
 	godot::Array attrib_data;
-	for (int handle : string_handles)
+	attrib_data.resize(attrib_info.count);
+	for (int i = 0; i < attrib_info.count; ++i)
 	{
-		int buffer_length;
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetStringBufLength(session, handle, &buffer_length));
-
-		std::vector<char> buffer(buffer_length);
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetString(session, handle, buffer.data(), buffer_length));
-
-		attrib_data.append(godot::String(buffer.data()));
+		attrib_data[i] = resolved[static_cast<size_t>(i)];
 	}
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + std::to_string(attrib_data.size()).c_str());
+	HEGo::Util::Log::debug(HEGo::Util::Log::Category::ATTRIB, godot::String(attrib_name) + " attribute count: " + godot::String::num_int64(attrib_data.size()));
 	return attrib_data;
 }
 
@@ -378,152 +322,123 @@ godot::Variant fetch_by_name(
 		{
 			values.resize(1);
 		}
-
 		return values;
 	}
 
-	if (attrib_info.storage == HAPI_STORAGETYPE_INT)
+	if (attrib_info.count <= 0)
 	{
-		if (attrib_info.tupleSize == 1)
-		{
-			std::vector<int> temp_data(attrib_info.count);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = temp_data[i];
-			}
-		}
-		else if (attrib_info.tupleSize == 2)
-		{
-			std::vector<int> temp_data(attrib_info.count * 2);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector2i(temp_data[i * 2], temp_data[i * 2 + 1]);
-			}
-		}
-		else if (attrib_info.tupleSize == 3)
-		{
-			std::vector<int> temp_data(attrib_info.count * 3);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector3i(temp_data[i * 3], temp_data[i * 3 + 1], temp_data[i * 3 + 2]);
-			}
-		}
-		else if (attrib_info.tupleSize == 4)
-		{
-			std::vector<int> temp_data(attrib_info.count * 4);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector4i(temp_data[i * 4], temp_data[i * 4 + 1], temp_data[i * 4 + 2], temp_data[i * 4 + 3]);
-			}
-		}
+		return values;
 	}
-	else if (attrib_info.storage == HAPI_STORAGETYPE_FLOAT)
+
+	const size_t total_elems = static_cast<size_t>(attrib_info.count) * static_cast<size_t>(attrib_info.tupleSize);
+
+	switch (attrib_info.storage)
 	{
-		if (attrib_info.tupleSize == 1)
+		case HAPI_STORAGETYPE_INT:
 		{
-			std::vector<float> temp_data(attrib_info.count);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<int> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_int_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT64:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int64> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt64Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_int_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_UINT8:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_UInt8> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeUInt8Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_int_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT8:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int8> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt8Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_int_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT16:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int16> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt16Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_int_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_FLOAT:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<float> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_float_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_FLOAT64:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<double> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloat64Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				pack_float_tuples(temp_data, attrib_info.count, attrib_info.tupleSize, values);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_STRING:
+		{
+			std::vector<HAPI_StringHandle> string_handles(static_cast<size_t>(attrib_info.count));
+			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeStringData(
+					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, string_handles.data(), 0, attrib_info.count));
+
+			// Deduplicated batch string fetch: repeated strings (e.g. material paths on 100k prims)
+			// cross IPC only once and reuse the ref-counted godot::String storage.
+			const std::vector<godot::String> resolved = HEGo::Util::Hapi::get_strings_batch(session, string_handles.data(), attrib_info.count);
 			values.resize(attrib_info.count);
 			for (int i = 0; i < attrib_info.count; ++i)
 			{
-				values[i] = temp_data[i];
+				values[i] = resolved[static_cast<size_t>(i)];
 			}
+			break;
 		}
-		else if (attrib_info.tupleSize == 2)
+		case HAPI_STORAGETYPE_DICTIONARY:
 		{
-			std::vector<float> temp_data(attrib_info.count * 2);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector2(temp_data[i * 2], temp_data[i * 2 + 1]);
-			}
-		}
-		else if (attrib_info.tupleSize == 3)
-		{
-			std::vector<float> temp_data(attrib_info.count * 3);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector3(temp_data[i * 3], temp_data[i * 3 + 1], temp_data[i * 3 + 2]);
-			}
-		}
-		else if (attrib_info.tupleSize == 4)
-		{
-			std::vector<float> temp_data(attrib_info.count * 4);
-			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
-					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
-			values.resize(attrib_info.count);
-			for (int i = 0; i < attrib_info.count; ++i)
-			{
-				values[i] = godot::Vector4(temp_data[i * 4], temp_data[i * 4 + 1], temp_data[i * 4 + 2], temp_data[i * 4 + 3]);
-			}
-		}
-	}
-	else if (attrib_info.storage == HAPI_STORAGETYPE_STRING)
-	{
-		std::vector<int> string_handles(attrib_info.count);
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeStringData(
-				session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, string_handles.data(), 0, attrib_info.count));
+			const int total = attrib_info.count * attrib_info.tupleSize;
+			std::vector<HAPI_StringHandle> temp_data(static_cast<size_t>(total));
+			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeDictionaryData(
+					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, temp_data.data(), 0, attrib_info.count));
 
-		// Use batch API: one call to get total size, one call to fetch all strings
-		int string_buffer_size = 0;
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetStringBatchSize(session, string_handles.data(), attrib_info.count, &string_buffer_size));
-
-		std::vector<char> string_buffer(string_buffer_size);
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetStringBatch(session, string_buffer.data(), string_buffer_size));
-
-		// Parse null-separated strings from the buffer
-		values.resize(attrib_info.count);
-		const char *current = string_buffer.data();
-		for (int i = 0; i < attrib_info.count; ++i)
-		{
-			values[i] = godot::String(current);
-			current += strlen(current) + 1; // Move to next null-terminated string
+			values = parse_dictionary_handles(session, temp_data.data(), total, attrib_name, false);
+			break;
 		}
-	}
-	else if (attrib_info.storage == HAPI_STORAGETYPE_DICTIONARY)
-	{
-		std::vector<HAPI_StringHandle> temp_data(attrib_info.count * attrib_info.tupleSize);
-		HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeDictionaryData(
-				session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, temp_data.data(), 0, attrib_info.count));
-
-		values.resize(attrib_info.count * attrib_info.tupleSize);
-		for (int i = 0; i < attrib_info.count * attrib_info.tupleSize; ++i)
-		{
-			std::string json_string = HEGo::Util::Hapi::get_string(session, temp_data[i]);
-			if (json_string.empty())
-			{
-				values[i] = godot::Variant();
-				continue;
-			}
-
-			godot::Variant parsed = godot::JSON::parse_string(json_string.c_str());
-			if (parsed.get_type() == godot::Variant::DICTIONARY)
-			{
-				values[i] = parsed;
-			}
-			else
-			{
-				values[i] = godot::Variant();
-			}
-		}
+		default:
+			break;
 	}
 
 	return values;

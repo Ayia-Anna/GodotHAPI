@@ -3,11 +3,14 @@
 
 #include "hego_session_manager.h"
 
+#include <cstdint>
 #include <godot_cpp/classes/curve3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/path3d.hpp>
 #include <godot_cpp/variant/string.hpp>
+#include <string>
+#include <vector>
 
 namespace HEGo
 {
@@ -57,6 +60,41 @@ HAPI_NodeId create_input_from_mesh_instance_3d(HEGoSessionManager *hego_session_
  * @return The Houdini input node id on success, or -1 if the path or curve is invalid.
  */
 HAPI_NodeId create_input_from_path_3d(HEGoSessionManager *session_mgr, godot::Path3D *path_3d, HAPI_NodeId node_id, float target_length);
+
+/**
+ * Plain CPU-side snapshot of a Godot Mesh extracted once on the main thread.
+ *
+ * Hashing and HAPI upload both operate on this struct so surface_get_arrays() is
+ * only called once per surface on the main thread (never on the scheduler worker).
+ */
+struct MeshInputData
+{
+	godot::String name;
+	int point_count = 0;
+	int vertex_count = 0;
+	int face_count = 0;
+	std::vector<float> positions;
+	std::vector<float> colors;
+	std::vector<int> prim_surface_ids;
+	std::vector<int> vertices;
+	std::vector<int> face_counts;
+	std::vector<std::string> materials;
+	std::vector<int> prim_material_indices;
+	godot::Array attributes;
+	uint64_t hash = 0;
+};
+
+/**
+ * Extract a Godot Mesh into a worker-safe MeshInputData snapshot (main thread only)
+ * and compute its FNV-1a content hash in the same pass.
+ */
+MeshInputData extract_mesh_input_data(const godot::Ref<godot::Mesh> &mesh, const godot::Array &attributes = godot::Array());
+
+/**
+ * Create or update a Houdini mesh input from an already-extracted MeshInputData snapshot.
+ * Safe to run on the scheduler worker thread.
+ */
+HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *hego_session_manager, const MeshInputData &data, HAPI_NodeId node_id);
 
 /**
  * Create or update a Houdini mesh input from a Godot Mesh resource.

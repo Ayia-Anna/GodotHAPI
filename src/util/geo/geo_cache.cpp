@@ -198,6 +198,20 @@ godot::Array GeoCache::cached_attribute(const HAPI_PartInfo &part, HAPI_Attribut
 	return godot::Array();
 }
 
+godot::Array GeoCache::cached_attribute_readonly(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name)
+{
+	std::lock_guard<std::mutex> lock(my_attributes_mutex);
+	auto cached = my_attributes.find(attribute_key(part, owner, name));
+	if (cached != my_attributes.end())
+	{
+		my_hits++;
+		return cached->second;
+	}
+	HEGo::Util::Log::warning(HEGo::Util::Log::Category::ATTRIB,
+			godot::String("Attribute '") + name + "' was not loaded. Await load_attributes() before reading it.");
+	return godot::Array();
+}
+
 godot::PackedStringArray GeoCache::cached_attribute_names(const HAPI_PartInfo &part, HAPI_AttributeOwner owner)
 {
 	std::lock_guard<std::mutex> lock(my_attributes_mutex);
@@ -244,10 +258,7 @@ godot::PackedStringArray GeoCache::attribute_names(const HAPI_PartInfo &part, HA
 		std::vector<HAPI_StringHandle> handles(count);
 		if (HoudiniApi::GetAttributeNames(my_session_mgr->get_session(), my_geo_info.nodeId, part.id, owner, handles.data(), count) == HAPI_RESULT_SUCCESS)
 		{
-			for (const HAPI_StringHandle handle : handles)
-			{
-				names.append(HEGo::Util::Hapi::get_godot_string(my_session_mgr->get_session(), handle));
-			}
+			names = HEGo::Util::Hapi::get_strings_batch_packed(my_session_mgr->get_session(), handles.data(), count);
 		}
 		else
 		{

@@ -44,8 +44,9 @@ HEGoAPI::HEGoAPI() : session_mgr()
 
 HEGoAPI::~HEGoAPI()
 {
-	// Stop scheduler first — worker thread must exit before session cleanup
+	// Stop scheduler first — worker thread must exit before session cleanup.
 	scheduler.stop();
+	scheduler.clear_completed_history();
 
 	if (session_mgr.is_session_active())
 	{

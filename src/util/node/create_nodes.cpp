@@ -97,12 +97,12 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 		return false;
 	}
 
-	for (int i = 0; i < asset_count; ++i)
+	const godot::PackedStringArray resolved_names = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), asset_count);
+	for (int i = 0; i < resolved_names.size(); ++i)
 	{
-		godot::String name = HEGo::Util::Hapi::get_godot_string(session, handles[i]);
-		if (!name.is_empty())
+		if (!resolved_names[i].is_empty())
 		{
-			out_asset_names.append(name);
+			out_asset_names.append(resolved_names[i]);
 		}
 	}
 

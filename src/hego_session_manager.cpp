@@ -13,21 +13,23 @@
 
 namespace
 {
-// HAPI offers no blocking wait, so cook progress has to be polled. Sleeping between
-// polls keeps a cook from pinning a core; a few milliseconds is far below the
-// resolution anyone notices in cook times.
-constexpr int COOK_POLL_INTERVAL_MS = 2;
+// Adaptive cook polling: fast cooks finish in <0.5ms without waiting a full 2ms slice,
+// while long cooks back off to 2ms so the worker thread never burns CPU.
+constexpr int COOK_POLL_MIN_US = 250;
+constexpr int COOK_POLL_MAX_US = 2000;
 
-// Whether the cook is still running and worth polling again. Sleeps for one poll
-// interval when it is, so callers can use it directly as a do/while condition.
-bool poll_again(int status, HAPI_Result result)
+bool poll_again(int status, HAPI_Result result, int &sleep_us)
 {
 	if (status <= HAPI_STATE_MAX_READY_STATE || result != HAPI_RESULT_SUCCESS)
 	{
 		return false;
 	}
 
-	std::this_thread::sleep_for(std::chrono::milliseconds(COOK_POLL_INTERVAL_MS));
+	std::this_thread::sleep_for(std::chrono::microseconds(sleep_us));
+	if (sleep_us < COOK_POLL_MAX_US)
+	{
+		sleep_us = std::min(sleep_us * 2, COOK_POLL_MAX_US);
+	}
 	return true;
 }
 } // namespace
@@ -191,20 +193,23 @@ bool HEGoSessionManager::stop_session()
 	// outlive it.
 	HEGo::Util::Geo::GeoCache::invalidate_all();
 
-	// Reset node_id for all tracked nodes. Snapshot under the lock and reset outside it,
-	// so a node destroyed on another thread cannot invalidate the iterator mid-loop.
-	std::vector<HEGo::HEGoTrackableNode *> tracked;
+	// Reset node_id for all tracked nodes while holding nodes_mutex.
+	// reset_node_id() only resets local scalar state and never re-acquires nodes_mutex,
+	// so holding the lock avoids a use-after-free if another thread destroys a node concurrently.
+	size_t reset_count = 0;
 	{
 		std::lock_guard<std::mutex> lock(nodes_mutex);
-		tracked = nodes;
+		reset_count = nodes.size();
+		for (HEGo::HEGoTrackableNode *node : nodes)
+		{
+			if (node != nullptr)
+			{
+				node->reset_node_id();
+			}
+		}
 	}
 
-	for (HEGo::HEGoTrackableNode *node : tracked)
-	{
-		node->reset_node_id();
-	}
-
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Reset " + godot::String::num_int64(tracked.size()) + " node ids");
+	HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Reset " + godot::String::num_int64(reset_count) + " node ids");
 
 	HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, "Closed Session, finalized hapi and freed libHAPIL.");
 	return true;
@@ -228,13 +233,7 @@ bool HEGoSessionManager::restart_session(SessionType session_type, bool use_cook
 		return false;
 	}
 
-	// Now initialize HAPI with this session
-	if (!initialize(use_cooking_thread))
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::SESSION, "Failed to restart the Houdini Engine session - Failed to initialize HAPI");
-		return false;
-	}
-
+	(void)use_cooking_thread;
 	return true;
 }
 
@@ -332,10 +331,11 @@ bool HEGoSessionManager::wait_for_cook(HAPI_NodeId node_id)
 
 	int status = HAPI_STATE_MAX;
 	HAPI_Result result;
+	int sleep_us = COOK_POLL_MIN_US;
 	do
 	{
 		result = HoudiniApi::GetStatus(get_session(), HAPI_STATUS_COOK_STATE, &status);
-	} while (poll_again(status, result));
+	} while (poll_again(status, result, sleep_us));
 
 	if (node_id != -1)
 	{
@@ -381,10 +381,11 @@ bool HEGoSessionManager::wait_for_ready()
 	}
 	int status = HAPI_STATE_MAX;
 	HAPI_Result result;
+	int sleep_us = COOK_POLL_MIN_US;
 	do
 	{
 		result = HoudiniApi::GetStatus(get_session(), HAPI_STATUS_COOK_STATE, &status);
-	} while (poll_again(status, result));
+	} while (poll_again(status, result, sleep_us));
 
 	return true;
 }

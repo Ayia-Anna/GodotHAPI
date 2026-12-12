@@ -21,17 +21,14 @@ namespace Geo
 {
 godot::Array convert_face_counts_to_array(const std::vector<int> &face_counts)
 {
-	godot::Array prims; // This will hold the final output
-	int accumulated = 0; // To keep track of the accumulated face count
+	godot::Array prims;
+	prims.resize(static_cast<int>(face_counts.size()));
+	int accumulated = 0;
 
-	// Iterate through the face_counts vector
-	for (int count : face_counts)
+	for (size_t i = 0; i < face_counts.size(); ++i)
 	{
-		// Create a Vector2i where x = accumulated count, y = current face count
-		godot::Vector2i prim(accumulated, count);
-		// Add this Vector2i to the Array
-		prims.append(prim);
-		// Update the accumulated count by adding the current face count
+		const int count = face_counts[i];
+		prims[static_cast<int>(i)] = godot::Vector2i(accumulated, count);
 		accumulated += count;
 	}
 
@@ -41,15 +38,29 @@ godot::Array convert_face_counts_to_array(const std::vector<int> &face_counts)
 godot::Array flip_uv_v_axis(const godot::Array &uv_values)
 {
 	// Houdini UV origin is bottom-left; Godot UV origin is top-left.
-	// Flip V so textures map correctly in Godot.
+	// Flip V so textures map correctly in Godot. Supports both Vector3 (uvw) and Vector2 (uv).
 	godot::Array flipped;
-	flipped.resize(uv_values.size());
+	const int n = uv_values.size();
+	flipped.resize(n);
 
-	for (int i = 0; i < uv_values.size(); ++i)
+	for (int i = 0; i < n; ++i)
 	{
-		godot::Vector3 uv = uv_values[i];
-		uv.y = 1.0f - uv.y;
-		flipped[i] = uv;
+		const godot::Variant &val = uv_values[i];
+		if (val.get_type() == godot::Variant::VECTOR2)
+		{
+			godot::Vector2 uv = val;
+			uv.y = 1.0f - uv.y;
+			flipped[i] = uv;
+		}
+		else if (val.get_type() == godot::Variant::VECTOR3)
+		{
+			godot::Vector3 uv = val;
+			flipped[i] = godot::Vector2(uv.x, 1.0f - uv.y);
+		}
+		else
+		{
+			flipped[i] = godot::Vector2();
+		}
 	}
 
 	return flipped;
@@ -75,13 +86,24 @@ bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point
 	const HAPI_Session *session = cache.session();
 	const HAPI_GeoInfo &geo_info = cache.geo_info();
 
-	if (!find_part_by_type(session, geo_info, HAPI_PARTTYPE_MESH, out_part))
+	// Read mesh part directly from the GeoCache instead of re-querying GetPartInfo over IPC.
+	bool found_mesh = false;
+	for (const HAPI_PartInfo &part : cache.parts())
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
-		return false;
+		if (part.type == HAPI_PARTTYPE_MESH && part.faceCount > 0)
+		{
+			out_part = part;
+			found_mesh = true;
+			break;
+		}
 	}
-	if (out_part.faceCount <= 0)
+	if (!found_mesh)
 	{
+		const std::vector<HAPI_PartInfo> mesh_parts = cache.parts_of_type(HAPI_PARTTYPE_MESH);
+		if (mesh_parts.empty())
+		{
+			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
+		}
 		return false;
 	}
 
@@ -153,14 +175,7 @@ godot::Dictionary fetch_surfaces(HEGoSessionManager *session_mgr, HAPI_NodeId no
 	{
 		return godot::Dictionary();
 	}
-	const HAPI_GeoInfo &mesh_geo_info = cache->geo_info();
 
-	HAPI_PartInfo mesh_part_info;
-	if (!find_part_by_type(session_mgr->get_session(), mesh_geo_info, HAPI_PARTTYPE_MESH, mesh_part_info))
-	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
-		return godot::Dictionary();
-	}
 	godot::PackedStringArray point_attribs;
 	if (normal)
 	{
@@ -183,15 +198,14 @@ godot::Dictionary fetch_surfaces(HEGoSessionManager *session_mgr, HAPI_NodeId no
 		point_attribs.append("tangents");
 	}
 
-	HAPI_PartInfo prepared_part;
+	HAPI_PartInfo mesh_part_info{};
 	godot::Array prims;
 	godot::Array vt_pt_indices;
 	godot::Dictionary point_attrs;
-	if (!prepare_surface_data(*cache, point_attribs, prepared_part, prims, vt_pt_indices, point_attrs))
+	if (!prepare_surface_data(*cache, point_attribs, mesh_part_info, prims, vt_pt_indices, point_attrs))
 	{
 		return godot::Dictionary();
 	}
-	mesh_part_info = prepared_part;
 
 	// get read, split and filter attrs
 	godot::Dictionary read_attribs_dict;
@@ -323,16 +337,29 @@ void modify_base_entries(
 		if (filtered_point_attrs.has("Cd"))
 		{
 			godot::Array color_attr = filtered_point_attrs["Cd"];
-			if (color_attr.size() > 0)
+			const int color_count = color_attr.size();
+			if (color_count > 0)
 			{
 				godot::PackedColorArray packed_colors;
-				godot::Array colors = color_attr;
-				packed_colors.resize(colors.size());
-				for (int i = 0; i < colors.size(); i++)
+				packed_colors.resize(color_count);
+				godot::Color *dst = packed_colors.ptrw();
+				for (int i = 0; i < color_count; i++)
 				{
-					godot::Vector3 vec = colors[i];
-					godot::Color color(vec.x, vec.y, vec.z);
-					packed_colors[i] = color;
+					const godot::Variant &val = color_attr[i];
+					if (val.get_type() == godot::Variant::COLOR)
+					{
+						dst[i] = val;
+					}
+					else if (val.get_type() == godot::Variant::VECTOR4)
+					{
+						const godot::Vector4 vec = val;
+						dst[i] = godot::Color(vec.x, vec.y, vec.z, vec.w);
+					}
+					else
+					{
+						const godot::Vector3 vec = val;
+						dst[i] = godot::Color(vec.x, vec.y, vec.z);
+					}
 				}
 				surface_array[godot::Mesh::ARRAY_COLOR] = packed_colors;
 			}
@@ -340,18 +367,51 @@ void modify_base_entries(
 		if (filtered_point_attrs.has("uv"))
 		{
 			godot::Array uv_attr = filtered_point_attrs["uv"];
-			if (uv_attr.size() > 0)
+			const int uv_count = uv_attr.size();
+			if (uv_count > 0)
 			{
-				surface_array[godot::Mesh::ARRAY_TEX_UV] = godot::PackedVector3Array(uv_attr);
+				godot::PackedVector2Array packed_uv;
+				packed_uv.resize(uv_count);
+				godot::Vector2 *dst = packed_uv.ptrw();
+				for (int i = 0; i < uv_count; ++i)
+				{
+					const godot::Variant &val = uv_attr[i];
+					if (val.get_type() == godot::Variant::VECTOR2)
+					{
+						dst[i] = val;
+					}
+					else
+					{
+						const godot::Vector3 v = val;
+						dst[i] = godot::Vector2(v.x, v.y);
+					}
+				}
+				surface_array[godot::Mesh::ARRAY_TEX_UV] = packed_uv;
 			}
 		}
 		if (filtered_point_attrs.has("uv2"))
 		{
 			godot::Array uv2_attr = filtered_point_attrs["uv2"];
-
-			if (uv2_attr.size() > 0)
+			const int uv2_count = uv2_attr.size();
+			if (uv2_count > 0)
 			{
-				surface_array[godot::Mesh::ARRAY_TEX_UV2] = godot::PackedVector3Array(uv2_attr);
+				godot::PackedVector2Array packed_uv2;
+				packed_uv2.resize(uv2_count);
+				godot::Vector2 *dst = packed_uv2.ptrw();
+				for (int i = 0; i < uv2_count; ++i)
+				{
+					const godot::Variant &val = uv2_attr[i];
+					if (val.get_type() == godot::Variant::VECTOR2)
+					{
+						dst[i] = val;
+					}
+					else
+					{
+						const godot::Vector3 v = val;
+						dst[i] = godot::Vector2(v.x, v.y);
+					}
+				}
+				surface_array[godot::Mesh::ARRAY_TEX_UV2] = packed_uv2;
 			}
 		}
 		// Tangent calculation
@@ -374,25 +434,22 @@ void modify_base_entries(
 					HEGo::Util::Log::debug(HEGo::Util::Log::Category::OUTPUT, "Calculating tangents");
 					godot::PackedFloat32Array tangent_array;
 					tangent_array.resize(vertex_count * 4); // 4 floats per vertex: [tangent.x, tangent.y, tangent.z, bitangent_sign]
+					float *dst = tangent_array.ptrw();
 
 					for (int i = 0; i < vertex_count; i++)
 					{
-						godot::Vector3 tangent = tangentu_attr[i];
-						godot::Vector3 bitangent = tangentv_attr[i];
-						godot::Vector3 normal = normal_attr[i];
+						const godot::Vector3 tangent = tangentu_attr[i];
+						const godot::Vector3 bitangent = tangentv_attr[i];
+						const godot::Vector3 normal = normal_attr[i];
 
-						// Compute expected bitangent: cross(normal, tangent)
-						godot::Vector3 expected_bitangent = normal.cross(tangent).normalized();
+						const godot::Vector3 expected_bitangent = normal.cross(tangent).normalized();
+						const float bitangent_sign = expected_bitangent.dot(bitangent) >= 0.0f ? 1.0f : -1.0f;
 
-						// Compute bitangent sign: dot(cross(normal, tangent), tangentv)
-						float bitangent_sign = expected_bitangent.dot(bitangent) >= 0.0f ? 1.0f : -1.0f;
-
-						// Godot tangent format: [tangent.x, tangent.y, tangent.z, bitangent_sign]
-						int idx = i * 4;
-						tangent_array[idx + 0] = tangent.x;
-						tangent_array[idx + 1] = tangent.y;
-						tangent_array[idx + 2] = tangent.z;
-						tangent_array[idx + 3] = bitangent_sign;
+						const int idx = i * 4;
+						dst[idx + 0] = tangent.x;
+						dst[idx + 1] = tangent.y;
+						dst[idx + 2] = tangent.z;
+						dst[idx + 3] = bitangent_sign;
 					}
 
 					surface_array[godot::Mesh::ARRAY_TANGENT] = tangent_array;
@@ -400,20 +457,30 @@ void modify_base_entries(
 			}
 		}
 
+		// Precompute exact triangle index count and write directly via ptrw().
+		int total_indices = 0;
+		for (int i = 0; i < id_arr.size(); i++)
+		{
+			const godot::Vector2i id_range = id_arr[i];
+			total_indices += id_range.y;
+		}
+
 		godot::PackedInt32Array indices;
+		indices.resize(total_indices);
+		int32_t *idx_dst = indices.ptrw();
+		const int32_t *map_ptr = index_mapping.ptr();
+		const int map_size = static_cast<int>(index_mapping.size());
+		int write_pos = 0;
 
 		for (int i = 0; i < id_arr.size(); i++)
 		{
-			godot::Vector2i id_range = id_arr[i];
-			int start = id_range.x;
+			const godot::Vector2i id_range = id_arr[i];
+			const int start = id_range.x;
 			for (int j = 0; j < id_range.y; j++)
 			{
 				const int old_index = vertex_point_indices[start + j];
-				const int new_index = (old_index >= 0 && old_index < index_mapping.size()) ? index_mapping[old_index] : -1;
-				// An unmapped vertex means the point was not marked used, which should
-				// not happen for a group's own vertices; keep the original index rather
-				// than writing a negative one into the mesh.
-				indices.append(new_index >= 0 ? new_index : old_index);
+				const int new_index = (old_index >= 0 && old_index < map_size) ? map_ptr[old_index] : -1;
+				idx_dst[write_pos++] = new_index >= 0 ? new_index : old_index;
 			}
 		}
 
@@ -448,59 +515,64 @@ godot::PackedInt32Array filter_and_update_dictionary(
 	godot::Array first_attr = point_attrs[keys[0]];
 	const int point_count = first_attr.size();
 
-	// Step 1: Mark which points this group's primitives use. Plain bytes rather
-	// than an Array, which would box one Variant per point of the whole mesh.
-	std::vector<bool> is_index_used(point_count, false);
+	// Step 1: Mark which points this group's primitives use.
+	std::vector<uint8_t> is_index_used(static_cast<size_t>(point_count), 0);
 
 	for (int i = 0; i < id_arr.size(); ++i)
 	{
-		godot::Vector2i range = id_arr[i];
-		int start = range.x; // Start of the range
-		int length = range.y; // Length of the range
+		const godot::Vector2i range = id_arr[i];
+		const int start = range.x;
+		const int length = range.y;
 
 		for (int j = start; j < start + length; ++j)
 		{
-			// Mark the vertex_point_indices within this range as used
-			int vertex_index = vertex_point_indices[j];
+			const int vertex_index = vertex_point_indices[j];
 			if (vertex_index >= 0 && vertex_index < point_count)
 			{
-				is_index_used[vertex_index] = true;
+				is_index_used[static_cast<size_t>(vertex_index)] = 1;
 			}
 		}
 	}
 
-	// Step 2: Create a mapping from old indices to new indices (compact the
-	// used indices). One entry per point, not per vertex.
+	// Step 2: Compact old -> new indices and collect the ordered list of used points.
 	godot::PackedInt32Array index_mapping;
 	index_mapping.resize(point_count);
+	int32_t *map_dst = index_mapping.ptrw();
 
-	int next_available_index = 0;
+	std::vector<int> used_points;
+	used_points.reserve(static_cast<size_t>(point_count));
 	for (int i = 0; i < point_count; ++i)
 	{
-		index_mapping.set(i, is_index_used[i] ? next_available_index++ : -1);
+		if (is_index_used[static_cast<size_t>(i)])
+		{
+			map_dst[i] = static_cast<int32_t>(used_points.size());
+			used_points.push_back(i);
+		}
+		else
+		{
+			map_dst[i] = -1;
+		}
 	}
 
-	// Step 3: Filter point_attrs arrays based on the used indices
+	// Step 3: Filter point_attrs arrays by iterating ONLY the used points (O(used) per attribute).
 	godot::Dictionary filtered_point_attrs;
+	const int used_count = static_cast<int>(used_points.size());
 
-	// Iterate through each key in point_attrs (like "P")
 	for (int key_index = 0; key_index < keys.size(); ++key_index)
 	{
-		godot::Variant key = keys[key_index];
-		godot::Array original_array = point_attrs[key];
+		const godot::Variant key = keys[key_index];
+		const godot::Array original_array = point_attrs[key];
+		const int orig_size = original_array.size();
 		godot::Array filtered_array;
-
-		// Only append used entries to the filtered array. The bound keeps a
-		// mismatched attribute length from reading past the used-point flags.
-		for (int i = 0; i < original_array.size() && i < point_count; ++i)
+		if (orig_size > 0)
 		{
-			if (is_index_used[i])
+			filtered_array.resize(used_count);
+			for (int out_i = 0; out_i < used_count; ++out_i)
 			{
-				filtered_array.append(original_array[i]);
+				const int src_i = used_points[static_cast<size_t>(out_i)];
+				filtered_array[out_i] = src_i < orig_size ? original_array[src_i] : godot::Variant();
 			}
 		}
-
-		// Store the filtered array in the new dictionary
 		filtered_point_attrs[key] = filtered_array;
 	}
 

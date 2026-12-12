@@ -3,11 +3,11 @@
 #include "hapi/houdini_api.h"
 #include "util/attrib/set_attribs.h"
 #include "util/geo/transform.h"
+#include "util/hash/fnv.h"
 #include "util/hego_util.h"
 #include "util/log/log.h"
 #include "util/node/create_nodes.h"
 
-#include "input.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -42,20 +42,21 @@ godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_N
 		return result; // Return empty array on failure
 	}
 
-	// Iterate over inputs
+	// Collect all input name handles first, then resolve in one deduplicated batch call.
+	std::vector<HAPI_StringHandle> handles;
+	handles.reserve(static_cast<size_t>(node_info.inputCount));
 	for (int i = 0; i < node_info.inputCount; ++i)
 	{
-		// Get input name handle
-		HAPI_StringHandle name_handle;
-		if (HoudiniApi::GetNodeInputName(session, node_id, i, &name_handle) != HAPI_RESULT_SUCCESS)
+		HAPI_StringHandle name_handle = 0;
+		if (HoudiniApi::GetNodeInputName(session, node_id, i, &name_handle) == HAPI_RESULT_SUCCESS)
 		{
-			continue; // Skip on failure
+			handles.push_back(name_handle);
 		}
+	}
 
-		// Get input name string from handle
-		std::string input_name = HEGo::Util::Hapi::get_string(session, name_handle);
-
-		result.append(godot::String(input_name.c_str()));
+	if (!handles.empty())
+	{
+		result = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), static_cast<int>(handles.size()));
 	}
 
 	return result;
@@ -169,185 +170,222 @@ HAPI_NodeId create_input_from_curve3d(HEGoSessionManager *session_mgr, const god
 	return node_id;
 }
 
-HAPI_NodeId create_input_from_mesh(HEGoSessionManager *session_mgr, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes)
+MeshInputData extract_mesh_input_data(const godot::Ref<godot::Mesh> &mesh, const godot::Array &attributes)
 {
-	const HAPI_Session *session = session_mgr->get_session();
+	using namespace HEGo::Util::Hash;
+	MeshInputData data;
+	data.attributes = attributes;
+	uint64_t hash = FNV_OFFSET;
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Loading Godot mesh arrays into vectors");
+	if (mesh.is_null() || !mesh.is_valid())
+	{
+		data.hash = hash;
+		return data;
+	}
 
-	int surface_count = mesh->get_surface_count();
+	data.name = mesh->get_name();
+	const int surface_count = mesh->get_surface_count();
+	hash = hash_combine(hash, static_cast<uint64_t>(surface_count));
+
+	// Pull each surface's arrays ONCE on the main thread.
+	struct SurfaceBuffers
+	{
+		godot::PackedVector3Array positions;
+		godot::PackedColorArray colors;
+		godot::PackedInt32Array indices;
+	};
+	std::vector<SurfaceBuffers> surfaces(static_cast<size_t>(surface_count));
+	data.materials.reserve(static_cast<size_t>(surface_count));
 
 	int npoints = 0;
 	int nvertices = 0;
-	for (int i = 0; i < surface_count; i++)
+	for (int i = 0; i < surface_count; ++i)
 	{
-		godot::Array surface_array = mesh->surface_get_arrays(i);
-		godot::PackedVector3Array positions = surface_array[0];
-		godot::PackedInt32Array indices = surface_array[12];
-		npoints += positions.size();
-		nvertices += indices.size();
+		const godot::Array surface_array = mesh->surface_get_arrays(i);
+		SurfaceBuffers &sb = surfaces[static_cast<size_t>(i)];
+		sb.positions = surface_array[godot::Mesh::ARRAY_VERTEX];
+		sb.colors = surface_array[godot::Mesh::ARRAY_COLOR];
+		sb.indices = surface_array[godot::Mesh::ARRAY_INDEX];
 
-		if (indices.size() == 0)
-		{
-			nvertices += positions.size();
-		}
+		hash = hash_packed_vector3(sb.positions, hash);
+		hash = hash_packed_color(sb.colors, hash);
+		hash = hash_packed_int32(sb.indices, hash);
+
+		const godot::Ref<godot::Material> mat = mesh->surface_get_material(i);
+		const godot::String path = mat.is_valid() ? mat->get_path() : godot::String("empty");
+		hash = hash_string(path, hash);
+		data.materials.push_back(std::string(path.utf8().get_data()));
+
+		const int pos_size = static_cast<int>(sb.positions.size());
+		const int idx_size = static_cast<int>(sb.indices.size());
+		npoints += pos_size;
+		nvertices += (idx_size > 0) ? idx_size : pos_size;
 	}
 
-	std::vector<float> positions;
-	std::vector<float> colors;
-	std::vector<int> surface_ids;
-	std::vector<int> prim_surface_ids;
-	std::vector<int> vertices;
-	std::vector<int> face_counts;
-	std::vector<std::string> materials;
+	hash = hash_array(attributes, hash);
+	data.hash = hash;
+	data.point_count = npoints;
+	data.vertex_count = nvertices;
+	data.face_count = nvertices / 3;
 
-	std::vector<const char *> material_pointers;
+	data.positions.reserve(static_cast<size_t>(npoints) * 3);
+	data.colors.reserve(static_cast<size_t>(npoints) * 3);
+	data.vertices.reserve(static_cast<size_t>(nvertices));
+	data.prim_surface_ids.reserve(static_cast<size_t>(data.face_count));
+	data.prim_material_indices.reserve(static_cast<size_t>(data.face_count));
+	data.face_counts.assign(static_cast<size_t>(data.face_count), 3);
 
-	positions.reserve(npoints * 3);
-	colors.reserve(npoints * 3);
-	surface_ids.reserve(npoints);
-	vertices.reserve(nvertices);
-	face_counts.reserve(nvertices / 3);
-	materials.reserve(surface_count);
-	material_pointers.reserve(nvertices / 3);
-	prim_surface_ids.reserve(nvertices / 3);
-
-	for (int i = 0; i < surface_count; i++)
+	int position_start_id = 0;
+	for (int i = 0; i < surface_count; ++i)
 	{
-		godot::Ref<godot::Material> mat = mesh->surface_get_material(i);
-		godot::String path = mat.is_valid() ? mat->get_path() : "empty";
-		materials.push_back(std::string(path.utf8().get_data()));
-	}
+		const SurfaceBuffers &sb = surfaces[static_cast<size_t>(i)];
+		const int pos_size = static_cast<int>(sb.positions.size());
+		const int col_size = static_cast<int>(sb.colors.size());
+		const int idx_size = static_cast<int>(sb.indices.size());
+		const bool has_indices = idx_size > 0;
+		const int prim_count = has_indices ? (idx_size / 3) : (pos_size / 3);
 
-	for (int i = 0; i < surface_count; i++)
-	{
-		godot::Array surface_array = mesh->surface_get_arrays(i);
-		godot::PackedVector3Array vector_positions = surface_array[0];
-		godot::PackedColorArray source_colors = surface_array[3];
-		godot::PackedInt32Array indices = surface_array[12];
-		const bool has_indices = indices.size() > 0;
-		const int prim_count = has_indices ? indices.size() / 3 : vector_positions.size() / 3;
+		const godot::Vector3 *pos_ptr = sb.positions.ptr();
+		const godot::Color *col_ptr = col_size > 0 ? sb.colors.ptr() : nullptr;
 
-		int position_start_id = surface_ids.size();
-
-		for (int j = 0; j < vector_positions.size(); j++)
+		for (int j = 0; j < pos_size; ++j)
 		{
-			positions.push_back(vector_positions[j].x);
-			positions.push_back(vector_positions[j].y);
-			positions.push_back(vector_positions[j].z);
-			surface_ids.push_back(i);
+			data.positions.push_back(pos_ptr[j].x);
+			data.positions.push_back(pos_ptr[j].y);
+			data.positions.push_back(pos_ptr[j].z);
 
-			if (source_colors.size() > 0)
+			if (col_ptr != nullptr && j < col_size)
 			{
-				colors.push_back(source_colors[j].r);
-				colors.push_back(source_colors[j].g);
-				colors.push_back(source_colors[j].b);
+				data.colors.push_back(col_ptr[j].r);
+				data.colors.push_back(col_ptr[j].g);
+				data.colors.push_back(col_ptr[j].b);
 			}
 			else
 			{
-				colors.push_back(1.0);
-				colors.push_back(1.0);
-				colors.push_back(1.0);
+				data.colors.push_back(1.0f);
+				data.colors.push_back(1.0f);
+				data.colors.push_back(1.0f);
 			}
 		}
-		for (int j = 0; j < prim_count; j++)
+
+		for (int j = 0; j < prim_count; ++j)
 		{
-			prim_surface_ids.push_back(i);
-			material_pointers.push_back(materials[i].c_str());
+			data.prim_surface_ids.push_back(i);
+			data.prim_material_indices.push_back(i);
 		}
 
 		if (has_indices)
 		{
-			for (int j = 0; j < indices.size(); j++)
+			const int32_t *idx_ptr = sb.indices.ptr();
+			for (int j = 0; j < idx_size; ++j)
 			{
-				vertices.push_back(position_start_id + indices[j]);
+				data.vertices.push_back(position_start_id + idx_ptr[j]);
 			}
 		}
 		else
 		{
-			for (int j = 0; j < vector_positions.size(); j++)
+			for (int j = 0; j < pos_size; ++j)
 			{
-				vertices.push_back(position_start_id + j);
+				data.vertices.push_back(position_start_id + j);
 			}
 		}
+
+		position_start_id += pos_size;
 	}
 
-	for (int i = 0; i < nvertices / 3; i++)
-	{
-		face_counts.push_back(3);
-		// prim_surface_ids.push_back(0);
-		// material_pointers.push_back(materials[0].c_str());
-	}
+	return data;
+}
 
-	godot::String name = mesh->get_name();
+HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *session_mgr, const MeshInputData &data, HAPI_NodeId node_id)
+{
+	const HAPI_Session *session = session_mgr->get_session();
 
-	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, name, node_id);
+	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, data.name, node_id);
 
 	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Setting mesh");
 
 	HAPI_PartInfo node_part = HoudiniApi::PartInfo_Create();
 	node_part.type = HAPI_PARTTYPE_MESH;
-	node_part.faceCount = nvertices / 3;
-	node_part.vertexCount = nvertices;
-	node_part.pointCount = npoints;
+	node_part.faceCount = data.face_count;
+	node_part.vertexCount = data.vertex_count;
+	node_part.pointCount = data.point_count;
 
 	HOUDINI_CHECK_ERROR(HoudiniApi::SetPartInfo(session, node_id, 0, &node_part));
 
-	HAPI_AttributeInfo node_point_info_P = HoudiniApi::AttributeInfo_Create();
-	node_point_info_P.count = npoints;
-	node_point_info_P.tupleSize = 3;
-	node_point_info_P.exists = true;
-	node_point_info_P.storage = HAPI_STORAGETYPE_FLOAT;
-	node_point_info_P.owner = HAPI_ATTROWNER_POINT;
+	if (data.point_count > 0)
+	{
+		HAPI_AttributeInfo node_point_info_P = HoudiniApi::AttributeInfo_Create();
+		node_point_info_P.count = data.point_count;
+		node_point_info_P.tupleSize = 3;
+		node_point_info_P.exists = true;
+		node_point_info_P.storage = HAPI_STORAGETYPE_FLOAT;
+		node_point_info_P.owner = HAPI_ATTROWNER_POINT;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "P", &node_point_info_P));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "P", &node_point_info_P, data.positions.data(), 0, data.point_count));
 
-	HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "P", &node_point_info_P));
+		HAPI_AttributeInfo node_point_info_Cd = HoudiniApi::AttributeInfo_Create();
+		node_point_info_Cd.count = data.point_count;
+		node_point_info_Cd.tupleSize = 3;
+		node_point_info_Cd.exists = true;
+		node_point_info_Cd.storage = HAPI_STORAGETYPE_FLOAT;
+		node_point_info_Cd.owner = HAPI_ATTROWNER_POINT;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "Cd", &node_point_info_Cd));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "Cd", &node_point_info_Cd, data.colors.data(), 0, data.point_count));
+	}
 
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "P", &node_point_info_P, positions.data(), 0, npoints));
+	if (data.face_count > 0)
+	{
+		HAPI_AttributeInfo node_prim_info_hego_surface_id = HoudiniApi::AttributeInfo_Create();
+		node_prim_info_hego_surface_id.count = data.face_count;
+		node_prim_info_hego_surface_id.tupleSize = 1;
+		node_prim_info_hego_surface_id.exists = true;
+		node_prim_info_hego_surface_id.storage = HAPI_STORAGETYPE_INT;
+		node_prim_info_hego_surface_id.owner = HAPI_ATTROWNER_PRIM;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeIntData(
+				session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id, data.prim_surface_ids.data(), 0, data.face_count));
 
-	HAPI_AttributeInfo node_point_info_Cd = HoudiniApi::AttributeInfo_Create();
-	node_point_info_Cd.count = npoints;
-	node_point_info_Cd.tupleSize = 3;
-	node_point_info_Cd.exists = true;
-	node_point_info_Cd.storage = HAPI_STORAGETYPE_FLOAT;
-	node_point_info_Cd.owner = HAPI_ATTROWNER_POINT;
+		std::vector<const char *> material_pointers;
+		material_pointers.reserve(data.prim_material_indices.size());
+		for (int mat_idx : data.prim_material_indices)
+		{
+			material_pointers.push_back(data.materials[static_cast<size_t>(mat_idx)].c_str());
+		}
 
-	HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "Cd", &node_point_info_Cd));
+		HAPI_AttributeInfo node_prim_info_hego_material = HoudiniApi::AttributeInfo_Create();
+		node_prim_info_hego_material.count = data.face_count;
+		node_prim_info_hego_material.tupleSize = 1;
+		node_prim_info_hego_material.exists = true;
+		node_prim_info_hego_material.storage = HAPI_STORAGETYPE_STRING;
+		node_prim_info_hego_material.owner = HAPI_ATTROWNER_PRIM;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeStringData(
+				session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material, material_pointers.data(), 0, data.face_count));
+	}
 
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "Cd", &node_point_info_Cd, colors.data(), 0, npoints));
+	HEGo::Util::Attribs::apply_attributes(session, node_id, 0, data.attributes, data.vertex_count, data.face_count);
 
-	HAPI_AttributeInfo node_prim_info_hego_surface_id = HoudiniApi::AttributeInfo_Create();
-	node_prim_info_hego_surface_id.count = nvertices / 3;
-	node_prim_info_hego_surface_id.tupleSize = 1;
-	node_prim_info_hego_surface_id.exists = true;
-	node_prim_info_hego_surface_id.storage = HAPI_STORAGETYPE_INT;
-	node_prim_info_hego_surface_id.owner = HAPI_ATTROWNER_PRIM;
-
-	HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id));
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeIntData(
-			session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id, prim_surface_ids.data(), 0, nvertices / 3));
-
-	HAPI_AttributeInfo node_prim_info_hego_material = HoudiniApi::AttributeInfo_Create();
-	node_prim_info_hego_material.count = nvertices / 3;
-	node_prim_info_hego_material.tupleSize = 1;
-	node_prim_info_hego_material.exists = true;
-	node_prim_info_hego_material.storage = HAPI_STORAGETYPE_STRING;
-	node_prim_info_hego_material.owner = HAPI_ATTROWNER_PRIM;
-
-	HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material));
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeStringData(
-			session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material, material_pointers.data(), 0, nvertices / 3));
-
-	HEGo::Util::Attribs::apply_attributes(session, node_id, 0, attributes, nvertices, nvertices / 3);
-
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetVertexList(session, node_id, 0, vertices.data(), 0, nvertices));
-
-	HOUDINI_CHECK_ERROR(HoudiniApi::SetFaceCounts(session, node_id, 0, face_counts.data(), 0, nvertices / 3));
+	if (data.vertex_count > 0)
+	{
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetVertexList(session, node_id, 0, data.vertices.data(), 0, data.vertex_count));
+	}
+	if (data.face_count > 0)
+	{
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetFaceCounts(session, node_id, 0, data.face_counts.data(), 0, data.face_count));
+	}
 
 	HOUDINI_CHECK_ERROR(HoudiniApi::CommitGeo(session, node_id));
 
 	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Finished creating input node");
 
 	return node_id;
+}
+
+HAPI_NodeId create_input_from_mesh(HEGoSessionManager *session_mgr, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes)
+{
+	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Loading Godot mesh arrays into vectors");
+	const MeshInputData data = extract_mesh_input_data(mesh, attributes);
+	return create_input_from_mesh_data(session_mgr, data, node_id);
 }
 
 } // namespace Geo
