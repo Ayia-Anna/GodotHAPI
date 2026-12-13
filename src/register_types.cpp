@@ -4,6 +4,7 @@
 #include "hego_task.h"
 #include "util/geo/geo_output.h"
 #include "util/log/log.h"
+#include "util/session/session_sync.h"
 
 #include "hego_nodes/hego_base_node.h"
 
@@ -40,6 +41,7 @@ void initialize_hego_module(ModuleInitializationLevel p_level)
 	ClassDB::register_class<HEGo::HEGoPointSelection>();
 	ClassDB::register_class<HEGo::HEGoSurfaceOutput>();
 	ClassDB::register_class<HEGo::HEGoSurfaceSelection>();
+	ClassDB::register_class<HEGo::HEGoSessionSync>();
 
 	ClassDB::register_class<HEGo::HEGoAPI>();
 	memnew(HEGo::HEGoAPI);

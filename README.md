@@ -36,6 +36,11 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 - **Full HAPI Parameter Coverage**: Int/Float (1–4 tuples with logarithmic `exp_edit` & unit suffixes), Toggle, Button, String (1 & multi-component tuples), Choice Dropdowns (Int/String/Mini/Replace & **Toggle multi-select Group/Attribute menus**), ButtonStrip/IconStrip (single & bitmask), Color (RGB/RGBA & **HueCircle** HSV wheel), **MinMax/StartEnd dual-thumb range sliders**, **Angle dial**, **3D Direction sphere + Normalize**, **RGBA Channel Mask**, **Key-Value Dictionary** JSON table, **Multiline `CodeEdit`** (VEX/Python/HScript/GLSL/JSON syntax highlighting + preset menu), **Godot `EditorResourcePicker`** (tag-driven resource refs), File/Geometry/Image/Directory pickers, Operator Path (with SceneTree drag-and-drop), **Interactive Float/Color Ramps** (canvas drag, double-click insert, right-click delete, 7 Houdini interpolation bases), Tabbed `FolderList`, Radio `FolderList`, Collapsible Folders, Label, Separator, and `join_next` horizontal layout.
 - **Atomic & Ergonomic Operations**: Single-task batched Ramp updates (`set_ramp_parm`), **Cook on Release** slider/text debouncing, `disabled` / `label_none` / Tooltip support, right-click **Reset to Default** (`revert_parm_to_default`), one-click **Reset Parms** (`revert_all_parms_to_default`), and binary `.tres` preset save/load.
 
+### Debug & Session Sync Tools
+- **HIP Debugging**: Save (`SaveHIPFile`) and load (`LoadHIPFile`) Houdini `.hip`/`.hiplc`/`.hipnc` debug scenes directly from Godot, plus one-click **Open Scene in Houdini**.
+- **Session Sync & Shared Memory**: One-click **Launch Houdini Session Sync** (`-hess=pipe:` / `-hess=port:` / `-hess=shared:`) with automatic attach, configurable **Shared Memory** buffer size & Ring/Fixed mode (`HAPI_ThriftServerOptions` + `HAPI_SessionInfo`), `cookUsingHoudiniTime` / `syncViewport` toggles, and timeline `get_time` / `set_time` APIs via dedicated `HEGoSessionSync` subdomain.
+- **Editor Tools Menu**: Modular `HEGoEditorMenu` (`Project -> Tools -> HEGo`) providing Save/Load HIP, Open in Houdini, Launch/Restart/Stop Session Sync, Recook All, Pause Cooking, Cancel Tasks, and Session Diagnostics.
+
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
 - **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
@@ -49,7 +54,7 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 | :---: | :--- | :---: |
 | **P0.1** | Direct HDA / Expanded / Memory / BGEO Loading & Cookable Lifecycle | Done |
 | **P0.2** | Full Parameter System & Native Godot UI Controls | Done |
-| **P0.3** | Debug & Session Sync Tools (`Save HIP`, `Open in Houdini`, Shared Memory, Editor Menu) | Planned |
+| **P0.3** | Debug & Session Sync Tools (`Save HIP`, `Open in Houdini`, Shared Memory, Editor Menu) | Done |
 | **P0.4** | One-Click Baking (Scene Nodes / `PackedScene` / Resources) & Inspector Bar | Planned |
 | **P1.5** | Vertex Attribute Splitting (Hard Edges / UV Seams), Simple Colliders, `Area3D` Triggers, Sockets & Metadata | Planned |
 | **P1.6** | Automatic PBR Materials (Principled / OGL / Copernicus) & COPs Texture Output | Planned |
@@ -126,6 +131,8 @@ $env:HFS = "C:\Program Files\Side Effects Software\Houdini 22.0.466"
 godot --headless --path demo --script res://tests/hego_lifecycle_test.gd
 godot --headless --path demo --script res://tests/hego_hda_bgeo_live_test.gd
 godot --headless --path demo --script res://tests/hego_parms_p02_test.gd
+godot --headless --path demo --script res://tests/hego_parms_p02_enhanced_test.gd
+godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
 godot --headless --path demo --script res://tests/hego_refactor_test.gd
 ```
 

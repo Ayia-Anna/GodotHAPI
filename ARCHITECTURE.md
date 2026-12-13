@@ -144,7 +144,7 @@ To prevent god-classes from creeping back as roadmap features land:
 | :---: | :--- | :--- | :--- | :--- |
 | **P0.1** | HDA / BGEO Direct Load & Lifecycle *(Done)* | `util/node/create_nodes.*`, `hego_task_scheduler.*` | `hda_resource.gd`, `hda_import_plugin.gd`, `HEGoNode3D.gd` | Core |
 | **P0.2** | Full Parameter System & UI *(Done)* | `util/parm/get_parms.*`, `set_parms.*` (`revert_parm_to_default`, `set_ramp_parm`) | `parm_controls/*` + `ui/parm_ui_builder.gd` | `HEGoParmUIBuilder.register_factory` |
-| **P0.3** | Debug & Session Sync Tools | `util/session/session_sync.*` (`SaveHIPFile`, SHM options) | `editor/hego_editor_menu.gd` | `HEGoEditorModule` |
+| **P0.3** | Debug & Session Sync Tools *(Done)* | `util/session/session_sync.*` (`HEGoSessionSync`, `SaveHIPFile`, SHM options) | `editor/hego_editor_menu.gd`, Session tab controls | `HEGoEditorModule` |
 | **P0.4** | One-Click Baking & Signals | *(None needed)* | `core/hego_baker.gd` + `editor/hego_inspector_plugin.gd` | `HEGoOutputContext.created_nodes` + `HEGoEditorModule` |
 | **P1.5** | Vertex Attrs, Colliders, Sockets, Meta | `util/geo/fetch_surfaces.*` (vertex split + multi-part `HEGoSurfaceOutput`) | `node3d/hego_socket_output.gd`, `hego_collision_builder.gd`, `hego_output_post_processor.gd` | `HEGoOutputPipeline`, `HEGoCollisionBuilder`, `HEGoOutputPostProcessor` |
 | **P1.6** | Auto PBR Materials & COPs Textures | `util/material/material_extractor.*`, `util/cop/cop_output.*` | `node3d/hego_pbr_material_resolver.gd`, `node3d/hego_cop_output.gd` | `HEGoMaterialResolver`, `HEGoOutputPipeline` |

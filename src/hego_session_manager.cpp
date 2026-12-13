@@ -71,15 +71,19 @@ bool HEGoSessionManager::start_session(SessionType session_type, const std::stri
 	// Clear the connection error before starting a new session
 	HoudiniApi::ClearConnectionError();
 
-	// Init the thrift server options
+	// Init the thrift server options (including Shared Memory transfer settings).
 	HAPI_ThriftServerOptions server_options = HoudiniApi::ThriftServerOptions_Create();
 	server_options.autoClose = true;
 	server_options.timeoutMs = 3000.0f;
+	server_options.sharedMemoryBufferSize = my_shm_buffer_size_mb;
+	server_options.sharedMemoryBufferType =
+			my_shm_use_ring_buffer ? HAPI_THRIFT_SHARED_MEMORY_RING_BUFFER : HAPI_THRIFT_SHARED_MEMORY_FIXED_LENGTH_BUFFER;
 
 	my_session_type = session_type;
 	my_owns_server = false;
 	my_named_pipe = named_pipe;
 	my_tcp_port = tcp_port;
+	my_shared_memory_name = named_pipe;
 	HAPI_Result session_result = HAPI_RESULT_FAILURE;
 	if (session_type == SessionType::NewNamedPipe)
 	{
@@ -107,31 +111,50 @@ bool HEGoSessionManager::start_session(SessionType session_type, const std::stri
 	}
 	else if (session_type == SessionType::NewTCPSocket)
 	{
-		// Start our server
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Starting a TCP socket server...");
-		HAPI_ProcessId process_id;
-		HAPI_Result server_result;
-		HOUDINI_CHECK_ERROR_GET(&server_result, HoudiniApi::StartThriftSocketServer(&server_options, my_tcp_port, &process_id, nullptr));
-		my_owns_server = server_result == HAPI_RESULT_SUCCESS;
-
-		// Connect to the newly started server
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Connecting to the TCP socket session...");
+		// Attach to an existing TCP Session Sync if one is already listening on this port.
 		HAPI_SessionInfo session_info = HoudiniApi::SessionInfo_Create();
 		session_result = HoudiniApi::CreateThriftSocketSession(&my_session, DEFAULT_HOST_NAME, my_tcp_port, &session_info);
+		if (session_result == HAPI_RESULT_SUCCESS)
+		{
+			HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, "Attached to the existing TCP socket server.");
+		}
+		else
+		{
+			HoudiniApi::ClearConnectionError();
+			HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Starting a TCP socket server...");
+			HAPI_ProcessId process_id;
+			HAPI_Result server_result;
+			HOUDINI_CHECK_ERROR_GET(&server_result, HoudiniApi::StartThriftSocketServer(&server_options, my_tcp_port, &process_id, nullptr));
+			my_owns_server = server_result == HAPI_RESULT_SUCCESS;
+
+			HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Connecting to the TCP socket session...");
+			session_result = HoudiniApi::CreateThriftSocketSession(&my_session, DEFAULT_HOST_NAME, my_tcp_port, &session_info);
+		}
 	}
 	else if (session_type == SessionType::InProcess)
 	{
-		// InProcess is served by a shared memory server: it is in-process from the
-		// user's point of view (Houdini is started by HEGo and closes with it), but
-		// it is not HAPI's in-process session type.
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Starting a Shared Memory server...");
-		HAPI_ProcessId process_id;
-		HAPI_Result server_result;
-		HOUDINI_CHECK_ERROR_GET(&server_result, HoudiniApi::StartThriftSharedMemoryServer(&server_options, my_named_pipe.c_str(), &process_id, nullptr));
-		my_owns_server = server_result == HAPI_RESULT_SUCCESS;
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Connecting to shared memory session...");
+		// InProcess uses a Thrift Shared Memory server. HAPI_SessionInfo buffer size and
+		// type must match HAPI_ThriftServerOptions passed to StartThriftSharedMemoryServer.
 		HAPI_SessionInfo session_info = HoudiniApi::SessionInfo_Create();
-		session_result = HoudiniApi::CreateThriftSharedMemorySession(&my_session, my_named_pipe.c_str(), &session_info);
+		session_info.sharedMemoryBufferSize = my_shm_buffer_size_mb;
+		session_info.sharedMemoryBufferType = server_options.sharedMemoryBufferType;
+		session_info.enableSharedMemoryDataTransfer = true;
+		session_result = HoudiniApi::CreateThriftSharedMemorySession(&my_session, my_shared_memory_name.c_str(), &session_info);
+		if (session_result == HAPI_RESULT_SUCCESS)
+		{
+			HEGo::Util::Log::info(HEGo::Util::Log::Category::SESSION, "Attached to the existing Shared Memory server.");
+		}
+		else
+		{
+			HoudiniApi::ClearConnectionError();
+			HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Starting a Shared Memory server...");
+			HAPI_ProcessId process_id;
+			HAPI_Result server_result;
+			HOUDINI_CHECK_ERROR_GET(&server_result, HoudiniApi::StartThriftSharedMemoryServer(&server_options, my_shared_memory_name.c_str(), &process_id, nullptr));
+			my_owns_server = server_result == HAPI_RESULT_SUCCESS;
+			HEGo::Util::Log::debug(HEGo::Util::Log::Category::SESSION, "Connecting to shared memory session...");
+			session_result = HoudiniApi::CreateThriftSharedMemorySession(&my_session, my_shared_memory_name.c_str(), &session_info);
+		}
 	}
 	else
 	{
@@ -388,4 +411,23 @@ bool HEGoSessionManager::wait_for_ready()
 	} while (poll_again(status, result, sleep_us));
 
 	return true;
+}
+
+void HEGoSessionManager::set_shared_memory_options(int64_t buffer_size_mb, bool use_ring_buffer)
+{
+	my_shm_buffer_size_mb = std::max<int64_t>(16, buffer_size_mb);
+	my_shm_use_ring_buffer = use_ring_buffer;
+}
+
+std::string HEGoSessionManager::get_connection_data() const
+{
+	if (my_session_type == NewTCPSocket || my_session_type == ExistingTCPSocket)
+	{
+		return std::to_string(my_tcp_port);
+	}
+	if (my_session_type == InProcess || my_session_type == ExistingSharedMemory)
+	{
+		return my_shared_memory_name.empty() ? my_named_pipe : my_shared_memory_name;
+	}
+	return my_named_pipe;
 }

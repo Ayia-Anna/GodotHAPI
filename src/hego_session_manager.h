@@ -80,6 +80,16 @@ public:
 	// Get the cook options used to initialize the HAPI session
 	HAPI_CookOptions *get_cook_options();
 
+	// Shared memory transfer configuration (applied when starting a Shared Memory session).
+	void set_shared_memory_options(int64_t buffer_size_mb, bool use_ring_buffer);
+	int64_t get_shared_memory_buffer_size_mb() const { return my_shm_buffer_size_mb; }
+	bool is_shared_memory_ring_buffer() const { return my_shm_use_ring_buffer; }
+
+	// Session state inspection (used by HEGoSessionSync / editor diagnostics).
+	SessionType get_session_type() const { return my_session_type; }
+	std::string get_connection_data() const;
+	bool owns_server() const { return my_owns_server; }
+
 	void register_node(HEGo::HEGoTrackableNode *node);
 	void unregister_node(HEGo::HEGoTrackableNode *node);
 
@@ -94,6 +104,8 @@ private:
 	std::string my_named_pipe = DEFAULT_NAMED_PIPE;
 	int my_tcp_port = DEFAULT_TCP_PORT;
 	std::string my_shared_memory_name;
+	int64_t my_shm_buffer_size_mb = 500;
+	bool my_shm_use_ring_buffer = true;
 
 	// Every node instantiated in the session, so their ids can be reset when it ends.
 	//

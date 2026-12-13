@@ -39,6 +39,16 @@ const ALL_CATEGORIES := "All categories"
 @onready var library_control: Control = $TabContainer/Library
 
 var _dynamic_tabs: Dictionary = {} # title: String -> Control
+var _session_sync: HEGoSessionSync = HEGoSessionSync.new()
+
+var _shm_size_spin: SpinBox
+var _shm_ring_check: CheckBox
+var _cook_houdini_time_check: CheckBox
+var _sync_viewport_check: CheckBox
+var _save_hip_button: Button
+var _open_houdini_button: Button
+var _launch_sync_button: Button
+var _syncing_options: bool = false
 
 var _log_cursor: int = 0
 var _visible_lines: int = 0
@@ -57,6 +67,7 @@ func _ready():
 	connection_type.select(connection_type.get_item_index(HEGoAPI.SESSION_NAMED_PIPE))
 	start_button.pressed.connect(_on_start_session_button_pressed)
 	stop_button.pressed.connect(_on_stop_session_button_pressed)
+	_build_session_sync_controls()
 	_build_log_toolbar()
 	# Defer log capture setup to ensure the HEGoLog singleton is fully initialized
 	call_deferred("_setup_log_capture")
@@ -141,6 +152,9 @@ func _on_start_session_button_pressed():
 
 	await get_tree().process_frame
 
+	if _shm_size_spin != null and _shm_ring_check != null:
+		_session_sync.configure_shared_memory(int(_shm_size_spin.value), _shm_ring_check.button_pressed)
+
 	if HEGoAPI.get_singleton().start_session(session_type, connection_data_text):
 		log.info("session", "Session started successfully.")
 		_set_session_status_connected()
@@ -173,8 +187,13 @@ func _update_session_status():
 
 ## Set session status indicator to connected (green)
 func _set_session_status_connected():
-	session_sync_status.text = "SessionSync is connected"
+	var st := _session_sync.get_session_status()
+	var mode_tag := "Owned" if bool(st.get("owns_server", false)) else "SessionSync"
+	var lic := str(st.get("license", ""))
+	session_sync_status.text = "Connected (%s%s)" % [mode_tag, (" | " + lic) if not lic.is_empty() and lic != "None" else ""]
 	session_sync_status.add_theme_color_override("default_color", Color.GREEN)
+	_set_session_tools_enabled(true)
+	_refresh_session_sync_info()
 	# Refresh library control when session becomes active
 	if library_control and library_control.has_method("refresh_all"):
 		library_control.refresh_all()
@@ -182,11 +201,168 @@ func _set_session_status_connected():
 
 ## Set session status indicator to disconnected (red)
 func _set_session_status_disconnected():
-	session_sync_status.text = "SessionSync is not connected"
+	session_sync_status.text = "Session is not connected"
 	session_sync_status.add_theme_color_override("default_color", Color.RED)
+	_set_session_tools_enabled(false)
 	# Clear library control when session becomes inactive
 	if library_control and library_control.has_method("refresh_all"):
 		library_control.refresh_all()
+
+
+func _build_session_sync_controls() -> void:
+	var host := stop_button.get_parent()
+	if host == null:
+		return
+
+	var tools_box := VBoxContainer.new()
+	tools_box.name = "SessionSyncTools"
+
+	var debug_row := HBoxContainer.new()
+	_save_hip_button = _make_toolbar_button("Save HIP...", _on_save_hip_pressed)
+	_save_hip_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_open_houdini_button = _make_toolbar_button("Open in Houdini", _on_open_in_houdini_pressed)
+	_open_houdini_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_launch_sync_button = _make_toolbar_button("Launch Session Sync", _on_launch_session_sync_pressed)
+	_launch_sync_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	debug_row.add_child(_save_hip_button)
+	debug_row.add_child(_open_houdini_button)
+	debug_row.add_child(_launch_sync_button)
+	tools_box.add_child(debug_row)
+
+	var shm_row := HBoxContainer.new()
+	var shm_label := Label.new()
+	shm_label.text = "SHM (MB):"
+	_shm_size_spin = SpinBox.new()
+	_shm_size_spin.min_value = 16
+	_shm_size_spin.max_value = 8192
+	_shm_size_spin.step = 16
+	_shm_size_spin.value = int(ProjectSettings.get_setting("hego/session/shared_memory_buffer_size_mb", 500))
+	_shm_size_spin.tooltip_text = "Shared Memory transfer buffer size in MB"
+	_shm_size_spin.value_changed.connect(func(_v: float) -> void: _apply_shm_options())
+
+	_shm_ring_check = CheckBox.new()
+	_shm_ring_check.text = "Ring Buffer"
+	_shm_ring_check.button_pressed = bool(ProjectSettings.get_setting("hego/session/shared_memory_ring_buffer", true))
+	_shm_ring_check.tooltip_text = "Use cyclic ring buffer (unlimited payload size) instead of fixed-length buffer"
+	_shm_ring_check.toggled.connect(func(_on: bool) -> void: _apply_shm_options())
+
+	shm_row.add_child(shm_label)
+	shm_row.add_child(_shm_size_spin)
+	shm_row.add_child(_shm_ring_check)
+	tools_box.add_child(shm_row)
+
+	var sync_row := HBoxContainer.new()
+	_cook_houdini_time_check = CheckBox.new()
+	_cook_houdini_time_check.text = "Use Houdini Time"
+	_cook_houdini_time_check.toggled.connect(func(_on: bool) -> void: _push_session_sync_info())
+
+	_sync_viewport_check = CheckBox.new()
+	_sync_viewport_check.text = "Sync Viewport"
+	_sync_viewport_check.toggled.connect(func(_on: bool) -> void: _push_session_sync_info())
+
+	sync_row.add_child(_cook_houdini_time_check)
+	sync_row.add_child(_sync_viewport_check)
+	tools_box.add_child(sync_row)
+
+	host.add_child(tools_box)
+	_apply_shm_options()
+	_set_session_tools_enabled(false)
+
+
+func _set_session_tools_enabled(active: bool) -> void:
+	if _save_hip_button:
+		_save_hip_button.disabled = not active
+	if _open_houdini_button:
+		_open_houdini_button.disabled = not active
+	if _cook_houdini_time_check:
+		_cook_houdini_time_check.disabled = not active
+	if _sync_viewport_check:
+		_sync_viewport_check.disabled = not active
+
+
+func _apply_shm_options() -> void:
+	if _shm_size_spin == null or _shm_ring_check == null:
+		return
+	_session_sync.configure_shared_memory(int(_shm_size_spin.value), _shm_ring_check.button_pressed)
+
+
+func _refresh_session_sync_info() -> void:
+	if not HEGoAPI.get_singleton().is_session_active():
+		return
+	var info = await HEGoNodeUtil.await_task(self, _session_sync.get_session_sync_info())
+	if info is Dictionary and bool(info.get("ok", false)):
+		_syncing_options = true
+		if _cook_houdini_time_check:
+			_cook_houdini_time_check.button_pressed = bool(info.get("cook_using_houdini_time", false))
+		if _sync_viewport_check:
+			_sync_viewport_check.button_pressed = bool(info.get("sync_viewport", false))
+		_syncing_options = false
+
+
+func _push_session_sync_info() -> void:
+	if _syncing_options or not HEGoAPI.get_singleton().is_session_active():
+		return
+	await HEGoNodeUtil.await_task(
+		self,
+		_session_sync.set_session_sync_info(
+			_cook_houdini_time_check.button_pressed,
+			_sync_viewport_check.button_pressed,
+		)
+	)
+
+
+func _on_save_hip_pressed() -> void:
+	var ext := _session_sync.get_recommended_hip_extension()
+	var dlg := FileDialog.new()
+	dlg.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	dlg.access = FileDialog.ACCESS_FILESYSTEM
+	dlg.title = "Save Houdini Debug Scene"
+	dlg.current_file = "hego_scene" + ext
+	dlg.add_filter("*.hip, *.hiplc, *.hipnc ; Houdini Scene Files")
+	dlg.file_selected.connect(func(path: String) -> void:
+		await HEGoNodeUtil.await_task(self, _session_sync.save_hip_file(path, false))
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(dlg.queue_free)
+	add_child(dlg)
+	dlg.popup_centered_ratio(0.6)
+
+
+func _on_open_in_houdini_pressed() -> void:
+	var exe := _session_sync.find_houdini_executable()
+	if exe.is_empty():
+		HEGoLog.get_singleton().error("session", "Could not locate Houdini executable.")
+		return
+	var hip_path := _session_sync.get_temp_hip_path("hego_open")
+	var ok = await HEGoNodeUtil.await_task(self, _session_sync.save_hip_file(hip_path, false))
+	if bool(ok):
+		OS.create_process(exe, PackedStringArray([hip_path]))
+
+
+func _on_launch_session_sync_pressed() -> void:
+	var exe := _session_sync.find_houdini_executable()
+	if exe.is_empty():
+		HEGoLog.get_singleton().error("session", "Could not locate Houdini executable for Session Sync.")
+		return
+	var stype := connection_type.get_selected_id()
+	var cdata := connection_data.text.strip_edges()
+	_apply_shm_options()
+	if HEGoAPI.get_singleton().is_session_active():
+		HEGoAPI.get_singleton().stop_session()
+		_set_session_status_disconnected()
+	var args := _session_sync.build_session_sync_args(stype, cdata)
+	var pid := OS.create_process(exe, args)
+	if pid <= 0:
+		HEGoLog.get_singleton().error("session", "Failed to launch Houdini Session Sync: " + exe)
+		return
+	HEGoLog.get_singleton().info("session", "Launched Houdini Session Sync (PID %d): %s" % [pid, " ".join(args)])
+	for _i in range(25):
+		await get_tree().create_timer(0.6).timeout
+		if HEGoAPI.get_singleton().start_session(stype, cdata):
+			await HEGoNodeUtil.await_task(self, _session_sync.set_session_sync_enabled(true))
+			_set_session_status_connected()
+			return
+	HEGoLog.get_singleton().warning("session", "Session Sync launched; click Start Session once Houdini finishes loading.")
 
 
 # ─────────────────────────────────────────────

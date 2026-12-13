@@ -16,6 +16,8 @@ const SETTING_OUTPUT_LEVEL := "hego/logging/output_level"
 const SETTING_ENABLE_FILE_LOGGING := "hego/logging/enable_file_logging"
 const SETTING_LOG_PATH := "hego/logging/log_path"
 const SETTING_MAX_LOG_FILES := "hego/logging/max_log_files"
+const SETTING_SHM_BUFFER_MB := "hego/session/shared_memory_buffer_size_mb"
+const SETTING_SHM_RING_BUFFER := "hego/session/shared_memory_ring_buffer"
 
 
 func _enter_tree():
@@ -32,10 +34,13 @@ func _enter_tree():
 	# Add HEGo project settings
 	_add_project_settings()
 	_add_logging_property_info()
+	_apply_session_settings()
 
 	_is_attached = true
+	register_editor_module(HEGoEditorMenu.new())
 	for module in _editor_modules:
-		module.attach(self, bottom_panel)
+		if module.get_module_id() != "hego_editor_menu":
+			module.attach(self, bottom_panel)
 
 
 ## Registers a modular editor extension (menu, Inspector plugin, 3D Gizmo, brush tool, dock tab).
@@ -175,6 +180,33 @@ func _add_project_settings():
 			"[HEGo]: Houdini installation path '%s' does not exist. Set 'hego/houdini_installation_path' in Project Settings (%s expects something like '%s')."
 			% [configured_path, OS.get_name(), _default_houdini_path()]
 		)
+
+	var settings_changed := false
+	if not ProjectSettings.has_setting(SETTING_SHM_BUFFER_MB):
+		ProjectSettings.set_setting(SETTING_SHM_BUFFER_MB, 500)
+		ProjectSettings.add_property_info({
+			"name": SETTING_SHM_BUFFER_MB,
+			"type": TYPE_INT,
+			"hint": PROPERTY_HINT_RANGE,
+			"hint_string": "16,8192,16",
+		})
+		settings_changed = true
+	if not ProjectSettings.has_setting(SETTING_SHM_RING_BUFFER):
+		ProjectSettings.set_setting(SETTING_SHM_RING_BUFFER, true)
+		ProjectSettings.add_property_info({
+			"name": SETTING_SHM_RING_BUFFER,
+			"type": TYPE_BOOL,
+		})
+		settings_changed = true
+	if settings_changed:
+		ProjectSettings.save()
+
+
+func _apply_session_settings() -> void:
+	var buf_mb := int(ProjectSettings.get_setting(SETTING_SHM_BUFFER_MB, 500))
+	var ring := bool(ProjectSettings.get_setting(SETTING_SHM_RING_BUFFER, true))
+	var sync := HEGoSessionSync.new()
+	sync.configure_shared_memory(buf_mb, ring)
 
 
 ## Gives the hego/logging/* settings proper editors in the Project Settings dialog.
