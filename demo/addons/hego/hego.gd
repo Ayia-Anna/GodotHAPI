@@ -38,8 +38,9 @@ func _enter_tree():
 
 	_is_attached = true
 	register_editor_module(HEGoEditorMenu.new())
+	register_editor_module(HEGoInspectorModule.new())
 	for module in _editor_modules:
-		if module.get_module_id() != "hego_editor_menu":
+		if module.get_module_id() not in ["hego_editor_menu", "hego_inspector_bar"]:
 			module.attach(self, bottom_panel)
 
 

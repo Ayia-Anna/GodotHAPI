@@ -24,12 +24,15 @@ enum MenuId {
 	RECOOK_ALL = 20,
 	PAUSE_COOKING = 21,
 	CANCEL_TASKS = 22,
+	BAKE_SELECTED_SCENE = 25,
+	BAKE_SELECTED_PACKED = 26,
 	SESSION_INFO = 30,
 }
 
 var _plugin: EditorPlugin
 var _bottom_panel: Control
 var _popup: PopupMenu
+var _selected_node: Node
 var _session_sync: HEGoSessionSync = HEGoSessionSync.new()
 var _hess_pid: int = -1
 
@@ -76,7 +79,14 @@ func _build_menu_items(menu: PopupMenu) -> void:
 	menu.add_check_item("Pause Cooking", MenuId.PAUSE_COOKING)
 	menu.add_item("Cancel Tasks & Interrupt Cook", MenuId.CANCEL_TASKS)
 	menu.add_separator()
+	menu.add_item("Bake Selected to Scene Nodes", MenuId.BAKE_SELECTED_SCENE)
+	menu.add_item("Bake Selected to PackedScene (.tscn)", MenuId.BAKE_SELECTED_PACKED)
+	menu.add_separator()
 	menu.add_item("Session Diagnostics...", MenuId.SESSION_INFO)
+
+
+func on_selection_changed(selected_node: Node) -> void:
+	_selected_node = selected_node
 
 
 func _sync_menu_state() -> void:
@@ -85,11 +95,14 @@ func _sync_menu_state() -> void:
 	var api := HEGoAPI.get_singleton()
 	var active := api != null and api.is_session_active()
 	var paused := api != null and api.is_cooking_paused()
+	var has_hego_sel := is_instance_valid(_selected_node) and _selected_node is HEGoNode3D
 
 	_set_item_disabled(MenuId.SAVE_HIP, not active)
 	_set_item_disabled(MenuId.LOAD_HIP, not active)
 	_set_item_disabled(MenuId.OPEN_IN_HOUDINI, not active)
 	_set_item_disabled(MenuId.STOP_SESSION, not active)
+	_set_item_disabled(MenuId.BAKE_SELECTED_SCENE, not has_hego_sel)
+	_set_item_disabled(MenuId.BAKE_SELECTED_PACKED, not has_hego_sel)
 
 	var pause_idx := _popup.get_item_index(MenuId.PAUSE_COOKING)
 	if pause_idx >= 0:
@@ -122,6 +135,14 @@ func _on_menu_item_pressed(id: int) -> void:
 			toggle_pause_cooking()
 		MenuId.CANCEL_TASKS:
 			cancel_tasks()
+		MenuId.BAKE_SELECTED_SCENE:
+			if is_instance_valid(_selected_node) and _selected_node is HEGoNode3D:
+				var res_dir: String = _selected_node.bake_folder.path_join(HEGoBaker._safe_file_stem(_selected_node.name) + "_resources")
+				HEGoBaker.bake_to_scene_nodes(_selected_node, null, _selected_node.bake_replace_mode, res_dir, false)
+		MenuId.BAKE_SELECTED_PACKED:
+			if is_instance_valid(_selected_node) and _selected_node is HEGoNode3D:
+				var scene_path: String = _selected_node.bake_folder.path_join(HEGoBaker._safe_file_stem(_selected_node.name) + ".tscn")
+				HEGoBaker.bake_to_packed_scene(_selected_node, scene_path, _selected_node.bake_replace_mode, true)
 		MenuId.SESSION_INFO:
 			show_session_diagnostics()
 

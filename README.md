@@ -39,7 +39,12 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 ### Debug & Session Sync Tools
 - **HIP Debugging**: Save (`SaveHIPFile`) and load (`LoadHIPFile`) Houdini `.hip`/`.hiplc`/`.hipnc` debug scenes directly from Godot, plus one-click **Open Scene in Houdini**.
 - **Session Sync & Shared Memory**: One-click **Launch Houdini Session Sync** (`-hess=pipe:` / `-hess=port:` / `-hess=shared:`) with automatic attach, configurable **Shared Memory** buffer size & Ring/Fixed mode (`HAPI_ThriftServerOptions` + `HAPI_SessionInfo`), `cookUsingHoudiniTime` / `syncViewport` toggles, and timeline `get_time` / `set_time` APIs via dedicated `HEGoSessionSync` subdomain.
-- **Editor Tools Menu**: Modular `HEGoEditorMenu` (`Project -> Tools -> HEGo`) providing Save/Load HIP, Open in Houdini, Launch/Restart/Stop Session Sync, Recook All, Pause Cooking, Cancel Tasks, and Session Diagnostics.
+- **Editor Tools Menu**: Modular `HEGoEditorMenu` (`Project -> Tools -> HEGo`) providing Save/Load HIP, Open in Houdini, Launch/Restart/Stop Session Sync, Recook All, Pause Cooking, Cancel Tasks, Bake Selected, and Session Diagnostics.
+
+### One-Click Baking & Inspector Quick Bar
+- **Stateless `HEGoBaker` Service**: Bake any cooked `Outputs` subtree to **Independent Scene Nodes** (preserving transforms & scene ownership), standalone **`PackedScene` (`.tscn`/`.scn`)** with externalized resources, or **Resources Only** (`ArrayMesh`, `MultiMesh`, `Shape3D`, `Material`, `ImageTexture`, `Curve3D`).
+- **Replace / Create New & Auto-Bake**: Supports in-place replacement (preserving references), uniquely suffixed creation, optional source `Outputs` removal, **Auto-Bake After Cook** (`Disabled` / `Once` / `Always`), and the `HEGoNode3D.baked(result)` lifecycle signal.
+- **Native Inspector Bar**: `HEGoInspectorModule` (`EditorInspectorPlugin`) adds a compact **Recook / Reload HDA / Reset Parms / Bake Scene / Bake .tscn / Bake Res** bar directly at the top of the `HEGoNode3D` Inspector.
 
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
@@ -55,7 +60,7 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 | **P0.1** | Direct HDA / Expanded / Memory / BGEO Loading & Cookable Lifecycle | Done |
 | **P0.2** | Full Parameter System & Native Godot UI Controls | Done |
 | **P0.3** | Debug & Session Sync Tools (`Save HIP`, `Open in Houdini`, Shared Memory, Editor Menu) | Done |
-| **P0.4** | One-Click Baking (Scene Nodes / `PackedScene` / Resources) & Inspector Bar | Planned |
+| **P0.4** | One-Click Baking (Scene Nodes / `PackedScene` / Resources) & Inspector Bar | Done |
 | **P1.5** | Vertex Attribute Splitting (Hard Edges / UV Seams), Simple Colliders, `Area3D` Triggers, Sockets & Metadata | Planned |
 | **P1.6** | Automatic PBR Materials (Principled / OGL / Copernicus) & COPs Texture Output | Planned |
 | **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Planned |
@@ -133,6 +138,7 @@ godot --headless --path demo --script res://tests/hego_hda_bgeo_live_test.gd
 godot --headless --path demo --script res://tests/hego_parms_p02_test.gd
 godot --headless --path demo --script res://tests/hego_parms_p02_enhanced_test.gd
 godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
+godot --headless --path demo --script res://tests/hego_baking_p04_test.gd
 godot --headless --path demo --script res://tests/hego_refactor_test.gd
 ```
 

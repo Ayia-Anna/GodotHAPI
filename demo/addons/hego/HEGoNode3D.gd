@@ -21,6 +21,8 @@ signal pre_cook
 signal cooked(success: bool)
 ## Emitted after [method reload_asset] reloads the HDA definition or geometry file from disk.
 signal reloaded
+## Emitted after [HEGoBaker] bakes this node's outputs (Scene Nodes, PackedScene, or Resources).
+signal baked(result: Dictionary)
 
 ## Opens the HDA picker. The chosen operator is written to [member asset_name].
 @export_tool_button('Select HDA', "FileDialog") var select_hda_btn = _show_select_hda_dialog
@@ -63,6 +65,16 @@ signal reloaded
 @export var cook_on_upstream_cook: bool = true
 ## Downstream [HEGoNode3D] nodes to recook automatically after this node finishes a successful cook.
 @export var downstream_nodes: Array[NodePath] = []
+
+@export_group("Baking")
+## Destination folder for baked PackedScenes and externalized resources.
+@export_dir var bake_folder: String = "res://baked_hego"
+## Whether baking replaces existing baked outputs in place or creates uniquely numbered copies.
+@export_enum("Replace", "Create New") var bake_replace_mode: int = HEGoBaker.ReplaceMode.REPLACE
+## Optional automatic bake trigger executed after a successful cook.
+@export_enum("Disabled", "Once After Next Cook", "Always After Cook") var auto_bake_mode: int = HEGoBaker.AutoBakeMode.DISABLED
+## Target used when [member auto_bake_mode] triggers automatically.
+@export_enum("Scene Nodes", "PackedScene", "Resources Only") var auto_bake_target: int = HEGoBaker.BakeTarget.SCENE_NODES
 
 ## Category this file logs under, shown in the session panel filter.
 const LOG_CATEGORY := "cook"
@@ -208,6 +220,8 @@ func cook() -> void:
 
 	_is_cooking = false
 	cooked.emit(true)
+	if auto_bake_mode != HEGoBaker.AutoBakeMode.DISABLED:
+		HEGoBaker.run_auto_bake(self)
 	await _cook_downstream_nodes()
 
 
