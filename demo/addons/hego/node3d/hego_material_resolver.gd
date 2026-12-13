@@ -24,6 +24,7 @@ static func _ensure_builtins() -> void:
 		return
 	_builtins_registered = true
 	register_resolver("godot_resource_path", 10, _resolve_godot_resource_path)
+	HEGoPBRMaterialResolver.ensure_registered()
 
 
 ## Registers (or replaces by [param id]) a material resolver. Higher [param priority] runs first.

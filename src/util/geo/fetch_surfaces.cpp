@@ -10,8 +10,12 @@
 #include "util/log/log.h"
 
 #include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh.hpp>
+#include <unordered_map>
 
 namespace HEGo
 {
@@ -80,6 +84,89 @@ godot::Array invert_vector3_array(const godot::Array &values)
 	return inverted;
 }
 
+namespace
+{
+inline uint32_t float_bits_clean(float f)
+{
+	if (f == 0.0f)
+	{
+		f = 0.0f; // Normalize -0.0f to +0.0f so hashes match identically.
+	}
+	uint32_t bits = 0;
+	std::memcpy(&bits, &f, sizeof(bits));
+	return bits;
+}
+
+inline void hash_variant_append(std::vector<uint32_t> &key, const godot::Variant &val)
+{
+	switch (val.get_type())
+	{
+		case godot::Variant::VECTOR2:
+		{
+			const godot::Vector2 v = val;
+			key.push_back(float_bits_clean(v.x));
+			key.push_back(float_bits_clean(v.y));
+			break;
+		}
+		case godot::Variant::VECTOR3:
+		{
+			const godot::Vector3 v = val;
+			key.push_back(float_bits_clean(v.x));
+			key.push_back(float_bits_clean(v.y));
+			key.push_back(float_bits_clean(v.z));
+			break;
+		}
+		case godot::Variant::VECTOR4:
+		{
+			const godot::Vector4 v = val;
+			key.push_back(float_bits_clean(v.x));
+			key.push_back(float_bits_clean(v.y));
+			key.push_back(float_bits_clean(v.z));
+			key.push_back(float_bits_clean(v.w));
+			break;
+		}
+		case godot::Variant::COLOR:
+		{
+			const godot::Color c = val;
+			key.push_back(float_bits_clean(c.r));
+			key.push_back(float_bits_clean(c.g));
+			key.push_back(float_bits_clean(c.b));
+			key.push_back(float_bits_clean(c.a));
+			break;
+		}
+		case godot::Variant::FLOAT:
+			key.push_back(float_bits_clean(static_cast<float>(val)));
+			break;
+		case godot::Variant::INT:
+			key.push_back(static_cast<uint32_t>(static_cast<int>(val)));
+			break;
+		default:
+			key.push_back(static_cast<uint32_t>(val.hash()));
+			break;
+	}
+}
+
+struct SplitVertexKey
+{
+	std::vector<uint32_t> words;
+	bool operator==(const SplitVertexKey &other) const { return words == other.words; }
+};
+
+struct SplitVertexKeyHash
+{
+	size_t operator()(const SplitVertexKey &k) const noexcept
+	{
+		size_t h = 1469598103934665603ULL;
+		for (uint32_t w : k.words)
+		{
+			h ^= static_cast<size_t>(w);
+			h *= 1099511628211ULL;
+		}
+		return h;
+	}
+};
+} // namespace
+
 bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs, godot::Array &out_prims,
 		godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs)
 {
@@ -98,33 +185,153 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 
 	out_prims = convert_face_counts_to_array(face_counts);
 
-	out_vertex_point_indices = godot::Array();
-	out_vertex_point_indices.resize(static_cast<int>(vertex_point_indices.size()));
-	for (size_t i = 0; i < vertex_point_indices.size(); i++)
-	{
-		out_vertex_point_indices[static_cast<int>(i)] = vertex_point_indices[i];
-	}
+	const godot::PackedStringArray vertex_attr_names = cache.attribute_names(part, HAPI_ATTROWNER_VERTEX);
+	const godot::Array point_positions = cache.attribute(part, HAPI_ATTROWNER_POINT, "P");
 
-	out_point_attrs = godot::Dictionary();
-	out_point_attrs["P"] = cache.attribute(part, HAPI_ATTROWNER_POINT, "P");
+	struct AttrSource
+	{
+		godot::String out_key;
+		godot::Array values;
+		bool is_vertex = false;
+	};
+	std::vector<AttrSource> attr_sources;
+	bool has_any_vertex_attr = false;
+
+	auto load_attr_with_vertex_fallback = [&](const godot::String &out_key, const godot::String &hapi_name, bool flip_uv, bool invert_v3) {
+		AttrSource src;
+		src.out_key = out_key;
+		if (vertex_attr_names.has(hapi_name))
+		{
+			godot::Array raw = cache.attribute(part, HAPI_ATTROWNER_VERTEX, hapi_name);
+			if (raw.size() == part.vertexCount && part.vertexCount > 0)
+			{
+				src.values = flip_uv ? flip_uv_v_axis(raw) : (invert_v3 ? invert_vector3_array(raw) : raw);
+				src.is_vertex = true;
+				has_any_vertex_attr = true;
+				attr_sources.push_back(std::move(src));
+				return;
+			}
+		}
+		godot::Array raw = cache.attribute(part, HAPI_ATTROWNER_POINT, hapi_name);
+		src.values = flip_uv ? flip_uv_v_axis(raw) : (invert_v3 ? invert_vector3_array(raw) : raw);
+		src.is_vertex = false;
+		attr_sources.push_back(std::move(src));
+	};
 
 	for (int i = 0; i < point_attribs.size(); i++)
 	{
 		const godot::String name = point_attribs[i];
 		if (name == "uv" || name == "uv2")
 		{
-			// Houdini's UV origin is bottom-left, Godot's is top-left.
-			out_point_attrs[name] = flip_uv_v_axis(cache.attribute(part, HAPI_ATTROWNER_POINT, name));
+			load_attr_with_vertex_fallback(name, name, true, false);
 		}
 		else if (name == "tangents")
 		{
-			out_point_attrs["tangentu"] = cache.attribute(part, HAPI_ATTROWNER_POINT, "tangentu");
-			out_point_attrs["tangentv"] = invert_vector3_array(cache.attribute(part, HAPI_ATTROWNER_POINT, "tangentv"));
+			load_attr_with_vertex_fallback("tangentu", "tangentu", false, false);
+			load_attr_with_vertex_fallback("tangentv", "tangentv", false, true);
 		}
 		else
 		{
-			out_point_attrs[name] = cache.attribute(part, HAPI_ATTROWNER_POINT, name);
+			load_attr_with_vertex_fallback(name, name, false, false);
 		}
+	}
+
+	out_vertex_point_indices = godot::Array();
+	out_vertex_point_indices.resize(static_cast<int>(vertex_point_indices.size()));
+	out_point_attrs = godot::Dictionary();
+
+	if (!has_any_vertex_attr)
+	{
+		// Zero-overhead point-only fast path: no vertex attributes present.
+		for (size_t i = 0; i < vertex_point_indices.size(); i++)
+		{
+			out_vertex_point_indices[static_cast<int>(i)] = vertex_point_indices[i];
+		}
+		out_point_attrs["P"] = point_positions;
+		for (const AttrSource &src : attr_sources)
+		{
+			out_point_attrs[src.out_key] = src.values;
+		}
+		return true;
+	}
+
+	// Vertex-seam point splitting: split shared points wherever vertex-level attributes
+	// (hard-edge N, UV/UV2 seams, Cd, tangents) differ, while welding identical corners.
+	std::unordered_map<SplitVertexKey, int, SplitVertexKeyHash> dedup_map;
+	dedup_map.reserve(static_cast<size_t>(part.vertexCount));
+	std::vector<int> split_orig_point;
+	std::vector<int> split_orig_vertex;
+	split_orig_point.reserve(static_cast<size_t>(part.vertexCount));
+	split_orig_vertex.reserve(static_cast<size_t>(part.vertexCount));
+
+	for (int v = 0; v < part.vertexCount; ++v)
+	{
+		const int orig_pt = vertex_point_indices[static_cast<size_t>(v)];
+		SplitVertexKey key;
+		key.words.reserve(1 + attr_sources.size() * 4);
+		key.words.push_back(static_cast<uint32_t>(orig_pt));
+		for (const AttrSource &src : attr_sources)
+		{
+			if (src.is_vertex && v < src.values.size())
+			{
+				hash_variant_append(key.words, src.values[v]);
+			}
+		}
+
+		auto it = dedup_map.find(key);
+		int split_idx = -1;
+		if (it != dedup_map.end())
+		{
+			split_idx = it->second;
+		}
+		else
+		{
+			split_idx = static_cast<int>(split_orig_point.size());
+			dedup_map.emplace(std::move(key), split_idx);
+			split_orig_point.push_back(orig_pt);
+			split_orig_vertex.push_back(v);
+		}
+		out_vertex_point_indices[v] = split_idx;
+	}
+
+	const int split_count = static_cast<int>(split_orig_point.size());
+	godot::Array split_P;
+	split_P.resize(split_count);
+	const int p_size = point_positions.size();
+	for (int i = 0; i < split_count; ++i)
+	{
+		const int pt = split_orig_point[static_cast<size_t>(i)];
+		split_P[i] = (pt >= 0 && pt < p_size) ? point_positions[pt] : godot::Vector3();
+	}
+	out_point_attrs["P"] = split_P;
+
+	for (const AttrSource &src : attr_sources)
+	{
+		if (src.values.is_empty())
+		{
+			out_point_attrs[src.out_key] = godot::Array();
+			continue;
+		}
+		godot::Array split_arr;
+		split_arr.resize(split_count);
+		const int src_size = src.values.size();
+		if (src.is_vertex)
+		{
+			for (int i = 0; i < split_count; ++i)
+			{
+				const int v = split_orig_vertex[static_cast<size_t>(i)];
+				split_arr[i] = (v >= 0 && v < src_size) ? src.values[v] : godot::Variant();
+			}
+		}
+		else
+		{
+			for (int i = 0; i < split_count; ++i)
+			{
+				const int pt = split_orig_point[static_cast<size_t>(i)];
+				split_arr[i] = (pt >= 0 && pt < src_size) ? src.values[pt] : godot::Variant();
+			}
+		}
+		out_point_attrs[src.out_key] = split_arr;
 	}
 
 	return true;

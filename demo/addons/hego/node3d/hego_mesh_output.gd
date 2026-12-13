@@ -22,7 +22,10 @@ const MATERIAL_ATTRIB := "hego_material"
 ## Primitive attributes this handler reads off each surface.
 const SURFACE_ATTRIBS := [
 	"hego_lod", "hego_col_type", "hego_col_decomp_settings",
+	"hego_col_trigger", "hego_col_invisible",
 	"hego_storage_mode", "hego_resource_save_path",
+	"hego_groups", "hego_collision_layer", "hego_collision_mask",
+	"hego_script", "hego_attr_store",
 ]
 
 ## Node name used when an HDA does not name its mesh output.
@@ -62,10 +65,28 @@ static func should_handle(summary: Dictionary) -> bool:
 ## Nothing here touches the scene, so a node that wants to place the result itself can use
 ## this and [method build_array_mesh] instead of [method handle].
 static func fetch_surface_groups(context: HEGoOutputContext) -> Dictionary:
+	var preload_attrs := PackedStringArray(SURFACE_ATTRIBS + [MESH_INSTANCE_ATTRIB, MATERIAL_ATTRIB])
 	var output: HEGoSurfaceOutput = await context.await_task(
-		context.asset.get_surface_output(PackedStringArray(POINT_ATTRIBS), PackedStringArray(SURFACE_ATTRIBS + [MESH_INSTANCE_ATTRIB, MATERIAL_ATTRIB])))
+		context.asset.get_surface_output(PackedStringArray(POINT_ATTRIBS), preload_attrs))
 	if output == null or not output.is_valid():
 		return {}
+
+	# Also load dynamic P1.5/P1.6 prefixed primitive attributes (hego_meta_*, hego_material_param_*).
+	var dynamic_attrs := PackedStringArray()
+	for pref in ["hego_meta_", "hego_material_param_"]:
+		for attr_name in output.get_attribute_names_with_prefix(pref):
+			dynamic_attrs.append(attr_name)
+	if not dynamic_attrs.is_empty():
+		await context.await_task(output.load_attributes(dynamic_attrs))
+
+	var read_surface_attrs := PackedStringArray(SURFACE_ATTRIBS)
+	for dyn in dynamic_attrs:
+		read_surface_attrs.append(dyn)
+
+	var prim_groups := output.get_prim_groups()
+	var group_memberships: Dictionary = {}
+	for g in prim_groups:
+		group_memberships[g] = output.get_prim_group_membership(g)
 
 	var groups := {}
 	var by_instance := output.split_by(MESH_INSTANCE_ATTRIB)
@@ -74,7 +95,20 @@ static func fetch_surface_groups(context: HEGoOutputContext) -> Dictionary:
 		var by_material: Dictionary = by_instance[mesh_instance_key].split_by(MATERIAL_ATTRIB)
 		var surfaces := {}
 		for material_key in by_material:
-			surfaces[material_key] = by_material[material_key].get_surface(PackedStringArray(SURFACE_ATTRIBS))
+			var sel: HEGoSurfaceSelection = by_material[material_key]
+			var surf: Dictionary = sel.get_surface(read_surface_attrs)
+			if not prim_groups.is_empty():
+				var matched_groups := PackedStringArray()
+				var prim_indices: PackedInt32Array = sel.get_indices()
+				if not prim_indices.is_empty():
+					var first_prim := prim_indices[0]
+					for g in prim_groups:
+						var mem: PackedInt32Array = group_memberships[g]
+						if first_prim >= 0 and first_prim < mem.size() and mem[first_prim] != 0:
+							matched_groups.append(g)
+				if not matched_groups.is_empty():
+					surf["hego_prim_groups"] = matched_groups
+			surfaces[material_key] = surf
 		if not surfaces.is_empty():
 			groups[mesh_instance_key] = surfaces
 	return groups

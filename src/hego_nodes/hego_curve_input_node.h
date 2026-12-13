@@ -26,6 +26,7 @@ public:
 	void reset_node_id() override;
 	godot::Ref<HEGoTask> instantiate() override;
 	godot::Ref<HEGoTask> set_curve_from_path_3d(godot::Path3D *path3d, float target_length, bool force = false);
+	godot::Ref<HEGoTask> set_bezier_curve_from_path_3d(godot::Path3D *path3d, bool force = false);
 
 	static void _bind_methods();
 };

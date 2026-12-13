@@ -107,12 +107,29 @@ godot::Ref<HEGoTask> HEGoInputNode::set_geo_from_mesh(godot::Ref<godot::Mesh> me
 	});
 }
 
+godot::Ref<HEGoTask> HEGoInputNode::set_geo_from_points(godot::PackedVector3Array positions, godot::Dictionary point_attrs, bool force)
+{
+	(void)force;
+	HAPI_NodeId nid = node_id;
+	godot::Ref<HEGoInputNode> self = this;
+	last_geo_hash = 0;
+
+	return submit("Set geo from Points", nid, [self, nid, positions, point_attrs](HEGoSessionManager *mgr) -> godot::Variant {
+		HAPI_NodeId out_id = HEGo::Util::Geo::create_input_from_points(mgr, positions, point_attrs, nid);
+		self->node_id = out_id;
+		mgr->register_node(self.ptr());
+		return out_id;
+	});
+}
+
 void HEGoInputNode::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("set_geo_from_mesh_instance_3d", "mesh_instance_3d", "attributes", "force"),
 			&HEGoInputNode::set_geo_from_mesh_instance_3d, DEFVAL(godot::Array()), DEFVAL(false));
 	godot::ClassDB::bind_method(
 			godot::D_METHOD("set_geo_from_mesh", "mesh", "attributes", "force"), &HEGoInputNode::set_geo_from_mesh, DEFVAL(godot::Array()), DEFVAL(false));
+	godot::ClassDB::bind_method(godot::D_METHOD("set_geo_from_points", "positions", "point_attrs", "force"), &HEGoInputNode::set_geo_from_points,
+			DEFVAL(godot::Dictionary()), DEFVAL(false));
 }
 
 } // namespace HEGo

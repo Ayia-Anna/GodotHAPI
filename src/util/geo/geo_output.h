@@ -231,6 +231,12 @@ public:
 	/// The primitives grouped by the value of [param name], as { value: selection }.
 	godot::Dictionary split_by(const godot::String &name);
 
+	/// Names of primitive groups present on this mesh part (e.g. collision_geo*, trigger).
+	godot::PackedStringArray get_prim_groups() const;
+
+	/// Per-primitive membership flags (0/1) for [param group_name], or empty if missing.
+	godot::PackedInt32Array get_prim_group_membership(const godot::String &group_name) const;
+
 protected:
 	static void _bind_methods();
 
@@ -248,6 +254,10 @@ private:
 	godot::Array my_prims; // One Vector2i(first vertex, vertex count) per primitive.
 	godot::Array my_vertex_point_indices;
 	godot::Dictionary my_point_attrs;
+	godot::PackedStringArray my_prim_group_names;
+	godot::Dictionary my_prim_group_memberships; // group_name -> PackedInt32Array
+
+	void load_prim_groups_now();
 };
 
 /// A set of primitives of a [HEGoSurfaceOutput].

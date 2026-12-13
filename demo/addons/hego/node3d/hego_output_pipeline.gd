@@ -27,10 +27,12 @@ static func _ensure_builtins() -> void:
 	_builtins_registered = true
 	register_handler("mesh", 100, HEGoMeshOutput)
 	register_handler("multimesh", 90, HEGoMultiMeshOutput)
+	register_handler("part_instancer", 85, HEGoPartInstancerOutput)
 	register_handler("object", 80, HEGoObjectOutput)
 	register_handler("terrain3d", 70, HEGoTerrain3DOutput, HEGoTerrain3DUtil.is_available)
 	register_handler("terrain3d_instancer", 60, HEGoTerrain3DInstancer, HEGoTerrain3DUtil.is_available)
 	register_handler("curve", 50, HEGoCurveOutput)
+	register_handler("sockets", 45, HEGoSocketOutput)
 
 
 ## Registers (or replaces by [param id]) an output handler. Higher [param priority] runs first.

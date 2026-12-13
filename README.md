@@ -46,6 +46,20 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 - **Replace / Create New & Auto-Bake**: Supports in-place replacement (preserving references), uniquely suffixed creation, optional source `Outputs` removal, **Auto-Bake After Cook** (`Disabled` / `Once` / `Always`), and the `HEGoNode3D.baked(result)` lifecycle signal.
 - **Native Inspector Bar**: `HEGoInspectorModule` (`EditorInspectorPlugin`) adds a compact **Recook / Reload HDA / Reset Parms / Bake Scene / Bake .tscn / Bake Res** bar directly at the top of the `HEGoNode3D` Inspector.
 
+### Mesh Output Quality, Colliders, Sockets & Metadata
+- **Vertex-Seam Splitting**: C++ `fetch_surfaces` detects `HAPI_ATTROWNER_VERTEX` attributes (`N`, `Cd`, `uv`, `uv2`, `tangentu`/`tangentv`) and performs deduplicated per-vertex seam splitting for sharp normals and UV islands while preserving the zero-overhead point fast path.
+- **Primitive Groups, Simple Colliders & Triggers**: `HEGoSurfaceOutput.get_prim_groups()` / `get_prim_group_membership()` drive built-in `HEGoCollisionBuilder` rules for Houdini groups (`collision_geo*`, `rendered_collision_geo*`, `collision_geo_simple_box|sphere|capsule`, `collision_geo_convex`, `trigger` -> `Area3D`).
+- **Sockets & Node Post-Processing**: `HEGoSocketOutput` spawns `Marker3D` sockets from `mesh_socket_name` / `hego_mesh_socket` / `hego_is_socket` points; `HEGoOutputPostProcessor` applies `hego_groups`, `hego_collision_layer` / `hego_collision_mask`, `hego_script`, and `hego_attr_store` / `hego_meta_*` -> `Node.set_meta()`.
+
+### Auto PBR Materials & COPs Textures
+- **Automatic Material Translation**: `HEGoMaterialExtractor` (C++) + `HEGoPBRMaterialResolver` auto-translate Houdini Principled Shader, OpenGL (`ogl_*`), and Houdini 22.0 Copernicus / MaterialX shaders into Godot `StandardMaterial3D` with embedded textures and per-surface `hego_material_param_*` overrides (for both `StandardMaterial3D` and `ShaderMaterial`).
+- **Bidirectional COPs Textures**: `HEGoCopOutput` (C++) + `HEGoCopTextureOutput` support extracting COP images (`PNG`, `BMP`, `TGA`, and 32-bit float `RAW_FLOAT32` RGBA) into Godot `Image`/`ImageTexture` and uploading Godot `Image`/`Texture2D` into Houdini COPs (`CreateCOPImage`).
+
+### Pluggable Inputs, Instancing & 3D Viewport Handles
+- **Extended Input Adapters**: Priority-ordered `HEGoInputNodes` adapters cover **HDA-to-HDA direct node links** (zero geometry round-trip), **native cubic Bezier curves** (`set_bezier_curve_from_path_3d`), **`MultiMeshInstance3D`** point clouds, **`TileMapLayer`** 2D tile grids, **`Area3D` BoundingVolume** auto-collection, recursive container subtrees, and reference-point inputs (`import_as_reference`).
+- **Instancing Enhancements**: Bulk `MultiMesh.buffer` uploads with `hego_custom_data` (`INSTANCE_CUSTOM`), shared-`Shape3D` per-instance colliders (`hego_multimesh_col_type`), and C++ `HEGoInstancerExtractor` + `HEGoPartInstancerOutput` for Houdini Packed Primitives / Part Instancers (`HAPI_PACKEDPRIM_INSTANCING_MODE_HIERARCHY`).
+- **3D Viewport Interactive Handles**: C++ `HEGoHandleQuery` + `HEGoHandleGizmoModule` (`EditorNode3DGizmoPlugin`) render and drag HDA Transform (`xform`) and Bound (`bound`) handles directly in Godot's 3D viewport, committing updated parameter bindings back to Houdini.
+
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
 - **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
@@ -61,11 +75,11 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 | **P0.2** | Full Parameter System & Native Godot UI Controls | Done |
 | **P0.3** | Debug & Session Sync Tools (`Save HIP`, `Open in Houdini`, Shared Memory, Editor Menu) | Done |
 | **P0.4** | One-Click Baking (Scene Nodes / `PackedScene` / Resources) & Inspector Bar | Done |
-| **P1.5** | Vertex Attribute Splitting (Hard Edges / UV Seams), Simple Colliders, `Area3D` Triggers, Sockets & Metadata | Planned |
-| **P1.6** | Automatic PBR Materials (Principled / OGL / Copernicus) & COPs Texture Output | Planned |
-| **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Planned |
-| **P1.8** | Instancing Enhancements (`MultiMesh` `custom_data`, Packed Primitives / Part Instancer) | Planned |
-| **P1.9** | 3D Viewport Interactive Handles (`EditorNode3DGizmoPlugin`) | Planned |
+| **P1.5** | Vertex Attribute Splitting (Hard Edges / UV Seams), Simple Colliders, `Area3D` Triggers, Sockets & Metadata | Done |
+| **P1.6** | Automatic PBR Materials (Principled / OGL / Copernicus) & COPs Texture Output | Done |
+| **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Done |
+| **P1.8** | Instancing Enhancements (`MultiMesh` `custom_data`, Packed Primitives / Part Instancer) | Done |
+| **P1.9** | 3D Viewport Interactive Handles (`EditorNode3DGizmoPlugin`) | Done |
 | **P2.10–13** | Unified `NodeSync` / `GeoSync` / Viewport Sync, PDG / TOPs Pipeline, Editable Node Brushes | Planned |
 | **P3.14–15** | KineFX Skeleton & Animation, Data Asset Output, Shelf Tools | Planned |
 
@@ -139,6 +153,7 @@ godot --headless --path demo --script res://tests/hego_parms_p02_test.gd
 godot --headless --path demo --script res://tests/hego_parms_p02_enhanced_test.gd
 godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
 godot --headless --path demo --script res://tests/hego_baking_p04_test.gd
+godot --headless --path demo --script res://tests/hego_p1_full_test.gd
 godot --headless --path demo --script res://tests/hego_refactor_test.gd
 ```
 

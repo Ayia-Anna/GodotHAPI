@@ -2,8 +2,12 @@
 
 #include "hego_api.h"
 #include "hego_task.h"
+#include "util/cop/cop_output.h"
+#include "util/geo/fetch_instancers.h"
 #include "util/geo/geo_output.h"
+#include "util/handle/handle_query.h"
 #include "util/log/log.h"
+#include "util/material/material_extractor.h"
 #include "util/session/session_sync.h"
 
 #include "hego_nodes/hego_base_node.h"
@@ -42,6 +46,10 @@ void initialize_hego_module(ModuleInitializationLevel p_level)
 	ClassDB::register_class<HEGo::HEGoSurfaceOutput>();
 	ClassDB::register_class<HEGo::HEGoSurfaceSelection>();
 	ClassDB::register_class<HEGo::HEGoSessionSync>();
+	ClassDB::register_class<HEGo::HEGoMaterialExtractor>();
+	ClassDB::register_class<HEGo::HEGoCopOutput>();
+	ClassDB::register_class<HEGo::HEGoInstancerExtractor>();
+	ClassDB::register_class<HEGo::HEGoHandleQuery>();
 
 	ClassDB::register_class<HEGo::HEGoAPI>();
 	memnew(HEGo::HEGoAPI);

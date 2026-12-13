@@ -32,6 +32,8 @@ public:
 	godot::Ref<HEGoTask> instantiate() override;
 	godot::Ref<HEGoTask> set_geo_from_mesh_instance_3d(godot::MeshInstance3D *mesh_instance, const godot::Array &attributes = godot::Array(), bool force = false);
 	godot::Ref<HEGoTask> set_geo_from_mesh(godot::Ref<godot::Mesh> mesh, const godot::Array &attributes = godot::Array(), bool force = false);
+	godot::Ref<HEGoTask> set_geo_from_points(
+			godot::PackedVector3Array positions, godot::Dictionary point_attrs = godot::Dictionary(), bool force = false);
 
 	static void _bind_methods();
 };

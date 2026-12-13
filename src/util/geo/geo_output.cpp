@@ -2,6 +2,7 @@
 
 #include "hego_api.h"
 #include "util/geo/fetch_surfaces.h"
+#include "util/hego_util.h"
 #include "util/log/log.h"
 #include "util/task/task_helpers.h"
 
@@ -372,6 +373,7 @@ bool HEGoSurfaceOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &
 		{
 			my_cache->attribute_names(my_part, static_cast<HAPI_AttributeOwner>(owner));
 		}
+		load_prim_groups_now();
 	}
 	return my_valid;
 }
@@ -389,8 +391,68 @@ bool HEGoSurfaceOutput::setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCac
 		{
 			my_cache->attribute_names(my_part, static_cast<HAPI_AttributeOwner>(owner));
 		}
+		load_prim_groups_now();
 	}
 	return my_valid;
+}
+
+void HEGoSurfaceOutput::load_prim_groups_now()
+{
+	my_prim_group_names = godot::PackedStringArray();
+	my_prim_group_memberships.clear();
+	if (!my_valid || !my_cache)
+	{
+		return;
+	}
+	const HAPI_GeoInfo &geo_info = my_cache->geo_info();
+	const int group_count = geo_info.primitiveGroupCount;
+	if (group_count <= 0 || my_part.faceCount <= 0)
+	{
+		return;
+	}
+
+	const HAPI_Session *session = my_cache->session();
+	std::vector<HAPI_StringHandle> handles(static_cast<size_t>(group_count));
+	if (HoudiniApi::GetGroupNames(session, geo_info.nodeId, HAPI_GROUPTYPE_PRIM, handles.data(), group_count) != HAPI_RESULT_SUCCESS)
+	{
+		return;
+	}
+
+	my_prim_group_names = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), group_count);
+	std::vector<int> membership(static_cast<size_t>(my_part.faceCount));
+	for (int i = 0; i < my_prim_group_names.size(); ++i)
+	{
+		const godot::String gname = my_prim_group_names[i];
+		if (gname.is_empty())
+		{
+			continue;
+		}
+		const godot::CharString gname_cs = gname.utf8();
+		HAPI_Bool all_equal = false;
+		if (HoudiniApi::GetGroupMembership(session, geo_info.nodeId, my_part.id, HAPI_GROUPTYPE_PRIM, gname_cs.get_data(), &all_equal, membership.data(), 0,
+					my_part.faceCount) == HAPI_RESULT_SUCCESS)
+		{
+			godot::PackedInt32Array packed;
+			packed.resize(my_part.faceCount);
+			int32_t *dst = packed.ptrw();
+			for (int f = 0; f < my_part.faceCount; ++f)
+			{
+				dst[f] = membership[static_cast<size_t>(f)];
+			}
+			my_prim_group_memberships[gname] = packed;
+		}
+	}
+}
+
+godot::PackedStringArray HEGoSurfaceOutput::get_prim_groups() const { return my_prim_group_names; }
+
+godot::PackedInt32Array HEGoSurfaceOutput::get_prim_group_membership(const godot::String &group_name) const
+{
+	if (!my_prim_group_memberships.has(group_name))
+	{
+		return godot::PackedInt32Array();
+	}
+	return my_prim_group_memberships[group_name];
 }
 
 bool HEGoSurfaceOutput::is_valid() const { return my_valid; }
@@ -520,6 +582,8 @@ void HEGoSurfaceOutput::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoSurfaceOutput::select_all);
 	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoSurfaceOutput::filter_by);
 	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoSurfaceOutput::split_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_groups"), &HEGoSurfaceOutput::get_prim_groups);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_group_membership", "group_name"), &HEGoSurfaceOutput::get_prim_group_membership);
 
 	BIND_ENUM_CONSTANT(OWNER_VERTEX);
 	BIND_ENUM_CONSTANT(OWNER_POINT);

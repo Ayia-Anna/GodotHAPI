@@ -90,11 +90,9 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	reset_btn.pressed.connect(func() -> void:
 		if not is_instance_valid(node):
 			return
-		var entries: Array = node.hego_panel_assets()
-		for entry in entries:
-			var asset: HEGoAssetNode = entry.get("asset")
-			if asset != null and asset.get_id() >= 0:
-				await HEGoNodeUtil.await_task(node, asset.revert_all_parms_to_default())
+		var asset: HEGoAssetNode = node.hego_get_asset_node()
+		if asset != null and asset.get_id() >= 0:
+			await HEGoNodeUtil.await_task(node, asset.revert_all_parms_to_default())
 		await node.cook()
 		_set_status(status_label, "Parameters reset to defaults.")
 	)

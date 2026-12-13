@@ -388,6 +388,293 @@ HAPI_NodeId create_input_from_mesh(HEGoSessionManager *session_mgr, godot::Ref<g
 	return create_input_from_mesh_data(session_mgr, data, node_id);
 }
 
+HAPI_NodeId create_input_from_bezier_curve(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
+		const godot::PackedFloat32Array &tilts, bool closed, HAPI_NodeId node_id)
+{
+	const HAPI_Session *session = session_mgr->get_session();
+	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, "BezierCurve", node_id);
+
+	const int cv_count = static_cast<int>(control_points.size());
+	if (cv_count < 2)
+	{
+		return node_id;
+	}
+
+	const bool is_cubic_bezier = (cv_count >= 4 && ((cv_count - 1) % 3 == 0));
+	const int order = is_cubic_bezier ? 4 : 2;
+
+	HAPI_PartInfo part = HoudiniApi::PartInfo_Create();
+	part.type = HAPI_PARTTYPE_CURVE;
+	part.faceCount = 1;
+	part.vertexCount = cv_count;
+	part.pointCount = cv_count;
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetPartInfo(session, node_id, 0, &part));
+
+	HAPI_CurveInfo curve_info = HoudiniApi::CurveInfo_Create();
+	curve_info.curveType = is_cubic_bezier ? HAPI_CURVETYPE_BEZIER : HAPI_CURVETYPE_LINEAR;
+	curve_info.curveCount = 1;
+	curve_info.vertexCount = cv_count;
+	curve_info.knotCount = 0;
+	curve_info.isPeriodic = closed;
+	curve_info.isRational = false;
+	curve_info.order = order;
+	curve_info.hasKnots = false;
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetCurveInfo(session, node_id, 0, &curve_info));
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetCurveCounts(session, node_id, 0, &cv_count, 0, 1));
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetCurveOrders(session, node_id, 0, &order, 0, 1));
+
+	std::vector<float> pos_floats;
+	pos_floats.reserve(static_cast<size_t>(cv_count) * 3);
+	const godot::Vector3 *p_ptr = control_points.ptr();
+	for (int i = 0; i < cv_count; ++i)
+	{
+		pos_floats.push_back(p_ptr[i].x);
+		pos_floats.push_back(p_ptr[i].y);
+		pos_floats.push_back(p_ptr[i].z);
+	}
+
+	HAPI_AttributeInfo p_info = HoudiniApi::AttributeInfo_Create();
+	p_info.count = cv_count;
+	p_info.tupleSize = 3;
+	p_info.exists = true;
+	p_info.storage = HAPI_STORAGETYPE_FLOAT;
+	p_info.owner = HAPI_ATTROWNER_POINT;
+	HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "P", &p_info));
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "P", &p_info, pos_floats.data(), 0, cv_count));
+
+	if (tilts.size() == cv_count)
+	{
+		HAPI_AttributeInfo tilt_info = HoudiniApi::AttributeInfo_Create();
+		tilt_info.count = cv_count;
+		tilt_info.tupleSize = 1;
+		tilt_info.exists = true;
+		tilt_info.storage = HAPI_STORAGETYPE_FLOAT;
+		tilt_info.owner = HAPI_ATTROWNER_POINT;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "tilt", &tilt_info));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "tilt", &tilt_info, tilts.ptr(), 0, cv_count));
+	}
+
+	HOUDINI_CHECK_ERROR(HoudiniApi::CommitGeo(session, node_id));
+	return node_id;
+}
+
+HAPI_NodeId create_input_from_points(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions,
+		const godot::Dictionary &point_attrs, HAPI_NodeId node_id)
+{
+	const HAPI_Session *session = session_mgr->get_session();
+	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, "PointCloud", node_id);
+
+	const int count = static_cast<int>(positions.size());
+	HAPI_PartInfo part = HoudiniApi::PartInfo_Create();
+	part.type = HAPI_PARTTYPE_MESH;
+	part.faceCount = 0;
+	part.vertexCount = 0;
+	part.pointCount = count;
+	HOUDINI_CHECK_ERROR(HoudiniApi::SetPartInfo(session, node_id, 0, &part));
+
+	if (count > 0)
+	{
+		std::vector<float> pos_floats;
+		pos_floats.reserve(static_cast<size_t>(count) * 3);
+		const godot::Vector3 *p_ptr = positions.ptr();
+		for (int i = 0; i < count; ++i)
+		{
+			pos_floats.push_back(p_ptr[i].x);
+			pos_floats.push_back(p_ptr[i].y);
+			pos_floats.push_back(p_ptr[i].z);
+		}
+		HAPI_AttributeInfo p_info = HoudiniApi::AttributeInfo_Create();
+		p_info.count = count;
+		p_info.tupleSize = 3;
+		p_info.exists = true;
+		p_info.storage = HAPI_STORAGETYPE_FLOAT;
+		p_info.owner = HAPI_ATTROWNER_POINT;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "P", &p_info));
+		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, "P", &p_info, pos_floats.data(), 0, count));
+
+		godot::Array keys = point_attrs.keys();
+		for (int k = 0; k < keys.size(); ++k)
+		{
+			const godot::String attr_name = keys[k];
+			if (attr_name.is_empty() || attr_name == "P")
+			{
+				continue;
+			}
+			const godot::CharString name_cs = attr_name.utf8();
+			const godot::Variant val = point_attrs[keys[k]];
+			const godot::Variant::Type vt = val.get_type();
+
+			if (vt == godot::Variant::PACKED_FLOAT32_ARRAY)
+			{
+				const godot::PackedFloat32Array arr = val;
+				if (arr.size() == count)
+				{
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = 1;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_FLOAT;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, name_cs.get_data(), &ai, arr.ptr(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::PACKED_INT32_ARRAY)
+			{
+				const godot::PackedInt32Array arr = val;
+				if (arr.size() == count)
+				{
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = 1;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_INT;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeIntData(session, node_id, 0, name_cs.get_data(), &ai, arr.ptr(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::PACKED_VECTOR2_ARRAY)
+			{
+				const godot::PackedVector2Array arr = val;
+				if (arr.size() == count)
+				{
+					std::vector<float> buf(static_cast<size_t>(count) * 2);
+					const godot::Vector2 *src = arr.ptr();
+					for (int i = 0; i < count; ++i)
+					{
+						buf[static_cast<size_t>(i) * 2 + 0] = src[i].x;
+						buf[static_cast<size_t>(i) * 2 + 1] = src[i].y;
+					}
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = 2;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_FLOAT;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, name_cs.get_data(), &ai, buf.data(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::PACKED_VECTOR3_ARRAY)
+			{
+				const godot::PackedVector3Array arr = val;
+				if (arr.size() == count)
+				{
+					std::vector<float> buf(static_cast<size_t>(count) * 3);
+					const godot::Vector3 *src = arr.ptr();
+					for (int i = 0; i < count; ++i)
+					{
+						buf[static_cast<size_t>(i) * 3 + 0] = src[i].x;
+						buf[static_cast<size_t>(i) * 3 + 1] = src[i].y;
+						buf[static_cast<size_t>(i) * 3 + 2] = src[i].z;
+					}
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = 3;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_FLOAT;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, name_cs.get_data(), &ai, buf.data(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::PACKED_COLOR_ARRAY)
+			{
+				const godot::PackedColorArray arr = val;
+				if (arr.size() == count)
+				{
+					const int tuple = (attr_name == "Cd") ? 3 : 4;
+					std::vector<float> buf(static_cast<size_t>(count) * static_cast<size_t>(tuple));
+					const godot::Color *src = arr.ptr();
+					for (int i = 0; i < count; ++i)
+					{
+						buf[static_cast<size_t>(i) * tuple + 0] = src[i].r;
+						buf[static_cast<size_t>(i) * tuple + 1] = src[i].g;
+						buf[static_cast<size_t>(i) * tuple + 2] = src[i].b;
+						if (tuple == 4)
+						{
+							buf[static_cast<size_t>(i) * tuple + 3] = src[i].a;
+						}
+					}
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = tuple;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_FLOAT;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, name_cs.get_data(), &ai, buf.data(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::PACKED_STRING_ARRAY)
+			{
+				const godot::PackedStringArray arr = val;
+				if (arr.size() == count)
+				{
+					std::vector<std::string> storage(static_cast<size_t>(count));
+					std::vector<const char *> ptrs(static_cast<size_t>(count));
+					for (int i = 0; i < count; ++i)
+					{
+						storage[static_cast<size_t>(i)] = arr[i].utf8().get_data();
+						ptrs[static_cast<size_t>(i)] = storage[static_cast<size_t>(i)].c_str();
+					}
+					HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+					ai.count = count;
+					ai.tupleSize = 1;
+					ai.exists = true;
+					ai.storage = HAPI_STORAGETYPE_STRING;
+					ai.owner = HAPI_ATTROWNER_POINT;
+					HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeStringData(session, node_id, 0, name_cs.get_data(), &ai, ptrs.data(), 0, count));
+				}
+			}
+			else if (vt == godot::Variant::ARRAY)
+			{
+				const godot::Array arr = val;
+				if (arr.size() == count && count > 0)
+				{
+					const godot::Variant::Type et = arr[0].get_type();
+					if (et == godot::Variant::QUATERNION || et == godot::Variant::VECTOR4)
+					{
+						std::vector<float> buf(static_cast<size_t>(count) * 4);
+						for (int i = 0; i < count; ++i)
+						{
+							if (et == godot::Variant::QUATERNION)
+							{
+								const godot::Quaternion q = arr[i];
+								buf[static_cast<size_t>(i) * 4 + 0] = q.x;
+								buf[static_cast<size_t>(i) * 4 + 1] = q.y;
+								buf[static_cast<size_t>(i) * 4 + 2] = q.z;
+								buf[static_cast<size_t>(i) * 4 + 3] = q.w;
+							}
+							else
+							{
+								const godot::Vector4 v4 = arr[i];
+								buf[static_cast<size_t>(i) * 4 + 0] = v4.x;
+								buf[static_cast<size_t>(i) * 4 + 1] = v4.y;
+								buf[static_cast<size_t>(i) * 4 + 2] = v4.z;
+								buf[static_cast<size_t>(i) * 4 + 3] = v4.w;
+							}
+						}
+						HAPI_AttributeInfo ai = HoudiniApi::AttributeInfo_Create();
+						ai.count = count;
+						ai.tupleSize = 4;
+						ai.exists = true;
+						ai.storage = HAPI_STORAGETYPE_FLOAT;
+						ai.owner = HAPI_ATTROWNER_POINT;
+						HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, name_cs.get_data(), &ai));
+						HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeFloatData(session, node_id, 0, name_cs.get_data(), &ai, buf.data(), 0, count));
+					}
+				}
+			}
+		}
+	}
+
+	HOUDINI_CHECK_ERROR(HoudiniApi::CommitGeo(session, node_id));
+	return node_id;
+}
+
 } // namespace Geo
 } // namespace Util
 } // namespace HEGo

@@ -165,6 +165,19 @@ void connect_to_merge(HEGoSessionManager *session_mgr, HAPI_NodeId merge_node_id
  */
 HAPI_NodeId create_input_from_curve3d(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions, HAPI_NodeId node_id);
 
+/**
+ * Populate a Houdini geometry input node with a native cubic Bezier curve
+ * (control vertices, per-CV tilt attribute, and closed/periodic flag).
+ */
+HAPI_NodeId create_input_from_bezier_curve(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
+		const godot::PackedFloat32Array &tilts, bool closed, HAPI_NodeId node_id);
+
+/**
+ * Populate a Houdini input node with a pure point cloud (P + typed point attributes).
+ */
+HAPI_NodeId create_input_from_points(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions,
+		const godot::Dictionary &point_attrs, HAPI_NodeId node_id);
+
 } // namespace Geo
 } // namespace Util
 } // namespace HEGo

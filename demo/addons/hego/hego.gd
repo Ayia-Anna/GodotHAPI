@@ -39,8 +39,9 @@ func _enter_tree():
 	_is_attached = true
 	register_editor_module(HEGoEditorMenu.new())
 	register_editor_module(HEGoInspectorModule.new())
+	register_editor_module(HEGoHandleGizmoModule.new())
 	for module in _editor_modules:
-		if module.get_module_id() not in ["hego_editor_menu", "hego_inspector_bar"]:
+		if module.get_module_id() not in ["hego_editor_menu", "hego_inspector_bar", "hego_3d_handles"]:
 			module.attach(self, bottom_panel)
 
 

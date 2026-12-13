@@ -45,6 +45,7 @@ static func _ensure_builtins() -> void:
 		func(n: Node) -> bool: return HEGoTerrain3DUtil.is_available() and n.is_class("Terrain3D"),
 		_sync_terrain_3d
 	)
+	HEGoExtraInputAdapters.ensure_registered()
 
 
 ## Registers (or replaces by [param id]) an input adapter. Higher [param priority] matches first.
@@ -97,7 +98,7 @@ static func sync(host: Node, existing_node: Variant, input_node_path: Variant, s
 	var attrs := [{
 		"name": NODE_PATH_ATTRIB,
 		"type": "prim",
-		"value": input_node_path,
+		"value": str(input_node_path),
 	}]
 
 	for adapter in _adapters:
@@ -117,6 +118,9 @@ static func sync(host: Node, existing_node: Variant, input_node_path: Variant, s
 
 static func _sync_path_3d(host: Node, existing_node: Variant, input: Path3D, _path: Variant, _attrs: Array, settings: Dictionary) -> Variant:
 	var curve_node: HEGoCurveInputNode = existing_node if existing_node is HEGoCurveInputNode else HEGoCurveInputNode.new()
+	if bool(settings.get("native_bezier", false)):
+		await HEGoNodeUtil.await_task(host, curve_node.set_bezier_curve_from_path_3d(input))
+		return curve_node
 	var sample_length := float(settings.get("curve_sample_length", CURVE_SAMPLE_LENGTH))
 	await HEGoNodeUtil.await_task(host, curve_node.instantiate())
 	await HEGoNodeUtil.await_task(host, curve_node.set_curve_from_path_3d(input, sample_length))
@@ -124,6 +128,8 @@ static func _sync_path_3d(host: Node, existing_node: Variant, input: Path3D, _pa
 
 
 static func _sync_mesh_instance_3d(host: Node, existing_node: Variant, input: MeshInstance3D, input_node_path: Variant, attrs: Array, settings: Dictionary) -> Variant:
+	if bool(settings.get("import_as_reference", false)):
+		return await HEGoExtraInputAdapters._upload_reference_points(host, existing_node, [input])
 	if input.mesh == null:
 		HEGoLog.get_singleton().warning(LOG_CATEGORY, "Input %s has no mesh, skipping it." % str(input_node_path))
 		return existing_node
