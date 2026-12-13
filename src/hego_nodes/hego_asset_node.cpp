@@ -481,6 +481,24 @@ godot::Ref<HEGoTask> HEGoAssetNode::revert_parm_to_default(godot::String parm_na
 	});
 }
 
+godot::Ref<HEGoTask> HEGoAssetNode::revert_all_parms_to_default()
+{
+	if (get_id() < 0)
+	{
+		return make_failed("Cannot revert parameters - HDA not instantiated or license issue", "Revert all parms");
+	}
+
+	HAPI_NodeId nid = node_id;
+	return submit_failable("Revert all parms", nid, [nid](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+		if (!HEGo::Util::Parm::revert_all_parms_to_default(mgr, nid))
+		{
+			fail(task, "Failed to revert all parameters to defaults.");
+			return false;
+		}
+		return true;
+	});
+}
+
 godot::Ref<HEGoTask> HEGoAssetNode::set_ramp_parm(godot::String parm_name, godot::Array stops)
 {
 	if (get_id() < 0)
@@ -786,6 +804,7 @@ void HEGoAssetNode::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parm", "parm_name", "value"), &HEGoAssetNode::set_parm);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_parms_batch", "parms"), &HEGoAssetNode::set_parms_batch);
 	godot::ClassDB::bind_method(godot::D_METHOD("revert_parm_to_default", "parm_name", "index"), &HEGoAssetNode::revert_parm_to_default, DEFVAL(-1));
+	godot::ClassDB::bind_method(godot::D_METHOD("revert_all_parms_to_default"), &HEGoAssetNode::revert_all_parms_to_default);
 	godot::ClassDB::bind_method(godot::D_METHOD("set_ramp_parm", "parm_name", "stops"), &HEGoAssetNode::set_ramp_parm);
 	godot::ClassDB::bind_method(godot::D_METHOD("insert_multiparm_instance", "parm_id", "index"), &HEGoAssetNode::insert_multiparm_instance);
 	godot::ClassDB::bind_method(godot::D_METHOD("remove_multiparm_instance", "parm_id", "index"), &HEGoAssetNode::remove_multiparm_instance);

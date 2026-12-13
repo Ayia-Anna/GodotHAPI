@@ -37,9 +37,20 @@ enum HEGoParmType {
 }
 
 ## Mirrors HAPI_PrmScriptType values needed for specialized widgets.
+const SCRIPT_TYPE_ANGLE := 2
+const SCRIPT_TYPE_DIR := 18
+const SCRIPT_TYPE_HUECIRCLE := 21
+const SCRIPT_TYPE_KEY_VALUE_DICT := 29
+const SCRIPT_TYPE_RGBAMASK := 31
+const SCRIPT_TYPE_FLOAT_MINMAX := 38
+const SCRIPT_TYPE_INT_MINMAX := 39
+const SCRIPT_TYPE_INT_STARTEND := 40
 const SCRIPT_TYPE_BUTTONSTRIP := 41
 const SCRIPT_TYPE_ICONSTRIP := 42
 const SCRIPT_TYPE_GROUPCOLLAPSIBLE := 1001
+
+## Mirrors HAPI_ChoiceListType values.
+const CHOICE_LIST_TOGGLE := 4
 
 ## Mirrors HAPI_RampType.
 const RAMP_TYPE_FLOAT := 0
@@ -150,21 +161,63 @@ func add_parm_ui(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, c
 		sep.setup(parm_dict)
 		return
 
-	# Choice lists & ButtonStrip / IconStrip override default Int/String/Button widgets
+	# Multiline code / text editors (e.g. VEXpression snippets) may also carry preset choice menus;
+	# prioritize HEGoCodeParmUI so they keep the multiline CodeEdit + optional Presets dropdown.
 	var choices: Array = parm_dict.get("choices", [])
 	var choice_list_type: int = int(parm_dict.get("choice_list_type", 0))
 	var script_type: int = int(parm_dict.get("script_type", -1))
+	var size: int = int(parm_dict.get("size", 1))
+	if parm_type == HEGoParmType.STRING and bool(parm_dict.get("is_multiline", false)):
+		_setup_common_parm(HEGoCodeParmUI.new(), parm_dict, parent, asset, callbacks)
+		return
+
+	# Choice lists & ButtonStrip / IconStrip / Toggle multi-select override default Int/String/Button widgets
 	if not choices.is_empty() and choice_list_type != 0:
-		var choice_ui: Control = HEGoButtonStripParmUI.new() \
-			if script_type in [SCRIPT_TYPE_BUTTONSTRIP, SCRIPT_TYPE_ICONSTRIP] \
-			else HEGoChoiceParmUI.new()
+		var choice_ui: Control
+		if script_type in [SCRIPT_TYPE_BUTTONSTRIP, SCRIPT_TYPE_ICONSTRIP]:
+			choice_ui = HEGoButtonStripParmUI.new()
+		elif choice_list_type == CHOICE_LIST_TOGGLE and parm_type == HEGoParmType.STRING:
+			choice_ui = HEGoToggleChoiceParmUI.new()
+		else:
+			choice_ui = HEGoChoiceParmUI.new()
 		_setup_common_parm(choice_ui, parm_dict, parent, asset, callbacks)
 		return
 
-	# Native programmatic widgets for Color, File/Dir, and Operator Path
-	var parm_ui := create_parm_ui(parm_type, int(parm_dict.get("size", 1)))
+	# Specialized HAPI_PrmScriptType and tag-driven controls
+	var specialized_ui := _create_specialized_parm_ui(parm_dict, parm_type, script_type, size)
+	if specialized_ui != null:
+		_setup_common_parm(specialized_ui, parm_dict, parent, asset, callbacks)
+		return
+
+	# Native programmatic widgets for Color, File/Dir, Operator Path, and default scenes
+	var parm_ui := create_parm_ui(parm_type, size)
 	if parm_ui != null:
 		_setup_common_parm(parm_ui, parm_dict, parent, asset, callbacks)
+
+
+func _create_specialized_parm_ui(parm_dict: Dictionary, parm_type: int, script_type: int, size: int) -> Control:
+	if script_type == SCRIPT_TYPE_KEY_VALUE_DICT:
+		return HEGoKeyValueDictParmUI.new()
+	if script_type == SCRIPT_TYPE_RGBAMASK:
+		return HEGoRGBAMaskParmUI.new()
+	if script_type == SCRIPT_TYPE_ANGLE and size == 1:
+		return HEGoAngleParmUI.new()
+	if script_type == SCRIPT_TYPE_DIR and size == 3:
+		return HEGoDirParmUI.new()
+	if script_type in [SCRIPT_TYPE_FLOAT_MINMAX, SCRIPT_TYPE_INT_MINMAX, SCRIPT_TYPE_INT_STARTEND] and size == 2:
+		return HEGoMinMaxParmUI.new()
+	if script_type == SCRIPT_TYPE_HUECIRCLE:
+		return HEGoColorParmUI.new()
+
+	if parm_type == HEGoParmType.STRING:
+		if bool(parm_dict.get("is_resource_ref", false)):
+			return HEGoResourceParmUI.new()
+		if bool(parm_dict.get("is_multiline", false)):
+			return HEGoCodeParmUI.new()
+		if size > 1:
+			return HEGoStringTupleParmUI.new()
+
+	return null
 
 
 func create_parm_ui(parm_type: int, size: int) -> Control:
@@ -193,6 +246,8 @@ func create_parm_ui(parm_type: int, size: int) -> Control:
 
 func _setup_common_parm(parm_ui: Control, parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
 	parm_ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if "cook_on_release" in parm_ui:
+		parm_ui.set("cook_on_release", bool(callbacks.get("cook_on_release", true)))
 	parent.add_child(parm_ui)
 	parm_ui.setup(parm_dict)
 
@@ -220,6 +275,7 @@ func _setup_common_parm(parm_ui: Control, parm_dict: Dictionary, parent: Control
 
 func _handle_ramp_parm(parm_dict: Dictionary, parent: Control, asset: HEGoAssetNode, callbacks: Dictionary) -> void:
 	var ramp_ui := HEGoRampParmUI.new()
+	ramp_ui.cook_on_release = bool(callbacks.get("cook_on_release", true))
 	parent.add_child(ramp_ui)
 	ramp_ui.setup(parm_dict)
 	if callbacks.has("on_ramp_changed"):

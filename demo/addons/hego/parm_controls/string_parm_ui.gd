@@ -8,15 +8,16 @@ signal value_changed(param_name: String, value: Variant)
 
 var param: Dictionary = {}
 var initializing = true
+var cook_on_release: bool = true
+var _last_emitted: String = ""
+
 func _ready():
 	if not label or not line_edit:
 		push_error("StringParmUI: One or more nodes are null. Check scene structure: Label=%s, LineEdit=%s" % [label, line_edit])
 		return
-	
-	if Engine.is_editor_hint():
-		line_edit.text_changed.connect(_on_text_changed)
-	else:
-		line_edit.text_changed.connect(_on_text_changed)
+	line_edit.text_changed.connect(_on_text_changed)
+	line_edit.text_submitted.connect(_on_text_committed)
+	line_edit.focus_exited.connect(_on_focus_exited)
 
 func setup(_param: Dictionary):
 	initializing = true
@@ -29,7 +30,9 @@ func setup(_param: Dictionary):
 	
 	param = _param.duplicate()
 	label.text = param.get("label", "Unnamed")
-	line_edit.text = param.get("values", [""])[0]
+	var initial_text: String = str(param.get("values", [""])[0]) if not param.get("values", []).is_empty() else ""
+	_last_emitted = initial_text
+	line_edit.text = initial_text
 	
 	if param.get("has_max", false):
 		line_edit.max_length = int(param.get("max", 0))
@@ -57,6 +60,26 @@ func _on_text_changed(new_text: String):
 	else:
 		line_edit.remove_theme_color_override("font_color")
 	
+	if not cook_on_release:
+		_commit_text(new_text)
+
+
+func _on_text_committed(new_text: String) -> void:
+	if initializing:
+		return
+	_commit_text(new_text)
+
+
+func _on_focus_exited() -> void:
+	if initializing or not line_edit:
+		return
+	_commit_text(line_edit.text)
+
+
+func _commit_text(new_text: String) -> void:
+	if new_text == _last_emitted:
+		return
+	_last_emitted = new_text
 	param["values"] = [new_text]
 	value_changed.emit(param.get("name", ""), new_text)
 	

@@ -26,14 +26,14 @@ struct ParmBatchData
 	std::vector<HAPI_StringHandle> string_handles;
 	std::vector<HAPI_ParmChoiceInfo> choice_infos;
 
-	// Tag handles collected per parameter index (only for parms with tagCount > 0).
-	struct ParmTagHandles
+	// Tag entries resolved immediately while iterating tags (HAPI reuses transient
+	// string handles across subsequent GetParmTagName / GetParmTagValue calls).
+	struct ParmTagEntry
 	{
-		HAPI_StringHandle name_sh = 0;
-		HAPI_StringHandle value_sh = 0;
-		bool has_value = false;
+		godot::String name;
+		godot::String value;
 	};
-	std::unordered_map<int, std::vector<ParmTagHandles>> tags_by_parm_index;
+	std::unordered_map<int, std::vector<ParmTagEntry>> tags_by_parm_index;
 
 	// Parent parmId -> ordered list of child indices into parm_infos.
 	std::unordered_map<HAPI_ParmId, std::vector<int>> children_by_parent;
@@ -86,17 +86,83 @@ godot::Dictionary build_parm_dict(const ParmBatchData &batch, int parm_index)
 	parm_dict["is_child_of_multiparm"] = static_cast<bool>(parm.isChildOfMultiParm);
 	parm_dict["instance_num"] = parm.instanceNum;
 
-	// Parameter tags (if any were fetched)
+	// Parameter tags (if any were fetched) + derived UI hints (unit, multiline code editor, resource picker)
 	auto tag_it = batch.tags_by_parm_index.find(parm_index);
 	if (tag_it != batch.tags_by_parm_index.end() && !tag_it->second.empty())
 	{
 		godot::Dictionary tags;
+		godot::String unit_str;
+		bool is_multiline = false;
+		godot::String editor_lang;
+		int editor_lines = 0;
+		bool is_resource_ref = false;
+		godot::String resource_type;
+
 		for (const auto &tag : tag_it->second)
 		{
-			const godot::String tag_name = batch.str(tag.name_sh);
-			tags[tag_name] = tag.has_value ? batch.str(tag.value_sh) : godot::String();
+			tags[tag.name] = tag.value;
+			if (tag.name == "units" && !tag.value.is_empty())
+			{
+				unit_str = tag.value;
+				// Houdini sometimes formats simple units with a trailing exponent 1 (e.g. "m1", "s1").
+				if (unit_str.ends_with("1") && unit_str.length() >= 2 && !unit_str.ends_with("-1"))
+				{
+					const char32_t prev = unit_str[unit_str.length() - 2];
+					if ((prev >= 'a' && prev <= 'z') || (prev >= 'A' && prev <= 'Z'))
+					{
+						unit_str = unit_str.substr(0, unit_str.length() - 1);
+					}
+				}
+			}
+			else if (tag.name == "editor")
+			{
+				if (tag.value == "1" || tag.value.to_lower() == "true")
+				{
+					is_multiline = true;
+				}
+			}
+			else if (tag.name == "editorlang" && !tag.value.is_empty())
+			{
+				editor_lang = tag.value.to_lower();
+				is_multiline = true;
+			}
+			else if (tag.name == "editorlines" && tag.value.is_valid_int())
+			{
+				editor_lines = tag.value.to_int();
+			}
+			else if (tag.name == "godot_resource" || tag.name == "hego_resource" || tag.name == "hego_resource_type" ||
+					tag.name == "heu_asset_path" || tag.name == "unreal_ref")
+			{
+				is_resource_ref = true;
+				if (!tag.value.is_empty() && tag.value != "1" && tag.value.to_lower() != "true" && resource_type.is_empty())
+				{
+					resource_type = tag.value;
+				}
+			}
 		}
+
 		parm_dict["tags"] = tags;
+		if (!unit_str.is_empty())
+		{
+			parm_dict["unit"] = unit_str;
+		}
+		if (is_multiline)
+		{
+			parm_dict["is_multiline"] = true;
+		}
+		if (!editor_lang.is_empty())
+		{
+			parm_dict["editor_lang"] = editor_lang;
+		}
+		if (editor_lines > 0)
+		{
+			parm_dict["editor_lines"] = editor_lines;
+		}
+		if (is_resource_ref)
+		{
+			parm_dict["is_resource_ref"] = true;
+			parm_dict["resource_type"] = resource_type.is_empty() ? godot::String("Resource") : resource_type;
+		}
 	}
 
 	// Parameter values sliced out of the bulk arrays
@@ -299,27 +365,30 @@ godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId nod
 
 		if (parm.tagCount > 0)
 		{
-			std::vector<ParmBatchData::ParmTagHandles> tag_list;
+			std::vector<ParmBatchData::ParmTagEntry> tag_list;
 			tag_list.reserve(static_cast<size_t>(parm.tagCount));
 			for (int t = 0; t < parm.tagCount; ++t)
 			{
 				HAPI_StringHandle tag_name_sh = 0;
 				if (HoudiniApi::GetParmTagName(session, node_id, parm.id, t, &tag_name_sh) == HAPI_RESULT_SUCCESS)
 				{
-					ParmBatchData::ParmTagHandles entry;
-					entry.name_sh = tag_name_sh;
-					all_handles.push_back(tag_name_sh);
-					// GetParmTagValue requires the resolved tag name string; tags are rare so read name here.
+					// Resolve immediately: HAPI_GetParmTagName / GetParmTagValue handles are
+					// only guaranteed valid until the next call to those functions.
 					const std::string tag_name = HEGo::Util::Hapi::get_string(session, tag_name_sh);
-					HAPI_StringHandle tag_val_sh = 0;
-					if (!tag_name.empty() &&
-							HoudiniApi::GetParmTagValue(session, node_id, parm.id, tag_name.c_str(), &tag_val_sh) == HAPI_RESULT_SUCCESS)
+					if (tag_name.empty())
 					{
-						entry.value_sh = tag_val_sh;
-						entry.has_value = true;
-						all_handles.push_back(tag_val_sh);
+						continue;
 					}
-					tag_list.push_back(entry);
+					ParmBatchData::ParmTagEntry entry;
+					entry.name = godot::String::utf8(tag_name.c_str());
+					HAPI_StringHandle tag_val_sh = 0;
+					if (HoudiniApi::GetParmTagValue(session, node_id, parm.id, tag_name.c_str(), &tag_val_sh) == HAPI_RESULT_SUCCESS &&
+							tag_val_sh > 0)
+					{
+						const std::string tag_val = HEGo::Util::Hapi::get_string(session, tag_val_sh);
+						entry.value = godot::String::utf8(tag_val.c_str());
+					}
+					tag_list.push_back(std::move(entry));
 				}
 			}
 			if (!tag_list.empty())

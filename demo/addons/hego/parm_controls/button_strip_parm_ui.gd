@@ -8,6 +8,7 @@ extends HBoxContainer
 signal value_changed(param_name: String, value: Variant)
 
 const CHOICE_LIST_TOGGLE := 4
+const SCRIPT_TYPE_ICONSTRIP := 42
 
 var label: Label
 var strip_box: HBoxContainer
@@ -52,10 +53,15 @@ func setup(_param: Dictionary) -> void:
 	var current_val := int(vals[0]) if not vals.is_empty() else 0
 	var is_disabled := bool(param.get("disabled", false))
 
+	var is_icon_strip := int(param.get("script_type", -1)) == SCRIPT_TYPE_ICONSTRIP
 	for i in range(choices.size()):
 		var c: Dictionary = choices[i]
 		var btn := Button.new()
 		btn.text = str(c.get("label", c.get("value", str(i))))
+		if is_icon_strip:
+			var icon_tex := _resolve_choice_icon(c)
+			if icon_tex != null:
+				btn.icon = icon_tex
 		btn.toggle_mode = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.disabled = is_disabled
@@ -94,3 +100,20 @@ func _on_button_toggled(pressed: bool, index: int) -> void:
 
 	param["values"] = [new_val]
 	value_changed.emit(str(param.get("name", "")), new_val)
+
+
+func _resolve_choice_icon(choice: Dictionary) -> Texture2D:
+	var icon_key := str(choice.get("icon", ""))
+	if icon_key.is_empty():
+		var val_str := str(choice.get("value", ""))
+		if val_str.begins_with("res://"):
+			icon_key = val_str
+	if icon_key.is_empty():
+		return null
+	if icon_key.begins_with("res://") and ResourceLoader.exists(icon_key):
+		var res := ResourceLoader.load(icon_key)
+		if res is Texture2D:
+			return res
+	if has_theme_icon(icon_key, &"EditorIcons"):
+		return get_theme_icon(icon_key, &"EditorIcons")
+	return null

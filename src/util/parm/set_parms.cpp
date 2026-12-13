@@ -154,6 +154,62 @@ void set_parm_impl(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const g
 			set_int_tuple(session, node_id, name_utf8, arr, 4);
 			break;
 		}
+		case godot::Variant::Type::PACKED_STRING_ARRAY:
+		{
+			const godot::PackedStringArray strings = value->operator godot::PackedStringArray();
+			HAPI_ParmId parm_id = -1;
+			HOUDINI_CHECK_ERROR(HoudiniApi::GetParmIdFromName(session, node_id, name_utf8, &parm_id));
+			if (parm_id >= 0)
+			{
+				for (int i = 0; i < strings.size(); ++i)
+				{
+					const godot::CharString str_cs = strings[i].utf8();
+					HOUDINI_CHECK_ERROR(HoudiniApi::SetParmStringValue(session, node_id, str_cs.get_data(), parm_id, i));
+				}
+			}
+			break;
+		}
+		case godot::Variant::Type::ARRAY:
+		{
+			const godot::Array arr = value->operator godot::Array();
+			if (arr.is_empty())
+			{
+				break;
+			}
+			const godot::Variant::Type elem_type = arr[0].get_type();
+			if (elem_type == godot::Variant::Type::STRING)
+			{
+				HAPI_ParmId parm_id = -1;
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetParmIdFromName(session, node_id, name_utf8, &parm_id));
+				if (parm_id >= 0)
+				{
+					for (int i = 0; i < arr.size(); ++i)
+					{
+						const godot::CharString str_cs = arr[i].operator godot::String().utf8();
+						HOUDINI_CHECK_ERROR(HoudiniApi::SetParmStringValue(session, node_id, str_cs.get_data(), parm_id, i));
+					}
+				}
+			}
+			else if (elem_type == godot::Variant::Type::INT || elem_type == godot::Variant::Type::BOOL)
+			{
+				std::vector<int> vals(static_cast<size_t>(arr.size()));
+				for (int i = 0; i < arr.size(); ++i)
+				{
+					vals[static_cast<size_t>(i)] = arr[i].operator int();
+				}
+				set_int_tuple(session, node_id, name_utf8, vals.data(), static_cast<int>(vals.size()));
+			}
+			else if (elem_type == godot::Variant::Type::FLOAT)
+			{
+				std::vector<float> vals(static_cast<size_t>(arr.size()));
+				for (int i = 0; i < arr.size(); ++i)
+				{
+					vals[static_cast<size_t>(i)] = arr[i].operator float();
+				}
+				set_float_tuple(session, node_id, name_utf8, vals.data(), static_cast<int>(vals.size()));
+			}
+			break;
+		}
 		default:
 			HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM, "Unsupported Variant type for parameter '" + parm_name + "'");
 			return;
@@ -200,6 +256,66 @@ bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id
 		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM,
 				"Failed to revert parameter '" + parm_name + "' to default: " + HEGo::Util::Hapi::get_last_error(session).c_str());
 		return false;
+	}
+
+	session_mgr->wait_for_ready();
+	return true;
+}
+
+bool revert_all_parms_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+{
+	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0)
+	{
+		return false;
+	}
+
+	HAPI_Session *session = session_mgr->get_session();
+	HAPI_NodeInfo node_info{};
+	if (HoudiniApi::GetNodeInfo(session, node_id, &node_info) != HAPI_RESULT_SUCCESS || node_info.parmCount <= 0)
+	{
+		return false;
+	}
+
+	std::vector<HAPI_ParmInfo> parm_infos(static_cast<size_t>(node_info.parmCount));
+	if (HoudiniApi::GetParameters(session, node_id, parm_infos.data(), 0, node_info.parmCount) != HAPI_RESULT_SUCCESS)
+	{
+		return false;
+	}
+
+	std::vector<HAPI_StringHandle> name_handles;
+	name_handles.reserve(parm_infos.size());
+	for (const HAPI_ParmInfo &p : parm_infos)
+	{
+		if (p.invisible || p.isChildOfMultiParm)
+		{
+			continue;
+		}
+		if (p.type == HAPI_PARMTYPE_FOLDER || p.type == HAPI_PARMTYPE_FOLDERLIST || p.type == HAPI_PARMTYPE_FOLDERLIST_RADIO ||
+				p.type == HAPI_PARMTYPE_LABEL || p.type == HAPI_PARMTYPE_SEPARATOR || p.type == HAPI_PARMTYPE_BUTTON)
+		{
+			continue;
+		}
+		if (p.nameSH > 0)
+		{
+			name_handles.push_back(p.nameSH);
+		}
+	}
+
+	if (name_handles.empty())
+	{
+		return true;
+	}
+
+	const std::vector<godot::String> names =
+			HEGo::Util::Hapi::get_strings_batch(session, name_handles.data(), static_cast<int>(name_handles.size()));
+	for (const godot::String &parm_name : names)
+	{
+		if (parm_name.is_empty())
+		{
+			continue;
+		}
+		const godot::CharString name_cs = parm_name.utf8();
+		HoudiniApi::RevertParmToDefaults(session, node_id, name_cs.get_data());
 	}
 
 	session_mgr->wait_for_ready();

@@ -36,7 +36,9 @@ var load_expanded_hda_button: Button
 var load_bgeo_button: Button
 var reload_hda_button: Button
 var pause_cooking_toggle: CheckButton
+var cook_on_release_toggle: CheckButton
 var cancel_tasks_button: Button
+var reset_all_parms_button: Button
 @onready var load_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/LoadPresetButton
 @onready var save_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/SavePresetButton
 @onready var new_preset_button: Button = $HSplitContainer2/Settings/PanelContainer/VBoxContainer/MarginContainer/PanelContainer/VBoxContainer/HBoxContainer3/NewPresetButton
@@ -122,6 +124,8 @@ func _set_buttons_disabled(disabled: bool) -> void:
 		load_bgeo_button.disabled = disabled
 	if reload_hda_button:
 		reload_hda_button.disabled = disabled
+	if reset_all_parms_button:
+		reset_all_parms_button.disabled = disabled
 
 
 func _build_lifecycle_controls() -> void:
@@ -139,6 +143,19 @@ func _build_lifecycle_controls() -> void:
 	var insert_idx := auto_start_session_toggle.get_parent().get_index() + 1
 	settings_vbox.add_child(pause_row)
 	settings_vbox.move_child(pause_row, insert_idx)
+
+	var release_row := HBoxContainer.new()
+	var release_label := Label.new()
+	release_label.text = "Cook on Release"
+	cook_on_release_toggle = CheckButton.new()
+	cook_on_release_toggle.button_pressed = true
+	cook_on_release_toggle.tooltip_text = "Wait until slider drag or text edit finishes before cooking"
+	cook_on_release_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cook_on_release_toggle.toggled.connect(func(_on: bool) -> void: update_ui())
+	release_row.add_child(release_label)
+	release_row.add_child(cook_on_release_toggle)
+	settings_vbox.add_child(release_row)
+	settings_vbox.move_child(release_row, insert_idx + 1)
 
 	load_file_row = HBoxContainer.new()
 	load_hda_file_button = Button.new()
@@ -175,7 +192,14 @@ func _build_lifecycle_controls() -> void:
 	cancel_tasks_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_tasks_button.pressed.connect(_on_cancel_tasks_button_pressed)
 
+	reset_all_parms_button = Button.new()
+	reset_all_parms_button.text = "Reset Parms"
+	reset_all_parms_button.tooltip_text = "Revert all parameters to Houdini defaults"
+	reset_all_parms_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset_all_parms_button.pressed.connect(_on_reset_all_parms_pressed)
+
 	action_row.add_child(reload_hda_button)
+	action_row.add_child(reset_all_parms_button)
 	action_row.add_child(cancel_tasks_button)
 	settings_vbox.add_child(action_row)
 	settings_vbox.move_child(action_row, recook_button.get_index() + 1)
@@ -456,6 +480,7 @@ func _parm_callbacks() -> Dictionary:
 		"on_multiparm_count_changed": _on_multiparm_instance_count_changed,
 		"on_insert_multiparm": _on_insert_multiparm_instance,
 		"on_remove_multiparm": _on_remove_multiparm_instance,
+		"cook_on_release": cook_on_release_toggle.button_pressed if cook_on_release_toggle else true,
 	}
 
 
@@ -471,6 +496,19 @@ func _on_ramp_changed(parm_name: String, stops: Array, asset: HEGoAssetNode) -> 
 
 func _on_revert_parm(parm_name: String, asset: HEGoAssetNode) -> void:
 	await _await_task(asset.revert_parm_to_default(parm_name))
+	if auto_recook_toggle.button_pressed:
+		await recook()
+	await update_ui()
+
+
+func _on_reset_all_parms_pressed() -> void:
+	if not is_instance_valid(hego_tool_node) or _cooking:
+		return
+	var entries := _panel_assets()
+	for entry in entries:
+		var asset: HEGoAssetNode = entry["asset"]
+		if asset and asset.get_id() >= 0:
+			await _await_task(asset.revert_all_parms_to_default())
 	if auto_recook_toggle.button_pressed:
 		await recook()
 	await update_ui()

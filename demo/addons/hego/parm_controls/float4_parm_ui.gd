@@ -65,6 +65,12 @@ func setup(_param: Dictionary):
 	y_spin_box.step = 0.01
 	z_spin_box.step = 0.01
 	w_spin_box.step = 0.01
+	var unit := str(param.get("unit", ""))
+	var suffix := (" " + unit) if not unit.is_empty() else ""
+	x_spin_box.suffix = suffix
+	y_spin_box.suffix = suffix
+	z_spin_box.suffix = suffix
+	w_spin_box.suffix = suffix
 	visible = param.get("visible", true)
 	
 	x_spin_box.value = param.get("values", [0.0, 0.0, 0.0, 0.0])[0]

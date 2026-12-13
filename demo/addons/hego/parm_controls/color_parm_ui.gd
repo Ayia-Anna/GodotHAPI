@@ -6,9 +6,12 @@ extends HBoxContainer
 
 signal value_changed(param_name: String, value: Variant)
 
+const SCRIPT_TYPE_HUECIRCLE := 21
+
 var label: Label
 var picker: ColorPickerButton
 var param: Dictionary = {}
+var is_hue_circle: bool = false
 var _initializing: bool = true
 
 
@@ -40,6 +43,10 @@ func setup(_param: Dictionary) -> void:
 
 	var size: int = int(param.get("size", 3))
 	picker.edit_alpha = size >= 4
+	is_hue_circle = int(param.get("script_type", -1)) == SCRIPT_TYPE_HUECIRCLE
+	var color_picker := picker.get_picker()
+	if color_picker != null:
+		color_picker.picker_shape = ColorPicker.SHAPE_HSV_WHEEL if is_hue_circle else ColorPicker.SHAPE_HSV_RECTANGLE
 
 	var vals: Array = param.get("values", [])
 	var r := float(vals[0]) if vals.size() > 0 else 0.0
