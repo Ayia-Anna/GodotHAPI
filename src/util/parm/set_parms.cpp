@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 
 #include <algorithm>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -20,6 +21,70 @@ namespace Parm
 {
 namespace
 {
+// Resolves the tuple sub-index when a caller passes a Houdini channel name such as
+// "sizey", "tz", "basecolorb", or "div2" for a multi-component parameter ("size", "t", etc.).
+// Without this, HAPI_SetParmFloatValue(..., "sizey", 0, val) resolves to tuple "size" at index 0!
+int resolve_tuple_component_index(HAPI_Session *session, HAPI_NodeId node_id, const char *name_utf8, std::string &out_base_name)
+{
+	out_base_name = name_utf8 ? name_utf8 : "";
+	if (session == nullptr || name_utf8 == nullptr || name_utf8[0] == '\0')
+	{
+		return 0;
+	}
+	HAPI_ParmId parm_id = -1;
+	if (HoudiniApi::GetParmIdFromName(session, node_id, name_utf8, &parm_id) != HAPI_RESULT_SUCCESS || parm_id < 0)
+	{
+		return 0;
+	}
+	HAPI_ParmInfo info;
+	if (HoudiniApi::GetParmInfo(session, node_id, parm_id, &info) != HAPI_RESULT_SUCCESS || info.size <= 1)
+	{
+		return 0;
+	}
+	const godot::String base_gs = GodotHAPI::Util::Hapi::get_godot_string(session, info.nameSH);
+	const godot::CharString base_cs = base_gs.utf8();
+	const std::string base(base_cs.get_data() ? base_cs.get_data() : "");
+	const std::string given(name_utf8);
+	if (base.empty() || given == base || given.size() != base.size() + 1 || given.compare(0, base.size(), base) != 0)
+	{
+		return 0;
+	}
+	int idx = -1;
+	switch (given.back())
+	{
+		case 'x':
+		case 'r':
+		case 'u':
+		case '1':
+			idx = 0;
+			break;
+		case 'y':
+		case 'g':
+		case 'v':
+		case '2':
+			idx = 1;
+			break;
+		case 'z':
+		case 'b':
+		case '3':
+			idx = 2;
+			break;
+		case 'w':
+		case 'a':
+		case '4':
+			idx = 3;
+			break;
+		default:
+			break;
+	}
+	if (idx >= 0 && idx < info.size)
+	{
+		out_base_name = base;
+		return idx;
+	}
+	return 0;
+}
+
 bool set_float_tuple(HAPI_Session *session, HAPI_NodeId node_id, const char *name_utf8, const float *values, int count)
 {
 	HAPI_ParmId parm_id = -1;
@@ -84,13 +149,17 @@ void set_parm_impl(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, cons
 		case godot::Variant::Type::INT:
 		{
 			const int int_value = value->operator int();
-			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmIntValue(session, node_id, name_utf8, 0, int_value));
+			std::string base_name;
+			const int idx = resolve_tuple_component_index(session, node_id, name_utf8, base_name);
+			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmIntValue(session, node_id, base_name.c_str(), idx, int_value));
 			break;
 		}
 		case godot::Variant::Type::FLOAT:
 		{
 			const float float_value = value->operator float();
-			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmFloatValue(session, node_id, name_utf8, 0, float_value));
+			std::string base_name;
+			const int idx = resolve_tuple_component_index(session, node_id, name_utf8, base_name);
+			HOUDINI_CHECK_ERROR(HoudiniApi::SetParmFloatValue(session, node_id, base_name.c_str(), idx, float_value));
 			break;
 		}
 		case godot::Variant::Type::STRING:

@@ -89,6 +89,13 @@ var _is_cooking: bool = false
 var _last_cooked_transform: Transform3D = Transform3D.IDENTITY
 var _transform_debounce_gen: int = 0
 
+# Tracks active downstream propagation chain across nodes to break cyclic graphs (A -> B -> A).
+static var _downstream_chain_visited: Dictionary = {}
+
+
+func _is_host_alive() -> bool:
+	return is_inside_tree() and not is_queued_for_deletion()
+
 
 func _ready() -> void:
 	if cook_on_transform_change:
@@ -168,7 +175,11 @@ func cook() -> void:
 	if not await agent.instantiate(asset, PackedByteArray() if is_geo_file else parm_stash):
 		HoudiniLog.get_singleton().info(LOG_CATEGORY, timings.format_summary())
 		_is_cooking = false
-		cooked.emit(false)
+		if _is_host_alive():
+			cooked.emit(false)
+		return
+	if not _is_host_alive():
+		_is_cooking = false
 		return
 	timings.end_phase("instantiation")
 
@@ -181,15 +192,24 @@ func cook() -> void:
 	if not is_geo_file:
 		timings.begin_phase()
 		await agent.sync_inputs(asset)
+		if not _is_host_alive():
+			_is_cooking = false
+			return
 		timings.end_phase("input_setup")
 
 		timings.begin_phase()
 		parm_stash = await agent.save_parameters(asset)
+		if not _is_host_alive():
+			_is_cooking = false
+			return
 		timings.end_phase("parm_stash")
 
 	timings.begin_phase()
 	var cook_result = await agent.task(asset.cook())
 	timings.end_phase("cook")
+	if not _is_host_alive():
+		_is_cooking = false
+		return
 	# A cook Houdini rejects fails its task, so null covers both a cook that could not run
 	# and one that ran and came back with fatal errors.
 	if cook_result == null:
@@ -211,9 +231,15 @@ func cook() -> void:
 	# all run, which costs time rather than output.
 	timings.begin_phase()
 	var context := await agent.output_context(asset)
+	if not _is_host_alive():
+		_is_cooking = false
+		return
 	timings.end_phase("output_summary")
 
 	var skipped := await HoudiniOutputPipeline.run(context, output_handlers(), timings)
+	if not _is_host_alive():
+		_is_cooking = false
+		return
 	if incremental_output_diff:
 		context.prune_untouched()
 
@@ -221,8 +247,7 @@ func cook() -> void:
 		HoudiniLog.get_singleton().debug(LOG_CATEGORY, "Nothing to do for: " + ", ".join(skipped))
 	HoudiniLog.get_singleton().info(LOG_CATEGORY, timings.format_summary())
 
-	if is_inside_tree():
-		_last_cooked_transform = global_transform
+	_last_cooked_transform = global_transform
 
 	_is_cooking = false
 	cooked.emit(true)
@@ -260,13 +285,22 @@ func reload_asset(preserve_preset := true) -> void:
 
 
 func _cook_downstream_nodes() -> void:
-	if downstream_nodes.is_empty() or not is_inside_tree():
+	if downstream_nodes.is_empty() or not _is_host_alive():
 		return
+	var self_id := get_instance_id()
+	var owns_root := _downstream_chain_visited.is_empty()
+	_downstream_chain_visited[self_id] = true
 	for path in downstream_nodes:
+		if not _is_host_alive():
+			break
 		if path.is_empty():
 			continue
 		var target := get_node_or_null(path)
 		if target == null or target == self:
+			continue
+		var target_id := target.get_instance_id()
+		if _downstream_chain_visited.has(target_id):
+			HoudiniLog.get_singleton().warning(LOG_CATEGORY, "Cyclic downstream dependency detected (%s -> %s); skipping to break loop." % [name, target.name])
 			continue
 		if target.has_method("cook"):
 			if "cook_on_upstream_cook" in target and not target.cook_on_upstream_cook:
@@ -274,6 +308,10 @@ func _cook_downstream_nodes() -> void:
 			if "_is_cooking" in target and target._is_cooking:
 				continue
 			await target.cook()
+	if owns_root:
+		_downstream_chain_visited.clear()
+	else:
+		_downstream_chain_visited.erase(self_id)
 
 
 ## The output handlers a cook runs, in the order it runs them.

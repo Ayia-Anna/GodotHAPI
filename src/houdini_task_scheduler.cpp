@@ -17,13 +17,16 @@ HoudiniTaskScheduler::~HoudiniTaskScheduler()
 
 void HoudiniTaskScheduler::start(HoudiniSessionManager *mgr)
 {
-	if (running.load())
 	{
-		return;
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		if (running.load(std::memory_order_acquire))
+		{
+			return;
+		}
+		session_mgr = mgr;
+		paused.store(false, std::memory_order_release);
+		running.store(true, std::memory_order_release);
 	}
-
-	session_mgr = mgr;
-	running.store(true);
 	worker_thread = std::thread(&HoudiniTaskScheduler::worker_loop, this);
 
 	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::SESSION, "Task scheduler started.");
@@ -31,12 +34,15 @@ void HoudiniTaskScheduler::start(HoudiniSessionManager *mgr)
 
 void HoudiniTaskScheduler::stop()
 {
-	if (!running.load())
 	{
-		return;
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		if (!running.load(std::memory_order_acquire))
+		{
+			return;
+		}
+		running.store(false, std::memory_order_release);
+		paused.store(false, std::memory_order_release);
 	}
-
-	running.store(false);
 	queue_cv.notify_all();
 
 	if (worker_thread.joinable())
@@ -44,12 +50,13 @@ void HoudiniTaskScheduler::stop()
 		worker_thread.join();
 	}
 
-	// Fail any remaining queued tasks
+	// Fail any remaining queued tasks and drop captured lambdas immediately.
 	{
 		std::lock_guard<std::mutex> lock(queue_mutex);
 		for (godot::Ref<HoudiniTask> &task : task_queue)
 		{
 			task->error_message = "Scheduler stopped before task could execute.";
+			task->work_fn = nullptr;
 			task->status.store(HoudiniTask::FAILED, std::memory_order_release);
 		}
 		task_queue.clear();
@@ -67,15 +74,15 @@ void HoudiniTaskScheduler::stop()
 
 godot::Ref<HoudiniTask> HoudiniTaskScheduler::submit(godot::Ref<HoudiniTask> task)
 {
-	if (!running.load())
-	{
-		task->error_message = "Scheduler is not running. Is the session active?";
-		task->status.store(HoudiniTask::FAILED, std::memory_order_release);
-		return task;
-	}
-
 	{
 		std::lock_guard<std::mutex> lock(queue_mutex);
+		if (!running.load(std::memory_order_acquire))
+		{
+			task->error_message = "Scheduler is not running. Is the session active?";
+			task->work_fn = nullptr;
+			task->status.store(HoudiniTask::FAILED, std::memory_order_release);
+			return task;
+		}
 		task_queue.push_back(task);
 	}
 	queue_cv.notify_one();
@@ -85,7 +92,10 @@ godot::Ref<HoudiniTask> HoudiniTaskScheduler::submit(godot::Ref<HoudiniTask> tas
 
 void HoudiniTaskScheduler::set_paused(bool p_paused)
 {
-	paused.store(p_paused, std::memory_order_release);
+	{
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		paused.store(p_paused, std::memory_order_release);
+	}
 	if (!p_paused)
 	{
 		queue_cv.notify_all();

@@ -181,6 +181,9 @@ bool HoudiniSessionManager::start_session(SessionType session_type, const std::s
 	if (!initialize(use_cooking_thread))
 	{
 		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::SESSION, "Failed to initialize HAPI.");
+		HoudiniApi::CloseSession(&my_session);
+		my_session = {};
+		my_owns_server = false;
 		return false;
 	}
 
@@ -208,9 +211,11 @@ bool HoudiniSessionManager::stop_session()
 		HoudiniApi::CloseSession(&my_session);
 	}
 
+	my_session = {};
 	my_owns_server = false;
 	HoudiniApi::finalize_hapi();
 	HoudiniPlatform::free_lib_hapil(libHAPIL);
+	libHAPIL = nullptr;
 
 	// Node ids are only meaningful inside a session, so cached geometry cannot
 	// outlive it.

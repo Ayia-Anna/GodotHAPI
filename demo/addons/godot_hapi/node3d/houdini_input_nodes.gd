@@ -37,6 +37,11 @@ static func clear_input_hash_cache() -> void:
 	_sync_hash_cache.clear()
 
 
+static func invalidate_input_hash(input_node: Object) -> void:
+	if input_node != null:
+		_sync_hash_cache.erase(input_node.get_instance_id())
+
+
 ## Computes a fast content + transform signature for [param input] so unchanged inputs
 ## skip redundant HAPI uploads during recooks and Live Sync (#4).
 static func compute_input_signature(input: Node, settings: Dictionary = {}) -> String:
@@ -53,8 +58,16 @@ static func compute_input_signature(input: Node, settings: Dictionary = {}) -> S
 		parts.append(str((input as Node2D).global_transform))
 
 	if input is MeshInstance3D and (input as MeshInstance3D).mesh != null:
-		var m := (input as MeshInstance3D).mesh
-		parts.append(str(m.get_instance_id()) + ":" + str(m.get_surface_count()) + ":" + str(m.get_aabb()))
+		var mi := input as MeshInstance3D
+		var m := mi.mesh
+		parts.append(str(m.get_instance_id()) + ":" + m.resource_path + ":" + str(m.get_surface_count()) + ":" + str(m.get_aabb()))
+		if m is ArrayMesh:
+			var am := m as ArrayMesh
+			for s in range(am.get_surface_count()):
+				parts.append("s%d:%d" % [s, am.surface_get_array_len(s)])
+		for s in range(mi.get_surface_override_material_count()):
+			var mat := mi.get_surface_override_material(s)
+			parts.append("om%d:%s:%d" % [s, mat.resource_path if mat != null else "", mat.get_instance_id() if mat != null else 0])
 	elif input is Path3D and (input as Path3D).curve != null:
 		var c := (input as Path3D).curve
 		parts.append(str(c.point_count) + ":" + str(c.closed) + ":" + str(c.get_baked_length()))
@@ -64,13 +77,34 @@ static func compute_input_signature(input: Node, settings: Dictionary = {}) -> S
 		var mm := (input as MultiMeshInstance3D).multimesh
 		parts.append(str(mm.instance_count) + ":" + str(mm.visible_instance_count) + ":" + str(mm.buffer.size()))
 		if not mm.buffer.is_empty():
-			parts.append(str(mm.buffer[0]) + ":" + str(mm.buffer[mm.buffer.size() - 1]))
+			var mh := HashingContext.new()
+			mh.start(HashingContext.HASH_SHA256)
+			mh.update(mm.buffer.to_byte_array())
+			parts.append(mh.finish().hex_encode())
+		elif mm.instance_count > 0:
+			var mh := HashingContext.new()
+			mh.start(HashingContext.HASH_SHA256)
+			for i in range(mm.instance_count):
+				mh.update(str(mm.get_instance_transform(i)).to_utf8_buffer())
+				if mm.use_colors:
+					mh.update(str(mm.get_instance_color(i)).to_utf8_buffer())
+				if mm.use_custom_data:
+					mh.update(str(mm.get_instance_custom_data(i)).to_utf8_buffer())
+			parts.append(mh.finish().hex_encode())
 	elif input.is_class("TileMapLayer"):
 		var cells: Array = input.call("get_used_cells")
-		parts.append("tile:" + str(cells.size()) + ":" + str(cells.hash()))
+		var cell_sig := PackedStringArray()
+		for cell in cells:
+			cell_sig.append("%s:%s:%s" % [str(cell), str(input.call("get_cell_source_id", cell)), str(input.call("get_cell_atlas_coords", cell))])
+		cell_sig.sort()
+		parts.append("tile:" + str(cells.size()) + ":" + ",".join(cell_sig))
 	elif input.is_class("GridMap"):
 		var cells: Array = input.call("get_used_cells")
-		parts.append("grid:" + str(cells.size()) + ":" + str(cells.hash()))
+		var cell_sig := PackedStringArray()
+		for cell in cells:
+			cell_sig.append("%s:%d:%d" % [str(cell), int(input.call("get_cell_item", cell)), int(input.call("get_cell_item_orientation", cell))])
+		cell_sig.sort()
+		parts.append("grid:" + str(cells.size()) + ":" + ",".join(cell_sig))
 	elif input is NavigationRegion3D and (input as NavigationRegion3D).navigation_mesh != null:
 		var nm := (input as NavigationRegion3D).navigation_mesh
 		parts.append("nav:" + str(nm.get_vertices().size()) + ":" + str(nm.get_polygon_count()))

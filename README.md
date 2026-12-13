@@ -190,6 +190,7 @@ godot --headless --path demo --script res://tests/houdini_baking_p04_test.gd
 godot --headless --path demo --script res://tests/houdini_p1_full_test.gd
 godot --headless --path demo --script res://tests/houdini_p2_p3_test.gd
 godot --headless --path demo --script res://tests/houdini_supercharged_test.gd
+godot --headless --path demo --script res://tests/houdini_concurrency_ipc_delta_test.gd
 godot --headless --path demo --script res://tests/houdini_refactor_test.gd
 ```
 

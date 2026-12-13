@@ -111,10 +111,10 @@ func place(node_path: String, default_name: String, factory: Callable, unique :=
 			created.free()
 			created_nodes.append(existing)
 			return existing
-		# Detached before being freed, so the name is free again this frame. queue_free()
-		# alone defers the removal and Godot would rename the replacement to avoid a clash.
+		# Detached and freed immediately, so the name is free again this frame with no
+		# deferred orphan left behind if the scene exits right after a cook.
 		parent.remove_child(existing)
-		existing.queue_free()
+		existing.free()
 
 	created.name = base_name
 	if configure.is_valid():

@@ -175,6 +175,13 @@ func destroy_all() -> void:
 				await task(existing.destroy_node())
 			else:
 				existing.reset_node_id()
+	for chains_dict in _input_nodes.values():
+		if chains_dict is Dictionary:
+			for chain in chains_dict.values():
+				if chain is Dictionary and chain.has("inputs") and chain["inputs"] is Array:
+					for inp in chain["inputs"]:
+						if inp is Object:
+							HoudiniInputNodes.invalidate_input_hash(inp)
 	assets.clear()
 	_input_nodes.clear()
 

@@ -156,8 +156,11 @@ func flush_now() -> bool:
 	_dirty_parms.clear()
 
 	await HoudiniNodeUtil.await_task(hda, asset.set_parms_batch(batch))
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
+		_flushing = false
+		return false
 	parms_flushed.emit(batch)
-	if auto_cook_on_change:
+	if auto_cook_on_change and is_instance_valid(hda) and hda.is_inside_tree() and not hda.is_queued_for_deletion():
 		await hda.cook()
 
 	_flushing = false

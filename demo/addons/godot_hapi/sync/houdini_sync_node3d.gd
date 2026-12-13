@@ -26,12 +26,13 @@ signal baked(result: Dictionary)
 
 var _sync_asset: HoudiniAssetNode = HoudiniAssetNode.new()
 var _is_syncing: bool = false
+var _is_polling: bool = false
 var _live_poll_accum: float = 0.0
 var _last_sync_signature: String = ""
 
 
 func _process(delta: float) -> void:
-	if not live_sync or _is_syncing:
+	if not live_sync or _is_syncing or _is_polling:
 		return
 	var api := HoudiniEngine.get_singleton()
 	if api == null or not api.is_session_active() or api.is_cooking_paused():
@@ -69,29 +70,41 @@ func sync_now() -> bool:
 
 	var ok := false
 	if await _prepare_sync_node():
+		if not is_inside_tree() or is_queued_for_deletion():
+			_is_syncing = false
+			return false
 		if _sync_asset != null and _sync_asset.get_id() >= 0:
 			if not incremental_output_diff:
 				var outputs_node := get_node_or_null(HoudiniNodeUtil.OUTPUTS_ROOT_NAME)
 				if outputs_node:
 					outputs_node.free()
 			var summary = await HoudiniNodeUtil.await_task(self, _sync_asset.get_output_summary())
+			if not is_inside_tree() or is_queued_for_deletion():
+				_is_syncing = false
+				return false
 			var summary_dict: Dictionary = summary if summary is Dictionary else {}
 			var context := HoudiniOutputContext.create(self, _sync_asset, summary_dict)
 			await HoudiniOutputPipeline.run(context)
+			if not is_inside_tree() or is_queued_for_deletion():
+				_is_syncing = false
+				return false
 			if incremental_output_diff:
 				context.prune_untouched()
 			ok = true
 
 	_is_syncing = false
-	synced.emit(ok)
+	if is_inside_tree() and not is_queued_for_deletion():
+		synced.emit(ok)
 	return ok
 
 
 func _poll_live_change() -> void:
-	if _is_syncing:
+	if _is_syncing or _is_polling:
 		return
+	_is_polling = true
 	var sig := await _query_live_signature()
-	if sig.is_empty():
+	_is_polling = false
+	if not is_inside_tree() or is_queued_for_deletion() or sig.is_empty():
 		return
 	if _last_sync_signature != sig:
 		_last_sync_signature = sig

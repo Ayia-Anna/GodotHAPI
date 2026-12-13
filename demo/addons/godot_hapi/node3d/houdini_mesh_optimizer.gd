@@ -26,7 +26,7 @@ static func compute_surfaces_signature(surfaces: Dictionary) -> String:
 	keys.sort_custom(func(a, b) -> bool: return str(a) < str(b))
 
 	for mk in keys:
-		h.update(str(mk).to_utf8_buffer())
+		h.update(("MK:" + str(mk) + "\n").to_utf8_buffer())
 		var surf = surfaces[mk]
 		if not (surf is Dictionary):
 			continue
@@ -34,23 +34,45 @@ static func compute_surfaces_signature(surfaces: Dictionary) -> String:
 		if s_arr is Array and s_arr.size() == Mesh.ARRAY_MAX:
 			var verts = s_arr[Mesh.ARRAY_VERTEX]
 			if verts is PackedVector3Array:
-				h.update((verts as PackedVector3Array).to_byte_array())
+				var vb := (verts as PackedVector3Array).to_byte_array()
+				h.update(("V:" + str(vb.size()) + ":").to_utf8_buffer())
+				h.update(vb)
 			var norms = s_arr[Mesh.ARRAY_NORMAL]
 			if norms is PackedVector3Array:
-				h.update((norms as PackedVector3Array).to_byte_array())
+				var nb := (norms as PackedVector3Array).to_byte_array()
+				h.update(("N:" + str(nb.size()) + ":").to_utf8_buffer())
+				h.update(nb)
+			var tangents = s_arr[Mesh.ARRAY_TANGENT]
+			if tangents is PackedFloat32Array:
+				var tb := (tangents as PackedFloat32Array).to_byte_array()
+				h.update(("T:" + str(tb.size()) + ":").to_utf8_buffer())
+				h.update(tb)
 			var uvs = s_arr[Mesh.ARRAY_TEX_UV]
 			if uvs is PackedVector2Array:
-				h.update((uvs as PackedVector2Array).to_byte_array())
+				var ub := (uvs as PackedVector2Array).to_byte_array()
+				h.update(("UV:" + str(ub.size()) + ":").to_utf8_buffer())
+				h.update(ub)
+			var uv2s = s_arr[Mesh.ARRAY_TEX_UV2]
+			if uv2s is PackedVector2Array:
+				var u2b := (uv2s as PackedVector2Array).to_byte_array()
+				h.update(("UV2:" + str(u2b.size()) + ":").to_utf8_buffer())
+				h.update(u2b)
 			var colors = s_arr[Mesh.ARRAY_COLOR]
 			if colors is PackedColorArray:
-				h.update((colors as PackedColorArray).to_byte_array())
+				var cb := (colors as PackedColorArray).to_byte_array()
+				h.update(("C:" + str(cb.size()) + ":").to_utf8_buffer())
+				h.update(cb)
 			var idx = s_arr[Mesh.ARRAY_INDEX]
 			if idx is PackedInt32Array:
-				h.update((idx as PackedInt32Array).to_byte_array())
-		for meta_k in surf.keys():
+				var ib := (idx as PackedInt32Array).to_byte_array()
+				h.update(("I:" + str(ib.size()) + ":").to_utf8_buffer())
+				h.update(ib)
+		var meta_keys: Array = surf.keys()
+		meta_keys.sort_custom(func(a, b) -> bool: return str(a) < str(b))
+		for meta_k in meta_keys:
 			if str(meta_k) == "surface_array":
 				continue
-			h.update((str(meta_k) + "=" + str(surf[meta_k])).to_utf8_buffer())
+			h.update(("M:" + str(meta_k) + "=" + str(surf[meta_k]) + "\n").to_utf8_buffer())
 
 	return h.finish().hex_encode()
 
