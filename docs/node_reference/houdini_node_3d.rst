@@ -1,30 +1,75 @@
 HoudiniNode3D
-==========
+=============
 
 Overview
 --------
 
-``HoudiniNode3D`` is the default node you will use to bring an HDA into Godot.
-This page focuses on ``HoudiniNode3D`` data exchange, split into Inputs and Outputs.
-Its properties and methods are listed in :ref:`the class reference<class_HoudiniNode3D>`,
-and what it does with them is :doc:`/api/node3d_modules`.
+``HoudiniNode3D`` is the primary node for bringing a Houdini Digital Asset (HDA) or ``.bgeo``
+geometry file into Godot. Its properties and methods are listed in
+:ref:`the class reference<class_HoudiniNode3D>`, and its internal architecture is documented in
+:doc:`/api/node3d_modules`.
 
-``HoudiniNode3D`` supports:
+.. image:: /_static/images/inspector_bar.png
+   :alt: HoudiniNode3D Inspector quick-action bar and exported properties
+   :align: center
 
-- Feeding Path3D, MeshInstance3D, CSGShape3D, and Terrain3D into Houdini
-- Generating bespoke geo as MeshInstance3D nodes, including LODs and material assignment
-- Instancing meshes via MultiMeshInstance3D nodes
-- Generating Terrain3D terrains from heightfields
-- Spawning Terrain3D instancer content from points
-- Spawning nodes by class name and setting most properties
-- Spawning scenes by resource path
+Asset Loading Modes
+-------------------
 
-Usage
------
+``HoudiniNode3D`` supports six asset loading workflows without requiring assets to be pre-installed
+in Houdini's OTL scan path:
 
-Create a ``HoudiniNode3D`` in your scene, open the GodotHAPI bottom panel, assign an HDA, then recook.
-Inputs are converted to Houdini data before cook, and outputs are regenerated after cook based on
-attributes described below.
+.. list-table::
+   :widths: 26 32 42
+   :header-rows: 1
+
+   * - Mode
+     - Property / UI
+     - Best For
+   * - **Direct HDA / OTL File**
+     - ``hda_file_path`` (``.hda``, ``.hdalc``, ``.hdanc``, ``.otl``) or ``hda_resource`` drag-and-drop
+     - Standard project-local HDAs
+   * - **Expanded HDA Directory**
+     - ``hda_file_path`` pointing to an unpacked HDA folder (or **Expanded...** button)
+     - **Git / Perforce teams** — clean text diffs and merges
+   * - **Load From Memory**
+     - ``load_from_memory = true``
+     - **Windows Houdini iteration** — reads HDA bytes into RAM so Houdini can overwrite the
+       ``.hda`` file without file-lock errors
+   * - **Multi-Sub-Asset HDA**
+     - ``sub_asset_index``
+     - Selecting a specific operator inside a multi-definition ``.hda`` library
+   * - **Installed / Built-in Operator**
+     - ``asset_name`` (e.g. ``Sop/box``, ``Sop/HEGo_RockGenerator``) or **Select HDA**
+     - Using Houdini's built-in SOPs or scanned OTLs (inspectable in the **Library** tab)
+   * - **Direct BGEO / GEO File**
+     - ``geo_file_path`` (``.bgeo``, ``.bgeo.sc``, ``.geo``) or **Load BGEO...**
+     - Loading cached Houdini geometry directly via ``Sop/file``
+
+.. image:: /_static/images/hda_tab.png
+   :alt: GodotHAPI HDA bottom panel tab showing settings, parameters, inputs, and tasks
+   :align: center
+
+.. image:: /_static/images/library_tab.png
+   :alt: GodotHAPI Library tab listing available Houdini OTLs and assets
+   :align: center
+
+Cookable Lifecycle & Inspector Quick Bar
+----------------------------------------
+
+``HoudiniInspectorModule`` adds a compact action bar at the top of the Inspector for both
+``HoudiniNode3D`` and ``HoudiniSyncNode3D``:
+
+- **Recook** / **Reload HDA** (reloads definition from disk while preserving ``parm_stash``) / **Reset Parms**
+- **Bake Scene** / **Bake .tscn** / **Bake Res** (see :doc:`sync_baking_handles_shelf`)
+
+``HoudiniNode3D`` also exposes decoupled cook lifecycle controls under the **Cook Lifecycle** group:
+
+- ``cook_on_transform_change`` + ``transform_cook_debounce_sec`` (default ``0.15s``) — debounced recook when moving the node.
+- ``downstream_nodes`` + ``cook_on_upstream_cook`` — automatic upstream-to-downstream cascading cooks.
+- ``incremental_output_diff`` — SHA-256 surface diffing that preserves unchanged ``MeshInstance3D`` nodes across recooks.
+- Global **Pause Cooking** and **Cancel Tasks** / ``interrupt_cook()`` in the **HDA** tab and **Project -> Tools -> GodotHAPI** menu.
+- Lifecycle signals: ``pre_cook``, ``cooked(success: bool)``, ``reloaded``, and ``baked(result: Dictionary)``.
 
 What a Cook Does
 ----------------
@@ -34,22 +79,19 @@ session log when it finishes:
 
 1. **Instantiate.** The HDA is created in the running session if it is not there yet,
    and the node's transform is sent across. On the first instantiation the parameters
-   stashed in the scene are restored, which is how a cooked scene survives a session
+   stashed in ``parm_stash`` are restored, which is how a cooked scene survives a session
    restart.
-2. **Inputs.** Each Godot node wired to an input is converted and connected. See
+2. **Inputs.** Each Godot node wired to an input is converted and connected via
    :doc:`Inputs <inputs/index>`.
-3. **Cook.** Houdini does the work.
-4. **Outputs.** The ``Outputs`` child is deleted and rebuilt from the cooked geometry.
+3. **Cook.** Houdini evaluates the network.
+4. **Outputs.** The ``Outputs`` child is updated (preserving unchanged meshes when
+   ``incremental_output_diff`` is enabled) via :doc:`Outputs <outputs/index>`.
 
 .. warning::
 
-   ``Outputs`` is destroyed and recreated on every cook. Anything you parent under it
-   by hand disappears. Put your own nodes beside the ``HoudiniNode3D``, not inside its
-   output.
-
-GodotHAPI only runs the output handlers the cook actually fed: an HDA emitting a mesh does
-not pay for the point, curve or terrain paths. Nothing is needed from you for that —
-it is derived from the cooked geometry.
+   ``Outputs`` is managed by GodotHAPI and rebuilt on cook. Anything you parent under it
+   by hand may disappear. Put your own nodes beside ``HoudiniNode3D``, or use **Bake Scene** /
+   **Bake .tscn** to detach permanent copies.
 
 Cooking From Code
 -----------------
@@ -69,46 +111,18 @@ Cooking From Code
         await houdini_node.cook()
         # Outputs now exist under houdini_node/Outputs
 
-This is the same entry point the bottom panel's **Recook** button uses. For reading the
-result yourself rather than letting the handlers build nodes, see
-:doc:`Reading Output in Code </api/geo_output>`.
+For reading results directly without generating scene nodes, see :doc:`/api/geo_output`.
+For building custom multi-HDA nodes, see :doc:`/api/custom_nodes/index`.
 
-For a node that does something ``HoudiniNode3D`` does not -- its own attributes, its own output
-nodes, several HDAs chained together -- write your own rather than subclassing this one. It is
-an ordinary script over the same helper and the same output library; see
-:doc:`Writing Your Own Node </api/custom_nodes/index>`.
-
-Inputs
-------
-
-The following sections describe what ``HoudiniNode3D`` sends into Houdini when you connect different
-Godot node types as HDA inputs.
-
-Supported input types include Path3D, MeshInstance3D, CSGShape3D, and Terrain3D.
+Subsections
+-----------
 
 .. toctree::
    :maxdepth: 2
 
    inputs/index
-
-Outputs
--------
-
-The following sections describe output-side attributes read after cook. Choose the output type
-that best fits your use case: geometry, instancing, object spawning, or Terrain3D.
-
-.. toctree::
-   :maxdepth: 2
-
    outputs/index
-
-Parameters
-----------
-
-The following sections describe how HDA parameter UI is generated in the GodotHAPI bottom panel,
-which parameter families are supported, and known limitations.
-
-.. toctree::
-   :maxdepth: 2
-
    parameters/index
+   materials_and_cops
+   sync_baking_handles_shelf
+   settings_and_menus

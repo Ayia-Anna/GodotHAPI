@@ -1,5 +1,5 @@
 Scripting GodotHAPI
-==============
+===================
 
 :doc:`HoudiniNode3D </node_reference/houdini_node_3d>` covers the great majority of tools, and
 none of it is privileged: it is a GDScript file calling the same API a script of your own

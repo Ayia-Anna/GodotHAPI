@@ -8,7 +8,7 @@
 .. _class_HoudiniObjectOutput:
 
 HoudiniObjectOutput
-================
+===================
 
 **Inherits:** ``RefCounted``
 

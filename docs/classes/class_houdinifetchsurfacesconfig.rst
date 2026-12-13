@@ -8,7 +8,7 @@
 .. _class_HoudiniFetchSurfacesConfig:
 
 HoudiniFetchSurfacesConfig
-=======================
+==========================
 
 **Deprecated:** Use HoudiniAssetNode.get_surface_output() instead. Fetch configs are kept
 

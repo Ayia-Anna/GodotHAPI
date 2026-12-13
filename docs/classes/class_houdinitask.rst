@@ -8,7 +8,7 @@
 .. _class_HoudiniTask:
 
 HoudiniTask
-========
+===========
 
 **Inherits:** ``RefCounted``
 

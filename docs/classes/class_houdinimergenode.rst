@@ -8,7 +8,7 @@
 .. _class_HoudiniMergeNode:
 
 HoudiniMergeNode
-=============
+================
 
 **Inherits:** :ref:`HoudiniInputReceiverNode<class_HoudiniInputReceiverNode>` **<** :ref:`HoudiniBaseNode<class_HoudiniBaseNode>` **<** :ref:`HoudiniTrackableNode<class_HoudiniTrackableNode>` **<** ``RefCounted``
 

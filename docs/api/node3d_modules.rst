@@ -1,5 +1,5 @@
 HoudiniNode3D Modules
-==================
+=====================
 
 Overview
 --------
@@ -144,7 +144,7 @@ The tables below are a map, not a signature list; the class reference carries th
 full ones.
 
 ``HoudiniNodeUtil``
-~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :widths: 48 52
@@ -171,7 +171,7 @@ full ones.
      - Whether the geometry carries an attribute; unknown means yes
 
 ``HoudiniPropertyUtil``
-~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Applies the nested ``houdini_custom_properties`` dictionary an HDA can attach to a
 spawned point, instantiating sub-resources as it goes:
@@ -179,7 +179,7 @@ spawned point, instantiating sub-resources as it goes:
 ``has_property()`` and ``is_compatible_type()`` if you want the pieces.
 
 ``HoudiniCurveBuilder``
-~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Pure geometry, no scene access. ``build(curve)`` picks the right constructor for a
 curve dictionary's type; ``build_linear_curve()``, ``build_nurbs_curve()`` and
@@ -187,7 +187,7 @@ curve dictionary's type; ``build_linear_curve()``, ``build_nurbs_curve()`` and
 they use.
 
 ``HoudiniTerrain3DUtil``
-~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Everything the Terrain3D paths share: ``is_available()`` before anything else, then
 layer and attribute lookups (``get_layer_by_name()``, ``get_attr_value()``),
@@ -199,7 +199,7 @@ everything goes through ``ClassDB`` and ``Object.call()``, and degrades to a war
 when the addon or a method is missing.
 
 ``HoudiniCookTimings``
-~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~
 
 ``begin_phase()`` / ``end_phase(name)`` around each phase, ``format_summary()`` at
 the end. Phases print in the order they were recorded, so adding a handler needs no

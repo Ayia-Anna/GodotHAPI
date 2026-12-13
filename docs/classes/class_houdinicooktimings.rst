@@ -8,7 +8,7 @@
 .. _class_HoudiniCookTimings:
 
 HoudiniCookTimings
-===============
+==================
 
 **Inherits:** ``RefCounted``
 

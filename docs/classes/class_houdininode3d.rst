@@ -8,7 +8,7 @@
 .. _class_HoudiniNode3D:
 
 HoudiniNode3D
-==========
+=============
 
 **Inherits:** ``Node3D``
 

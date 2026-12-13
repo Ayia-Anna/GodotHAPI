@@ -19,6 +19,8 @@
    - **Environment Variable**: `HFS`.
 4. Open the **GodotHAPI** bottom dock panel to start or attach a Houdini Engine session.
 
+![GodotHAPI running inside the Godot 4.8+ Editor](../_static/images/editor_overview.png)
+
 > **Tip**: `libHAPIL` is loaded dynamically only when a session starts, so your Godot project opens normally even on machines without Houdini installed.
 
 ---
@@ -26,6 +28,8 @@
 ## 2. Houdini Engine Sessions
 
 GodotHAPI supports all three HAPI Thrift session transports from the **Session** tab of the GodotHAPI bottom panel or via `HoudiniEngine.get_singleton().start_session(session_type, connection_data)`:
+
+![GodotHAPI Session Tab showing Connected status and cook timing summary](../_static/images/session_tab.png)
 
 | Session Mode | Constant | Best For | Connection Data Example |
 | :--- | :--- | :--- | :--- |
@@ -70,6 +74,37 @@ Unlike Unity (Left-Handed Y-Up, requiring X-axis mirroring & triangle winding fl
 | **Bitangent (`tangentv`)** | Houdini handedness | Godot MikkTSpace | **Inverted automatically** in C++ |
 
 Because positions, rotations, quaternions (`orient`), transforms, and cameras (`HAPI_Viewport`) match 1:1 with zero handedness inversion, assets authored in Houdini appear identically in Godot with zero sign bugs.
+
+---
+
+## 5. Project Settings (`godot_hapi/*`), Editor Menu & Source Control
+
+### Project Settings Reference
+Configure under **Project -> Project Settings -> General -> Godot Hapi**:
+
+| Setting Key | Default | Description |
+| :--- | :--- | :--- |
+| `godot_hapi/houdini_installation_path` | Platform default | Root Houdini 22.0 directory (falls back to `$HFS` if empty) |
+| `godot_hapi/session/shared_memory_buffer_size_mb` | `500` | Shared Memory buffer size in MB (`16`–`8192`) |
+| `godot_hapi/session/shared_memory_ring_buffer` | `true` | Cyclic Ring Buffer (`true`) vs Fixed Buffer (`false`) |
+| `godot_hapi/shelf/folders` | `["res://hdas"]` | Directories scanned recursively by **Shelf Tools** |
+| `godot_hapi/logging/store_level` | `INFO` | Minimum level retained in the in-memory ring buffer |
+| `godot_hapi/logging/output_level` | `WARNING` | Minimum level echoed to Godot's Output panel |
+| `godot_hapi/logging/enable_file_logging` | `false` | Write session logs to disk |
+| `godot_hapi/logging/log_path` | `user://logs/godot_hapi.log` | Destination log file path |
+| `godot_hapi/logging/max_log_files` | `5` | Maximum rotated log files kept on disk |
+
+### Editor Menu (`Project -> Tools -> GodotHAPI`)
+- **Save HIP...** / **Load HIP...** / **Open Scene in Houdini**
+- **Launch Houdini Session Sync** / **Restart Session** / **Stop Session**
+- **Recook All Houdini Nodes** / **Pause Cooking** / **Cancel All Tasks**
+- **Bake Selected (Scene Nodes)** / **Bake Selected (.tscn)**
+- **Session Diagnostics**
+
+### Source Control Best Practices
+- Prefer **Expanded HDA** directories for Git/Perforce text diffs.
+- Enable **`load_from_memory = true`** on Windows so Houdini can overwrite `.hda` files without lock conflicts.
+- Leave `godot_hapi/houdini_installation_path` empty and use `$HFS` for cross-platform teams (Windows + Linux).
 
 ---
 

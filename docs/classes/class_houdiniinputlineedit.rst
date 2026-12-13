@@ -12,7 +12,7 @@
 .. _class_HoudiniInputLineEdit:
 
 HoudiniInputLineEdit
-=================
+====================
 
 **Inherits:** ``LineEdit``
 

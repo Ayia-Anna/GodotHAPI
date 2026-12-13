@@ -8,7 +8,7 @@
 .. _class_HoudiniInputReceiverNode:
 
 HoudiniInputReceiverNode
-=====================
+========================
 
 **Inherits:** :ref:`HoudiniBaseNode<class_HoudiniBaseNode>` **<** :ref:`HoudiniTrackableNode<class_HoudiniTrackableNode>` **<** ``RefCounted``
 

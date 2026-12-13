@@ -8,7 +8,7 @@
 .. _class_HoudiniLog:
 
 HoudiniLog
-=======
+==========
 
 **Inherits:** ``Object``
 

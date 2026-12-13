@@ -8,7 +8,7 @@
 .. _class_HoudiniPropertyUtil:
 
 HoudiniPropertyUtil
-================
+===================
 
 **Inherits:** ``RefCounted``
 

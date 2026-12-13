@@ -8,7 +8,7 @@
 .. _class_HoudiniBaseNode:
 
 HoudiniBaseNode
-============
+===============
 
 **Inherits:** :ref:`HoudiniTrackableNode<class_HoudiniTrackableNode>` **<** ``RefCounted``
 

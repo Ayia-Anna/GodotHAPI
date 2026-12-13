@@ -1,5 +1,5 @@
 GodotHAPI Class Reference
-====================
+=========================
 
 Every class GodotHAPI registers. The C++ pages come from the class reference XML in
 ``demo/addons/godot_hapi/doc_classes``; the GDScript pages are generated from the scripts'

@@ -8,7 +8,7 @@
 .. _class_HoudiniCurveBuilder:
 
 HoudiniCurveBuilder
-================
+===================
 
 **Inherits:** ``RefCounted``
 

@@ -8,7 +8,7 @@
 .. _class_HoudiniHDAPreset:
 
 HoudiniHDAPreset
-=============
+================
 
 **Inherits:** ``Resource``
 

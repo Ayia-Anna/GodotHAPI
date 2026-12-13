@@ -17,6 +17,8 @@
 | **内置 / 已扫描算子名** | `asset_name`（如 `Sop/box`） | 直接调用 Houdini 原生 SOP 或全局 OTL |
 | **直读 `.bgeo` / `.bgeo.sc`** | `geo_file_path` | 通过 `Sop/file` 直接加载磁盘几何体（并支持 `save_geo_to_file()` 导出） |
 
+![HoudiniNode3D Inspector 快捷操作栏与导出属性](../_static/images/inspector_bar.png)
+
 ---
 
 ## 2. Cook 生命周期控制
@@ -35,6 +37,8 @@
 ## 3. 完整 Godot 原生参数控件（25+ 种）
 
 C++ 端通过单次批量快照读取全部参数元信息与 Tag（`get_parms.cpp`），由 `HoudiniParmUIBuilder` 渲染为原生 Godot 4 控件：
+
+![GodotHAPI HDA 标签页：设置、参数面板、输入与任务队列](../_static/images/hda_tab.png)
 
 | Houdini 参数类型 / Tag | Godot 控件 | 特性亮点 |
 | :--- | :--- | :--- |

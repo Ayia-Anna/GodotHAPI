@@ -8,7 +8,7 @@
 .. _class_HoudiniAssetAgent:
 
 HoudiniAssetAgent
-==============
+=================
 
 **Inherits:** ``RefCounted``
 

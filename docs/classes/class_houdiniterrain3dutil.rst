@@ -8,7 +8,7 @@
 .. _class_HoudiniTerrain3DUtil:
 
 HoudiniTerrain3DUtil
-=================
+====================
 
 **Inherits:** ``RefCounted``
 

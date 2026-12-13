@@ -8,7 +8,7 @@
 .. _class_HoudiniFetchPointsConfig:
 
 HoudiniFetchPointsConfig
-=====================
+========================
 
 **Deprecated:** Use HoudiniAssetNode.get_point_output() instead. Fetch configs are kept
 

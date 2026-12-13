@@ -21,6 +21,8 @@
 - **Houdini `/obj` 节点浏览器**：刷新活跃会话中的节点树，双击任意 SOP 一键在当前场景创建对应的 `HoudiniNodeSync`。
 - **网络 Cook 性能剖析器（`Profile Cook`）**：调用 C++ `HoudiniViewportSync.profile_network()`，按 Cook 次数降序展示火焰负载条与上游输入依赖 ID（`upstream_ids`），在 Godot 内直接定位拖慢计算的瓶颈节点。
 
+![GodotHAPI Sync 标签页：视口相机同步与网络 Cook 性能剖析](../_static/images/sync_tab.png)
+
 ---
 
 ## 2. 一键烘焙（`HoudiniBaker`）与 Inspector 快捷栏
@@ -79,6 +81,8 @@ C++ `HoudiniHandleQuery` 查询 HDA 暴露的 Houdini Handle，由 `EditorNode3D
 - 支持按关键词搜索与分类筛选（`Generator` / `Modifier` / `Environment` / `Terrain` / `Custom`）。
 - **一键套用**：双击工具或点击 **Apply Tool** 即可创建配置好的 `HoudiniNode3D`；勾选 **Wire Selection as Input 0** 时自动把当前场景选中的节点连入 Input 0 并触发 Cook。
 - **保存带预设的工具**：调好某个 `HoudiniNode3D` 的参数后选中它并点击 **Save Selected**，插件会将 HDA 路径与 Base64 编码的 `parm_stash` 预设写入 `user://houdini_shelf.json`，后续一键复用或分享给团队。
+
+![GodotHAPI Shelf Tools 工具架面板](../_static/images/shelf_tools_tab.png)
 
 ---
 

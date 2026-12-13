@@ -21,6 +21,8 @@ Registered dynamically in the GodotHAPI bottom panel:
 - **Houdini `/obj` Node Browser**: Browse live Houdini nodes and double-click any SOP to spawn a wired `HoudiniNodeSync`.
 - **Network Cook Profiler (`Profile Cook`)**: Calls C++ `HoudiniViewportSync.profile_network()` to list Houdini nodes sorted by cook count with inline load bars and upstream input dependency IDs (`upstream_ids`), helping you spot bottleneck SOPs directly inside Godot.
 
+![GodotHAPI Sync tab showing Viewport Camera Sync and Network Cook Profiler](../_static/images/sync_tab.png)
+
 ---
 
 ## 2. One-Click Baking (`HoudiniBaker`) & Inspector Quick Bar
@@ -79,6 +81,8 @@ Open the **Shelf Tools** tab in the GodotHAPI bottom panel:
 - Filter by search query or category (`Generator`, `Modifier`, `Environment`, `Terrain`, `Custom`).
 - **One-Click Apply**: Double-click any tool (or click **Apply Tool**) to spawn a configured `HoudiniNode3D`. When **Wire Selection as Input 0** is checked, all currently selected scene nodes are wired into Input 0 automatically and cooked!
 - **Save Selected as Preset Tool**: Configure an HDA with your favorite parameter values, select it, and click **Save Selected** — GodotHAPI packs the HDA path and Base64-encoded `parm_stash` preset into `user://houdini_shelf.json` so teammates can apply styled presets in one click.
+
+![GodotHAPI Shelf Tools tab](../_static/images/shelf_tools_tab.png)
 
 ---
 

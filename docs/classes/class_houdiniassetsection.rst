@@ -12,7 +12,7 @@
 .. _class_HoudiniAssetSection:
 
 HoudiniAssetSection
-================
+===================
 
 **Inherits:** ``VBoxContainer``
 

@@ -5,11 +5,18 @@ By default, mesh output is created on the Godot side as ``MeshInstance3D`` nodes
 type is used for creating custom mesh geometry with properties like LODs, materials, and
 collision shapes.
 
-Mesh Creation
--------------
+Mesh Creation & Vertex-Seam Splitting
+--------------------------------------
 
-Vertex attributes are not supported directly. Promote common vertex attributes
-(``N``, ``Cd``, ``uv``, ``uv2``) to point attributes, and split points where needed.
+GodotHAPI transfers ``P``, ``N``, ``uv``, ``uv2``, ``Cd``, ``tangentu``, and ``tangentv`` directly
+into Godot's contiguous ``Packed*Array`` buffers with zero per-vertex ``Variant`` boxing.
+
+Both **Point** and **Vertex** attribute owners are supported:
+
+- When Houdini writes ``HAPI_ATTROWNER_VERTEX`` attributes (such as hard-edge normals, UV/UV2
+  islands, per-corner vertex colors, or tangents), C++ ``fetch_surfaces`` automatically performs
+  deduplicated per-vertex seam splitting while welding identical corners.
+- Meshes without vertex attributes stay on the zero-overhead point fast path.
 
 Point Attributes
 ----------------
@@ -137,3 +144,56 @@ multiple convex collision shapes:
 - ``symmetry_planes_clipping_bias`` (float)
 
 For detailed information about these settings, see the `Godot MeshConvexDecompositionSettings documentation <https://docs.godotengine.org/en/stable/classes/class_meshconvexdecompositionsettings.html>`_.
+
+
+Render Optimization Attributes (HoudiniMeshOptimizer)
+-----------------------------------------------------
+
+Drive Godot 4's native rendering optimizations directly from Houdini attributes:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 14 54
+
+   * - Attribute
+     - Type
+     - Effect
+   * - ``godot_auto_lod``
+     - Int
+     - ``1`` = Generates hardware Mesh LODs via ``ImporterMesh.generate_lods()``
+   * - ``godot_lod_merge_angle`` / ``godot_lod_split_angle``
+     - Float
+     - Auto LOD normal merge/split angle thresholds in degrees (defaults ``60.0`` / ``25.0``)
+   * - ``godot_generate_uv2`` / ``godot_uv2_texel_size``
+     - Int / Float
+     - ``1`` = Runs ``ArrayMesh.lightmap_unwrap()`` and sets ``GI_MODE_STATIC``
+   * - ``godot_generate_occluder``
+     - Int
+     - ``1`` = Builds an ``ArrayOccluder3D`` + ``OccluderInstance3D`` child
+   * - ``godot_visibility_range_begin`` / ``end``
+     - Float
+     - Sets ``GeometryInstance3D.visibility_range_begin`` / ``visibility_range_end``
+
+Collisions, Triggers & Occluder Groups (HoudiniCollisionBuilder)
+-----------------------------------------------------------------
+
+In addition to ``godot_col_type`` (``0``–``8``), GodotHAPI recognizes standard Houdini primitive groups:
+
+- ``collision_geo`` / ``collision_geo_trimesh`` -> ``StaticBody3D`` + ``ConcavePolygonShape3D`` (hidden mesh)
+- ``collision_geo_convex`` -> ``StaticBody3D`` + ``ConvexPolygonShape3D`` (hidden mesh)
+- ``collision_geo_simple_box`` / ``_sphere`` / ``_capsule`` -> ``BoxShape3D`` / ``SphereShape3D`` / ``CapsuleShape3D``
+- ``rendered_collision_geo*`` -> Keeps the visual ``MeshInstance3D`` visible alongside the collider
+- ``trigger`` / ``collision_geo_trigger*`` (or ``i@godot_col_trigger = 1``) -> ``Area3D`` trigger volume
+- ``occluder_geo*`` / ``rendered_occluder_geo*`` -> ``OccluderInstance3D``
+
+Sockets & Node Post-Processing
+------------------------------
+
+- **Sockets (``HoudiniSocketOutput``)**: Points with ``s@mesh_socket_name`` (or
+  ``s@godot_mesh_socket`` / ``i@godot_is_socket = 1``) spawn oriented ``Marker3D`` nodes under ``Outputs/``.
+- **Post-Processing (``HoudiniOutputPostProcessor``)**: Applies ``s@godot_groups``,
+  ``i@godot_collision_layer``, ``i@godot_collision_mask``, ``s@godot_script``, and
+  ``s@godot_attr_store`` / ``godot_meta_*`` (``Node.set_meta()``).
+- **Data Tables (``HoudiniDataOutput``)**: Tag attributes with ``s@godot_data_table`` (and optional
+  ``s@godot_data_export_path`` for ``.tres`` / ``.json`` / ``.csv``) to export ``HoudiniDataTable``
+  resources and generate typed GDScript ``Resource`` classes via ``generate_typed_resource_script()``.

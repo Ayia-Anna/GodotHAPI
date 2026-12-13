@@ -8,7 +8,7 @@
 .. _class_HoudiniTrackableNode:
 
 HoudiniTrackableNode
-=================
+====================
 
 **Inherits:** ``RefCounted``
 

@@ -8,7 +8,7 @@
 .. _class_HoudiniMultiMeshOutput:
 
 HoudiniMultiMeshOutput
-===================
+======================
 
 **Inherits:** ``RefCounted``
 

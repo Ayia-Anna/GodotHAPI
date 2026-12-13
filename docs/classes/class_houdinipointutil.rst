@@ -8,7 +8,7 @@
 .. _class_HoudiniPointUtil:
 
 HoudiniPointUtil
-=============
+================
 
 **Inherits:** ``RefCounted``
 

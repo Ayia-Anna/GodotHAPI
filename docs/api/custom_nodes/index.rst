@@ -9,7 +9,7 @@ Write your own node when you want something it does not do: your own attributes,
 output nodes, exported properties instead of panel widgets, or several HDAs chained together.
 
 What GodotHAPI asks of a node
-------------------------
+-----------------------------
 
 Almost nothing. A custom node is an ordinary ``@tool`` script on whatever class suits it,
 with a ``cook()`` method and however many of the

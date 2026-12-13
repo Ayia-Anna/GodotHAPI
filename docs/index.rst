@@ -1,5 +1,5 @@
 GodotHAPI Documentation
-==================
+=======================
 
 GodotHAPI brings Houdini Digital Assets into Godot: a Houdini session runs alongside the editor,
 your HDAs cook there, and what they produce becomes ordinary Godot nodes in your scene.

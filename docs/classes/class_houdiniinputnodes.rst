@@ -8,7 +8,7 @@
 .. _class_HoudiniInputNodes:
 
 HoudiniInputNodes
-==============
+=================
 
 **Inherits:** ``RefCounted``
 

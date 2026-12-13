@@ -8,7 +8,7 @@
 .. _class_HoudiniSurfaceSelection:
 
 HoudiniSurfaceSelection
-====================
+=======================
 
 **Inherits:** ``RefCounted``
 

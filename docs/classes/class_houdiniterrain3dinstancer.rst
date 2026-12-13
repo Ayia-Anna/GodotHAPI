@@ -8,7 +8,7 @@
 .. _class_HoudiniTerrain3DInstancer:
 
 HoudiniTerrain3DInstancer
-======================
+=========================
 
 **Inherits:** ``RefCounted``
 

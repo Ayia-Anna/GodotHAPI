@@ -8,7 +8,7 @@
 .. _class_HoudiniSurfaceOutput:
 
 HoudiniSurfaceOutput
-=================
+====================
 
 **Inherits:** ``RefCounted``
 

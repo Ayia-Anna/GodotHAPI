@@ -17,6 +17,8 @@
 | **Built-in / Installed Operator** | `asset_name` (e.g. `Sop/box`, `Object/my_tool`) | Using Houdini's built-in SOPs or scanned OTLs directly |
 | **Direct `.bgeo` / `.bgeo.sc`** | `geo_file_path` | Loading cached Houdini geometry directly via `Sop/file` (and saving via `HoudiniAssetNode.save_geo_to_file()`) |
 
+![HoudiniNode3D Inspector quick bar and properties](../_static/images/inspector_bar.png)
+
 ---
 
 ## 2. Cookable Lifecycle Controls
@@ -39,6 +41,8 @@ Inspired by Unreal v3's decoupled `UHoudiniCookable` and Unity's `HEU_AssetEvent
 ## 3. Complete Native Godot Parameter UI (25+ Control Types)
 
 GodotHAPI queries the full parameter schema in a single batched HAPI snapshot (`get_parms.cpp`) and renders native Godot 4 controls via `HoudiniParmUIBuilder`:
+
+![GodotHAPI HDA tab showing Settings, Parameters, Inputs, and Tasks](../_static/images/hda_tab.png)
 
 | Houdini Parameter Type / Tag | Godot Widget | Highlights |
 | :--- | :--- | :--- |

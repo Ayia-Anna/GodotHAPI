@@ -169,7 +169,7 @@ it; if you parent a node yourself, ``own()`` is the call that keeps it. Nothing 
 .. _output-handlers:
 
 Shortcuts, when the HDA follows GodotHAPI's conventions
---------------------------------------------------
+-------------------------------------------------------
 
 If your HDA tags its geometry the way :doc:`/node_reference/houdini_node_3d` describes, none of
 the above is necessary — the built-in handlers read those attributes already:
