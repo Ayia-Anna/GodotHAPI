@@ -6,7 +6,7 @@
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -54,6 +54,6 @@ godot::Array read_attrib_pairs(const HAPI_Session *session, const HAPI_GeoInfo &
 		const godot::PackedStringArray &read_attribs);
 } // namespace Attribs
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
-#endif // HEGO_ATTRIB_FETCHER_H
+#endif // GODOT_HAPI_ATTRIB_FETCHER_H

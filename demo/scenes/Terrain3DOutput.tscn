@@ -1,6 +1,6 @@
 [gd_scene load_steps=155 format=4 uid="uid://buxe638771yg6"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_gac77"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_gac77"]
 [ext_resource type="Texture2D" uid="uid://bsjyh442dx1vj" path="res://textures/terrain3d/grass_04_1k_packed_albedo_height.png" id="2_kgjcq"]
 [ext_resource type="Texture2D" uid="uid://dpkf2jkr4yybb" path="res://textures/terrain3d/grass_04_1k_packed_normal_roughness.png" id="3_ycyjt"]
 [ext_resource type="Texture2D" uid="uid://dtbotr5pgsbi" path="res://textures/terrain3d/cliff_rocks_07_1k_packed_albedo_height.png" id="4_qfa3p"]
@@ -763,20 +763,20 @@ point_count = 6
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_gac77")
 asset_name = "Sop/HEGo_Terrain3DOutput"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKU3RhZ2UJWyAwCWxvY2tzPTAgXQkoCTIJKQp4bl9fbWFuaGF0dGVuY2VsbHVsYXJfaHFhCVsgMAlsb2Nrcz0wIF0JKAkwCTAJMAkpCmFtcDIJWyAwCWxvY2tzPTAgXQkoCTI1Ny45Mjk5OTI2NzU3ODEyNQkpCmVsZW1lbnRzaXplCVsgMAlsb2Nrcz0wIF0JKAk0OTIuNjYwMDAzNjYyMTA5NAkpCmFtcAlbIDAJbG9ja3M9MCBdCSgJMTY0Ljc4OTk5MzI4NjEzMjgJKQplbGVtZW50X3NpemUJWyAwCWxvY2tzPTAgXQkoCTcyOS41NTk5OTc1NTg1OTM4CSkKZnJlZXplZnJhbWUJWyAwCWxvY2tzPTAgXQkoCTMJKQp9Cg==")
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Terrain3D" type="Terrain3D" parent="HEGoNode3D"]
-data_directory = "res://hegot3d_data/"
+[node name="Terrain3D" type="Terrain3D" parent="HoudiniNode3D"]
+data_directory = "res://godot_t3d_data/"
 material = SubResource("Terrain3DMaterial_bx55d")
 assets = SubResource("Terrain3DAssets_0iwe4")
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="HEGoNode3D2" type="Node3D" parent="."]
+[node name="HoudiniNode3D2" type="Node3D" parent="."]
 script = ExtResource("1_gac77")
 asset_name = "Sop/HEGo_BiomeGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKdHJlZXMJWyAwCWxvY2tzPTAgXQkoCTAJKQp0aWx0CVsgMAlsb2Nrcz0wIF0JKAkyMAkpCmxhcmdlCVsgMAlsb2Nrcz0wIF0JKAkwCSkKbGFyZ2VfY29scwlbIDAJbG9ja3M9MCBdCSgJIm9uIgkpCmxhcmdlX2NvbF9yYWQJWyAwCWxvY2tzPTAgXQkoCTAuNDY5OTk5OTk4ODA3OTA3MQkpCmxhcmdlX2NvbF9oZWlnaHQJWyAwCWxvY2tzPTAgXQkoCTUuNjM5OTk5ODY2NDg1NTk2CSkKbGFyZ2VfcmFkaXVzCVsgMAlsb2Nrcz0wIF0JKAkwLjc5MDAwMDAyMTQ1NzY3MjEJKQpsYXJnZV9kZW5zaXR5CVsgMAlsb2Nrcz0wIF0JKAkxLjY2OTk5OTk1NzA4NDY1NTgJKQpsYXJnZV9taW5fZGlzdAlbIDAJbG9ja3M9MCBdCSgJOC4yNzAwMDA0NTc3NjM2NzIJKQpsYXJnZV9ib3JkZXJfZGlzdAlbIDAJbG9ja3M9MCBdCSgJMTAuODU5OTk5NjU2Njc3MjQ2CSkKbGFyZ2VfbW9kZWxzCVsgMAlsb2Nrcz0wIF0JKAkyCSkKbWVkaXVtCVsgMAlsb2Nrcz0wIF0JKAkwCSkKbWVkX2NvbHMJWyAwCWxvY2tzPTAgXQkoCSJvbiIJKQptZWRfY29sX3JhZAlbIDAJbG9ja3M9MCBdCSgJMC4zMTAwMDAwMDIzODQxODU4CSkKbWVkX2NvbF9oZWlnaHQJWyAwCWxvY2tzPTAgXQkoCTMuMjEwMDAwMDM4MTQ2OTcyNwkpCm1lZF9yYWRpdXMJWyAwCWxvY2tzPTAgXQkoCTAuNjgwMDAwMDA3MTUyNTU3NAkpCm1lZF9kZW5zaXR5CVsgMAlsb2Nrcz0wIF0JKAkxLjE1OTk5OTk2NjYyMTM5OQkpCmxhcmdlX3RvX21lZF9taW5fZGlzdAlbIDAJbG9ja3M9MCBdCSgJMi4xNzAwMDAwNzYyOTM5NDUzCSkKbGFyZ2VfdG9fbWVkX21heF9kaXN0CVsgMAlsb2Nrcz0wIF0JKAkxMC4yMTAwMDAwMzgxNDY5NzMJKQptZWRfbWluX2Rpc3QJWyAwCWxvY2tzPTAgXQkoCTMuNTU5OTk5OTQyNzc5NTQxCSkKbWVkaXVtX21vZGVsCVsgMAlsb2Nrcz0wIF0JKAk2CSkKc21hbGwJWyAwCWxvY2tzPTAgXQkoCTAJKQpzbWFsbF9jb2xzCVsgMAlsb2Nrcz0wIF0JKAkib2ZmIgkpCnNtYWxsX2NvbF9yYWQJWyAwCWxvY2tzPTAgXQkoCTEJKQpzbWFsbF9jb2xfaGVpZ2h0CVsgMAlsb2Nrcz0wIF0JKAk3CSkKc21hbGxfcmFkCVsgMAlsb2Nrcz0wIF0JKAkwLjUJKQpzbWFsbF9kZW5zaXR5CVsgMAlsb2Nrcz0wIF0JKAkwLjc2OTk5OTk4MDkyNjUxMzcJKQpzbWFsbF9taW5fZGlzdAlbIDAJbG9ja3M9MCBdCSgJMi4xMDk5OTk4OTUwOTU4MjUJKQptZWRfdG9fc21hbGxfbWluX2Rpc3QJWyAwCWxvY2tzPTAgXQkoCTEJKQptZWRfdG9fc21hbGxfbWF4X2Rpc3QJWyAwCWxvY2tzPTAgXQkoCTMuMzY5OTk5ODg1NTU5MDgyCSkKbGFyZ2VfdG9fc21hbGxfbWluX2Rpc3QJWyAwCWxvY2tzPTAgXQkoCTUuMzIwMDAwMTcxNjYxMzc3CSkKc21hbGxfbW9kZWxzCVsgMAlsb2Nrcz0wIF0JKAk2CSkKcm9ja3MJWyAwCWxvY2tzPTAgXQkoCTAJKQp0aWx0MglbIDAJbG9ja3M9MCBdCSgJNTAJKQpsYXJnZTIJWyAwCWxvY2tzPTAgXQkoCTAJKQpsYXJnZV9jb2xzMglbIDAJbG9ja3M9MCBdCSgJIm9uIgkpCmxhcmdlX2NvbF9yYWQyCVsgMAlsb2Nrcz0wIF0JKAkxLjAwOTk5OTk5MDQ2MzI1NjgJKQpsYXJnZV9jb2xfaGVpZ2h0MglbIDAJbG9ja3M9MCBdCSgJMC44OTk5OTk5NzYxNTgxNDIxCSkKbGFyZ2VfcmFkaXVzMglbIDAJbG9ja3M9MCBdCSgJMS4yMjAwMDAwMjg2MTAyMjk1CSkKbGFyZ2VfZGVuc2l0eTIJWyAwCWxvY2tzPTAgXQkoCTAuNjAwMDAwMDIzODQxODU3OQkpCmxhcmdlX21pbl9kaXN0MglbIDAJbG9ja3M9MCBdCSgJMTAuNzI5OTk5NTQyMjM2MzI4CSkKbGFyZ2VfYm9yZGVyX2Rpc3QyCVsgMAlsb2Nrcz0wIF0JKAkxMAkpCmxhcmdlX21vZGVsczIJWyAwCWxvY2tzPTAgXQkoCTEJKQptZWRpdW0yCVsgMAlsb2Nrcz0wIF0JKAkwCSkKbWVkX2NvbHMyCVsgMAlsb2Nrcz0wIF0JKAkib24iCSkKbWVkX2NvbF9yYWQyCVsgMAlsb2Nrcz0wIF0JKAkwLjUJKQptZWRfY29sX2hlaWdodDIJWyAwCWxvY2tzPTAgXQkoCTAuNzIwMDAwMDI4NjEwMjI5NQkpCm1lZF9yYWRpdXMyCVsgMAlsb2Nrcz0wIF0JKAkwLjYwMDAwMDAyMzg0MTg1NzkJKQptZWRfZGVuc2l0eTIJWyAwCWxvY2tzPTAgXQkoCTAuNDc5OTk5OTg5MjcxMTYzOTQJKQpsYXJnZV90b19tZWRfbWluX2Rpc3QyCVsgMAlsb2Nrcz0wIF0JKAkyLjE3MDAwMDA3NjI5Mzk0NTMJKQpsYXJnZV90b19tZWRfbWF4X2Rpc3QyCVsgMAlsb2Nrcz0wIF0JKAk5LjY0MDAwMDM0MzMyMjc1NAkpCm1lZF9taW5fZGlzdDIJWyAwCWxvY2tzPTAgXQkoCTQJKQptZWRpdW1fbW9kZWwyCVsgMAlsb2Nrcz0wIF0JKAkxCSkKc21hbGwyCVsgMAlsb2Nrcz0wIF0JKAkwCSkKc21hbGxfY29sczIJWyAwCWxvY2tzPTAgXQkoCSJvZmYiCSkKc21hbGxfY29sX3JhZDIJWyAwCWxvY2tzPTAgXQkoCTAuMjUJKQpzbWFsbF9jb2xfaGVpZ2h0MglbIDAJbG9ja3M9MCBdCSgJNQkpCnNtYWxsX3JhZDIJWyAwCWxvY2tzPTAgXQkoCTAuMTgwMDAwMDA3MTUyNTU3MzcJKQpzbWFsbF9kZW5zaXR5MglbIDAJbG9ja3M9MCBdCSgJMC42NjAwMDAwMjYyMjYwNDM3CSkKc21hbGxfbWluX2Rpc3QyCVsgMAlsb2Nrcz0wIF0JKAkyCSkKbWVkX3RvX3NtYWxsX21pbl9kaXN0MglbIDAJbG9ja3M9MCBdCSgJMQkpCm1lZF90b19zbWFsbF9tYXhfZGlzdDIJWyAwCWxvY2tzPTAgXQkoCTMJKQpsYXJnZV90b19zbWFsbF9taW5fZGlzdDIJWyAwCWxvY2tzPTAgXQkoCTIJKQpzbWFsbF9tb2RlbHMyCVsgMAlsb2Nrcz0wIF0JKAkyCSkKQnVzaGVzCVsgMAlsb2Nrcz0wIF0JKAkwCSkKdGlsdDMJWyAwCWxvY2tzPTAgXQkoCTEwCSkKbGFyZ2U1CVsgMAlsb2Nrcz0wIF0JKAkwCSkKbGFyZ2VfcmFkaXVzNQlbIDAJbG9ja3M9MCBdCSgJMC40OTAwMDAwMDk1MzY3NDMxNgkpCmxhcmdlX2RlbnNpdHk1CVsgMAlsb2Nrcz0wIF0JKAkwLjYyMDAwMDAwNDc2ODM3MTYJKQpsYXJnZV9taW5fZGlzdDUJWyAwCWxvY2tzPTAgXQkoCTE0LjU3OTk5OTkyMzcwNjA1NQkpCmxhcmdlX2JvcmRlcl9kaXN0NQlbIDAJbG9ja3M9MCBdCSgJMTAJKQpsYXJnZV9tb2RlbHM1CVsgMAlsb2Nrcz0wIF0JKAkxCSkKbWVkaXVtNQlbIDAJbG9ja3M9MCBdCSgJMAkpCm1lZF9yYWRpdXM1CVsgMAlsb2Nrcz0wIF0JKAkwLjU4OTk5OTk3Mzc3Mzk1NjMJKQptZWRfZGVuc2l0eTUJWyAwCWxvY2tzPTAgXQkoCTAuODE5OTk5OTkyODQ3NDQyNgkpCmxhcmdlX3RvX21lZF9taW5fZGlzdDUJWyAwCWxvY2tzPTAgXQkoCTEuNzMwMDAwMDE5MDczNDg2MwkpCmxhcmdlX3RvX21lZF9tYXhfZGlzdDUJWyAwCWxvY2tzPTAgXQkoCTkuMDIwMDAwNDU3NzYzNjcyCSkKbWVkX21pbl9kaXN0NQlbIDAJbG9ja3M9MCBdCSgJMi40NTAwMDAwNDc2ODM3MTYJKQptZWRpdW1fbW9kZWw1CVsgMAlsb2Nrcz0wIF0JKAkyCSkKc21hbGw1CVsgMAlsb2Nrcz0wIF0JKAkwCSkKc21hbGxfcmFkNQlbIDAJbG9ja3M9MCBdCSgJMC42MjAwMDAwMDQ3NjgzNzE2CSkKc21hbGxfZGVuc2l0eTUJWyAwCWxvY2tzPTAgXQkoCTIuMzY5OTk5ODg1NTU5MDgyCSkKc21hbGxfbWluX2Rpc3Q1CVsgMAlsb2Nrcz0wIF0JKAkyCSkKbWVkX3RvX3NtYWxsX21pbl9kaXN0NQlbIDAJbG9ja3M9MCBdCSgJMS4wMTk5OTk5ODA5MjY1MTM3CSkKbWVkX3RvX3NtYWxsX21heF9kaXN0NQlbIDAJbG9ja3M9MCBdCSgJMy42NzAwMDAwNzYyOTM5NDUzCSkKbGFyZ2VfdG9fc21hbGxfbWluX2Rpc3Q1CVsgMAlsb2Nrcz0wIF0JKAkzLjE5MDAwMDA1NzIyMDQ1OQkpCnNtYWxsX21vZGVsczUJWyAwCWxvY2tzPTAgXQkoCTEJKQpvdGhlcl9wbGFudHMJWyAwCWxvY2tzPTAgXQkoCTAJKQp0aWx0NAlbIDAJbG9ja3M9MCBdCSgJMTAJKQpsYXJnZTQJWyAwCWxvY2tzPTAgXQkoCTAJKQpsYXJnZV9yYWRpdXM0CVsgMAlsb2Nrcz0wIF0JKAkwLjYwMDAwMDAyMzg0MTg1NzkJKQpsYXJnZV9kZW5zaXR5NAlbIDAJbG9ja3M9MCBdCSgJMAkpCmxhcmdlX21pbl9kaXN0NAlbIDAJbG9ja3M9MCBdCSgJMy45MjAwMDAwNzYyOTM5NDUzCSkKbGFyZ2VfYm9yZGVyX2Rpc3Q0CVsgMAlsb2Nrcz0wIF0JKAkxMAkpCmxhcmdlX21vZGVsczQJWyAwCWxvY2tzPTAgXQkoCTAJKQptZWRpdW00CVsgMAlsb2Nrcz0wIF0JKAkwCSkKbWVkX3JhZGl1czQJWyAwCWxvY2tzPTAgXQkoCTAuNQkpCm1lZF9kZW5zaXR5NAlbIDAJbG9ja3M9MCBdCSgJMAkpCmxhcmdlX3RvX21lZF9taW5fZGlzdDQJWyAwCWxvY2tzPTAgXQkoCTAuOTEwMDAwMDI2MjI2MDQzNwkpCmxhcmdlX3RvX21lZF9tYXhfZGlzdDQJWyAwCWxvY2tzPTAgXQkoCTMuNDUwMDAwMDQ3NjgzNzE2CSkKbWVkX21pbl9kaXN0NAlbIDAJbG9ja3M9MCBdCSgJMi4xNDAwMDAxMDQ5MDQxNzUJKQptZWRpdW1fbW9kZWw0CVsgMAlsb2Nrcz0wIF0JKAkwCSkKc21hbGw0CVsgMAlsb2Nrcz0wIF0JKAkwCSkKc21hbGxfcmFkNAlbIDAJbG9ja3M9MCBdCSgJMC4yNQkpCnNtYWxsX2RlbnNpdHk0CVsgMAlsb2Nrcz0wIF0JKAkwCSkKc21hbGxfbWluX2Rpc3Q0CVsgMAlsb2Nrcz0wIF0JKAkyCSkKbWVkX3RvX3NtYWxsX21pbl9kaXN0NAlbIDAJbG9ja3M9MCBdCSgJMQkpCm1lZF90b19zbWFsbF9tYXhfZGlzdDQJWyAwCWxvY2tzPTAgXQkoCTMJKQpsYXJnZV90b19zbWFsbF9taW5fZGlzdDQJWyAwCWxvY2tzPTAgXQkoCTIJKQpzbWFsbF9tb2RlbHM0CVsgMAlsb2Nrcz0wIF0JKAkwCSkKZ3Jhc3MJWyAwCWxvY2tzPTAgXQkoCTAJKQp0aWx0NQlbIDAJbG9ja3M9MCBdCSgJMAkpCmxhcmdlMwlbIDAJbG9ja3M9MCBdCSgJMAkpCmxhcmdlX3JhZGl1czMJWyAwCWxvY2tzPTAgXQkoCTAuODg5OTk5OTg1Njk0ODg1MwkpCmxhcmdlX2RlbnNpdHkzCVsgMAlsb2Nrcz0wIF0JKAk1LjEzOTk5OTg2NjQ4NTU5NgkpCmxhcmdlX21pbl9kaXN0MwlbIDAJbG9ja3M9MCBdCSgJMS40ODAwMDAwMTkwNzM0ODYzCSkKbGFyZ2VfYm9yZGVyX2Rpc3QzCVsgMAlsb2Nrcz0wIF0JKAkxMAkpCmxhcmdlX21vZGVsczMJWyAwCWxvY2tzPTAgXQkoCTEJKQptZWRpdW0zCVsgMAlsb2Nrcz0wIF0JKAkwCSkKbWVkX3JhZGl1czMJWyAwCWxvY2tzPTAgXQkoCTAuNQkpCm1lZF9kZW5zaXR5MwlbIDAJbG9ja3M9MCBdCSgJNjAJKQpsYXJnZV90b19tZWRfbWluX2Rpc3QzCVsgMAlsb2Nrcz0wIF0JKAkxLjA1OTk5OTk0Mjc3OTU0MQkpCmxhcmdlX3RvX21lZF9tYXhfZGlzdDMJWyAwCWxvY2tzPTAgXQkoCTYuMTEwMDAwMTMzNTE0NDA0CSkKbWVkX21pbl9kaXN0MwlbIDAJbG9ja3M9MCBdCSgJMC44ODk5OTk5ODU2OTQ4ODUzCSkKbWVkaXVtX21vZGVsMwlbIDAJbG9ja3M9MCBdCSgJMgkpCnNtYWxsMwlbIDAJbG9ja3M9MCBdCSgJMAkpCnNtYWxsX3JhZDMJWyAwCWxvY2tzPTAgXQkoCTAuMjUJKQpzbWFsbF9kZW5zaXR5MwlbIDAJbG9ja3M9MCBdCSgJMQkpCnNtYWxsX21pbl9kaXN0MwlbIDAJbG9ja3M9MCBdCSgJMgkpCm1lZF90b19zbWFsbF9taW5fZGlzdDMJWyAwCWxvY2tzPTAgXQkoCTAuNTA5OTk5OTkwNDYzMjU2OAkpCm1lZF90b19zbWFsbF9tYXhfZGlzdDMJWyAwCWxvY2tzPTAgXQkoCTEuMDgwMDAwMDQyOTE1MzQ0MgkpCmxhcmdlX3RvX3NtYWxsX21pbl9kaXN0MwlbIDAJbG9ja3M9MCBdCSgJMgkpCnNtYWxsX21vZGVsczMJWyAwCWxvY2tzPTAgXQkoCTEJKQptZWRpdW1fcmVmXzAJWyAwCWxvY2tzPTAJYXV0b3Njb3BlPTAJYXV0b3NlbD00Mjk0OTY3Mjk1IF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS90cmVlcy90cmVlX29ha19zdGFnZV8wNF8wMS50cmVzCSkKbWVkaXVtX3JlZl8xCVsgMAlsb2Nrcz0wCWF1dG9zY29wZT0wCWF1dG9zZWw9NDI5NDk2NzI5NSBdCSgJcmVzOi8vbW9kZWxzL2ZvbGlhZ2UvdHJlZXMvdHJlZV9vYWtfc3RhZ2VfMDRfMDIudHJlcwkpCnNtYWxsX3JlZl8wCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS90cmVlcy90cmVlX29ha19zdGFnZV8wMl8wMi50cmVzCSkKc21hbGxfcmVmXzEJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzAyXzAxLnRyZXMJKQpzbWFsbF9yZWZfMglbIDAJbG9ja3M9MCBdCSgJcmVzOi8vbW9kZWxzL2ZvbGlhZ2UvdHJlZXMvdHJlZV9vYWtfc3RhZ2VfMDFfMDIudHJlcwkpCnNtYWxsX3JlZl8zCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS90cmVlcy90cmVlX29ha19zdGFnZV8wMV8wMS50cmVzCSkKc21hbGxfcmVmXzQJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzAzXzAyLnRyZXMJKQpzbWFsbF9yZWZfNQlbIDAJbG9ja3M9MCBdCSgJcmVzOi8vbW9kZWxzL2ZvbGlhZ2UvdHJlZXMvdHJlZV9vYWtfc3RhZ2VfMDNfMDEudHJlcwkpCmxhcmdlX3JlZl8wXzIJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9yb2Nrcy9yb2NrX3NpemVfMDQudHJlcwkpCm1lZGl1bV9yZWZfMF8yCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvcm9ja3Mvcm9ja19zaXplXzAzLnRyZXMJKQpzbWFsbF9yZWZfMF8yCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvcm9ja3Mvcm9ja19zaXplXzAxLnRyZXMJKQpzbWFsbF9yZWZfMV8yCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvcm9ja3Mvcm9ja19zaXplXzAyLnRyZXMJKQpsYXJnZV9yZWZfMF81CVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS9idXNoZXMvYnVzaF9sYXJnZV8wMS50cmVzCSkKbWVkaXVtX3JlZl8wXzUJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL2J1c2hlcy9idXNoX21lZGl1bV8wMS50cmVzCSkKbWVkaXVtX3JlZl8xXzUJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL2J1c2hlcy9idXNoX21lZGl1bV8wMi50cmVzCSkKc21hbGxfcmVmXzBfNQlbIDAJbG9ja3M9MCBdCSgJcmVzOi8vbW9kZWxzL2ZvbGlhZ2UvYnVzaGVzL2J1c2hfc21hbGxfMDEudHJlcwkpCmxhcmdlX3JlZl8wXzMJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL2dyYXNzL2dyYXNzX2NsdXN0ZXJfbGFyZ2VfMDEudHJlcwkpCm1lZGl1bV9yZWZfMF8zCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS9ncmFzcy9ncmFzc19jbHVzdGVyX21lZGl1bV8wMS50cmVzCSkKbWVkaXVtX3JlZl8xXzMJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL2dyYXNzL2dyYXNzX2NsdXN0ZXJfbWVkaXVtXzAyLnRyZXMJKQpzbWFsbF9yZWZfMF8zCVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tb2RlbHMvZm9saWFnZS9ncmFzcy9ncmFzc19jbHVzdGVyX3NtYWxsXzAxLnRyZXMJKQpsYXJnZV9yZWZfMAlbIDAJbG9ja3M9MAlhdXRvc2NvcGU9MAlhdXRvc2VsPTQyOTQ5NjcyOTUgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA3XzAxLnRyZXMJKQpsYXJnZV9yZWZfMQlbIDAJbG9ja3M9MAlhdXRvc2NvcGU9MAlhdXRvc2VsPTQyOTQ5NjcyOTUgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA3XzAyLnRyZXMJKQptZWRpdW1fcmVmXzIJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA1XzAxLnRyZXMJKQptZWRpdW1fcmVmXzMJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA1XzAyLnRyZXMJKQptZWRpdW1fcmVmXzQJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA2XzAxLnRyZXMJKQptZWRpdW1fcmVmXzUJWyAwCWxvY2tzPTAgXQkoCXJlczovL21vZGVscy9mb2xpYWdlL3RyZWVzL3RyZWVfb2FrX3N0YWdlXzA2XzAyLnRyZXMJKQp9Cg==")
@@ -787,517 +787,517 @@ input_stash = [{
 "inputs": ["Path3D"],
 "settings": {}
 }, {
-"inputs": ["HEGoNode3D/Terrain3D"],
+"inputs": ["HoudiniNode3D/Terrain3D"],
 "settings": {}
 }]
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D2"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D2"]
 
-[node name="MultiMesh" type="Node3D" parent="HEGoNode3D2/Outputs"]
+[node name="MultiMesh" type="Node3D" parent="HoudiniNode3D2/Outputs"]
 
-[node name="Trees_grass_cluster_medium_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_grass_cluster_medium_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.193, -5.28723, 306.382)
 multimesh = SubResource("MultiMesh_e4e0x")
 
-[node name="Trees_grass_cluster_medium_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_grass_cluster_medium_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 131.908, -5.27118, 306.184)
 multimesh = SubResource("MultiMesh_6gud3")
 
-[node name="Trees_grass_cluster_large_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_grass_cluster_large_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 135.037, -6.88503, 300.495)
 multimesh = SubResource("MultiMesh_683fw")
 
-[node name="Trees_grass_cluster_small_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_grass_cluster_small_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.805, -4.88507, 306.456)
 multimesh = SubResource("MultiMesh_iwfte")
 
-[node name="Trees_bush_medium_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_bush_medium_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.195, -5.09483, 301.984)
 multimesh = SubResource("MultiMesh_fnarm")
 
-[node name="Trees_bush_medium_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_bush_medium_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 137.724, -4.80371, 317.079)
 multimesh = SubResource("MultiMesh_oxr2o")
 
-[node name="Trees_bush_large_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_bush_large_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 129.964, -5.26633, 311.778)
 multimesh = SubResource("MultiMesh_01yd1")
 
-[node name="Trees_bush_small_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_bush_small_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.989, -4.53619, 309.752)
 multimesh = SubResource("MultiMesh_p3p0w")
 
-[node name="Trees_rock_size_03" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_rock_size_03" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.511, -6.09076, 304.817)
 multimesh = SubResource("MultiMesh_gusuj")
 
-[node name="Trees_rock_size_04" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_rock_size_04" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 143.302, -7.73798, 305.025)
 multimesh = SubResource("MultiMesh_4mnsf")
 
-[node name="Trees_rock_size_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_rock_size_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.591, -6.78547, 300.761)
 multimesh = SubResource("MultiMesh_rl3l1")
 
-[node name="Trees_rock_size_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_rock_size_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 141.767, -6.47166, 303.94)
 multimesh = SubResource("MultiMesh_gf2gl")
 
-[node name="Trees_tree_oak_stage_05_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_05_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 137.907, -5.27204, 312.967)
 multimesh = SubResource("MultiMesh_bure6")
 
-[node name="Trees_tree_oak_stage_04_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_04_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 135.174, -5.44112, 306.244)
 multimesh = SubResource("MultiMesh_d4j0o")
 
-[node name="Trees_tree_oak_stage_06_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_06_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 133.082, -4.40352, 316.106)
 multimesh = SubResource("MultiMesh_dsy04")
 
-[node name="Trees_tree_oak_stage_04_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_04_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 135.583, -6.08501, 311.831)
 multimesh = SubResource("MultiMesh_440mo")
 
-[node name="Trees_tree_oak_stage_05_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_05_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.154, -5.58946, 308.781)
 multimesh = SubResource("MultiMesh_x76dg")
 
-[node name="Trees_tree_oak_stage_06_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_06_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 137.685, -6.15289, 308.165)
 multimesh = SubResource("MultiMesh_mtj34")
 
-[node name="Trees_tree_oak_stage_07_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_07_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 139.887, -6.07438, 314.265)
 multimesh = SubResource("MultiMesh_80uvc")
 
-[node name="Trees_tree_oak_stage_07_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_07_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 127.782, -4.9378, 305.754)
 multimesh = SubResource("MultiMesh_cex3l")
 
-[node name="Trees_tree_oak_stage_01_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_01_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 143.696, -6.56215, 305.044)
 multimesh = SubResource("MultiMesh_mwa06")
 
-[node name="Trees_tree_oak_stage_02_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_02_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.426, -3.71367, 314.939)
 multimesh = SubResource("MultiMesh_tkis8")
 
-[node name="Trees_tree_oak_stage_03_02" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_03_02" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.779, -4.63665, 314.308)
 multimesh = SubResource("MultiMesh_0hhsk")
 
-[node name="Trees_tree_oak_stage_02_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_02_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.038, -4.83369, 310.95)
 multimesh = SubResource("MultiMesh_aly5r")
 
-[node name="Trees_tree_oak_stage_01_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_01_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.468, -4.01953, 315.58)
 multimesh = SubResource("MultiMesh_guek2")
 
-[node name="Trees_tree_oak_stage_03_01" type="MultiMeshInstance3D" parent="HEGoNode3D2/Outputs/MultiMesh"]
+[node name="Trees_tree_oak_stage_03_01" type="MultiMeshInstance3D" parent="HoudiniNode3D2/Outputs/MultiMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 133.411, -5.24815, 302.802)
 multimesh = SubResource("MultiMesh_4npr4")
 
-[node name="Collisions" type="Node3D" parent="HEGoNode3D2/Outputs"]
+[node name="Collisions" type="Node3D" parent="HoudiniNode3D2/Outputs"]
 
-[node name="StaticBody3D_Fg2c3YLm" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_Fg2c3YLm" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.222, -10.8344, 269.875)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_Fg2c3YLm"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_Fg2c3YLm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_8o4yy")
 
-[node name="StaticBody3D_-3x7vlH6" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_-3x7vlH6" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 159.795, -2.32971, 328.857)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_-3x7vlH6"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_-3x7vlH6"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_p7rx0")
 
-[node name="StaticBody3D_ekiMvRvX" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_ekiMvRvX" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 169.611, -11.6429, 295.15)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_ekiMvRvX"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_ekiMvRvX"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_7p43a")
 
-[node name="StaticBody3D_ZWDZlfqK" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_ZWDZlfqK" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 160.231, -12.2934, 288.647)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_ZWDZlfqK"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_ZWDZlfqK"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_vf6o2")
 
-[node name="StaticBody3D_iB8PT4TL" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_iB8PT4TL" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 173.49, -10.7748, 308.625)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_iB8PT4TL"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_iB8PT4TL"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_brj2e")
 
-[node name="StaticBody3D__XKbzFMe" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D__XKbzFMe" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 149.715, -12.3135, 280.38)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D__XKbzFMe"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D__XKbzFMe"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_4afqr")
 
-[node name="StaticBody3D_BCqiCmGs" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_BCqiCmGs" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 160.154, -7.80305, 314.52)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_BCqiCmGs"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_BCqiCmGs"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_jokco")
 
-[node name="StaticBody3D_o8gBGuzp" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_o8gBGuzp" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 163.679, -14.2042, 276.374)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_o8gBGuzp"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_o8gBGuzp"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_2a3yr")
 
-[node name="StaticBody3D_dj1W7DWm" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_dj1W7DWm" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.026, -8.45161, 309.795)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_dj1W7DWm"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_dj1W7DWm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_v0pu5")
 
-[node name="StaticBody3D_7iP2Pdj2" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_7iP2Pdj2" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 133.646, -7.50983, 322.748)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_7iP2Pdj2"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_7iP2Pdj2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_f7s7j")
 
-[node name="StaticBody3D_xp3_cGRP" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_xp3_cGRP" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.813, -9.57837, 296.403)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_xp3_cGRP"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_xp3_cGRP"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_k5iqu")
 
-[node name="StaticBody3D_gAboHt4v" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_gAboHt4v" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125.604, -3.37706, 332.363)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_gAboHt4v"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_gAboHt4v"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_n0qkf")
 
-[node name="StaticBody3D_tr0HqOoe" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_tr0HqOoe" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 118.425, 1.39764, 341.555)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_tr0HqOoe"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_tr0HqOoe"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_siers")
 
-[node name="StaticBody3D_FeQ3Ff-P" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_FeQ3Ff-P" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 177.072, -15.7336, 278.068)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_FeQ3Ff-P"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_FeQ3Ff-P"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_vxbf1")
 
-[node name="StaticBody3D_jHUMGg_m" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_jHUMGg_m" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122.69, -7.15149, 302.829)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_jHUMGg_m"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_jHUMGg_m"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_i1s72")
 
-[node name="StaticBody3D_xf09DyUA" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_xf09DyUA" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.552, -2.23383, 286)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_xf09DyUA"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_xf09DyUA"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_rei65")
 
-[node name="StaticBody3D_WBS3F8nr" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_WBS3F8nr" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107.414, 3.2883, 353.23)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_WBS3F8nr"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_WBS3F8nr"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.56, 0)
 shape = SubResource("CapsuleShape3D_yx4oi")
 
-[node name="StaticBody3D_cekOuP2S" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_cekOuP2S" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 148.087, -3.16302, 344.146)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_cekOuP2S"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_cekOuP2S"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.14, 0)
 shape = SubResource("CapsuleShape3D_ojbdy")
 
-[node name="StaticBody3D_XJbdAVoM" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_XJbdAVoM" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 160.939, -0.551491, 332.247)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_XJbdAVoM"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_XJbdAVoM"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_j35qu")
 
-[node name="StaticBody3D_i6JqbfJg" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_i6JqbfJg" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 152.82, -11.9665, 287.935)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_i6JqbfJg"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_i6JqbfJg"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_im5e7")
 
-[node name="StaticBody3D_mA72ivbX" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_mA72ivbX" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 147.877, -9.70349, 308.062)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_mA72ivbX"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_mA72ivbX"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_4a3my")
 
-[node name="StaticBody3D_2I3deJ5P" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_2I3deJ5P" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122.616, -0.458652, 350.039)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_2I3deJ5P"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_2I3deJ5P"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_b57kf")
 
-[node name="StaticBody3D_y7ionmod" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_y7ionmod" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 145.913, -7.55254, 323.077)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_y7ionmod"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_y7ionmod"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_lusod")
 
-[node name="StaticBody3D_Fc28860m" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_Fc28860m" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.152, -2.16635, 303.832)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_Fc28860m"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_Fc28860m"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_arxa3")
 
-[node name="StaticBody3D_pmCFQ5ua" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_pmCFQ5ua" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 117.315, -5.38646, 302.851)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_pmCFQ5ua"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_pmCFQ5ua"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_n1ehf")
 
-[node name="StaticBody3D__h3cVW-V" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D__h3cVW-V" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 117.482, 2.28005, 343.097)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D__h3cVW-V"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D__h3cVW-V"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_dysn8")
 
-[node name="StaticBody3D_O_KLmsia" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_O_KLmsia" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116.911, -5.19039, 286.519)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_O_KLmsia"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_O_KLmsia"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_kdo8j")
 
-[node name="StaticBody3D__I921z29" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D__I921z29" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 108.02, 3.62141, 339.559)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D__I921z29"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D__I921z29"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_we88g")
 
-[node name="StaticBody3D_FieLwz8r" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_FieLwz8r" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.305, 4.07646, 356.269)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_FieLwz8r"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_FieLwz8r"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_wj0i3")
 
-[node name="StaticBody3D_JwkABnjd" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_JwkABnjd" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 170.076, -10.2551, 309.934)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_JwkABnjd"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_JwkABnjd"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_hb3hb")
 
-[node name="StaticBody3D_XfOjaEyo" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_XfOjaEyo" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 123.654, -7.37346, 309.328)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_XfOjaEyo"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_XfOjaEyo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_kknif")
 
-[node name="StaticBody3D_i_qHoSsl" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_i_qHoSsl" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 178.619, -6.31733, 322.167)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_i_qHoSsl"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_i_qHoSsl"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_jg8fb")
 
-[node name="StaticBody3D_qre9q6ET" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_qre9q6ET" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 178.992, -10.6178, 308.025)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_qre9q6ET"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_qre9q6ET"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_53bjs")
 
-[node name="StaticBody3D_tfHU3a06" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_tfHU3a06" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 140.789, -5.51971, 330.926)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_tfHU3a06"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_tfHU3a06"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_xkv4m")
 
-[node name="StaticBody3D_jt4X13hl" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_jt4X13hl" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 171.354, -14.8079, 287.296)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_jt4X13hl"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_jt4X13hl"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_4aicf")
 
-[node name="StaticBody3D_PO1XW0bF" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_PO1XW0bF" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 105.51, -1.35719, 276.724)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_PO1XW0bF"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_PO1XW0bF"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_jlm3m")
 
-[node name="StaticBody3D_KnKOUtda" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_KnKOUtda" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.345, -2.45179, 323.215)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_KnKOUtda"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_KnKOUtda"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_1gunr")
 
-[node name="StaticBody3D_MpdSVFqP" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_MpdSVFqP" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 153.256, -0.160893, 335.718)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_MpdSVFqP"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_MpdSVFqP"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_ypna7")
 
-[node name="StaticBody3D_gb2hnved" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_gb2hnved" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.19, -8.56645, 303.48)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_gb2hnved"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_gb2hnved"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_pkbpr")
 
-[node name="StaticBody3D_v9CRaX0X" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_v9CRaX0X" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128.044, -2.97957, 342.685)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_v9CRaX0X"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_v9CRaX0X"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_kom86")
 
-[node name="StaticBody3D_DeYduOBb" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_DeYduOBb" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 140.844, -11.2509, 289.6)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_DeYduOBb"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_DeYduOBb"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_78xip")
 
-[node name="StaticBody3D_zGpco_UR" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_zGpco_UR" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122.608, -9.86603, 266.87)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_zGpco_UR"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_zGpco_UR"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_fd4yj")
 
-[node name="StaticBody3D_vofRjMZ8" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_vofRjMZ8" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 143.131, -11.6019, 271.184)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_vofRjMZ8"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_vofRjMZ8"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_7jlfu")
 
-[node name="StaticBody3D_hnbdWklk" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_hnbdWklk" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 101.913, -0.0349154, 286.175)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_hnbdWklk"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_hnbdWklk"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_7vdbu")
 
-[node name="StaticBody3D_eJw4_lyJ" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_eJw4_lyJ" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.769, 5.10793, 347.772)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_eJw4_lyJ"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_eJw4_lyJ"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_u4ciq")
 
-[node name="StaticBody3D_hEo0kg9V" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_hEo0kg9V" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 140.927, -12.569, 280.149)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_hEo0kg9V"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_hEo0kg9V"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_ghles")
 
-[node name="StaticBody3D_pLYvthC8" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_pLYvthC8" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.095, -5.67453, 281.819)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_pLYvthC8"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_pLYvthC8"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_jevhp")
 
-[node name="StaticBody3D_7ZibCt7t" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_7ZibCt7t" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 156.603, -9.96556, 308.08)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_7ZibCt7t"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_7ZibCt7t"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_ib3m4")
 
-[node name="StaticBody3D_eefNCYbT" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_eefNCYbT" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.071, -5.79499, 321.683)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_eefNCYbT"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_eefNCYbT"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_nffnx")
 
-[node name="StaticBody3D_Aenmf6bZ" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_Aenmf6bZ" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 151.538, -12.7328, 271.108)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_Aenmf6bZ"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_Aenmf6bZ"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_ka754")
 
-[node name="StaticBody3D_FPmOAofK" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_FPmOAofK" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 108.028, 0.440003, 329.849)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_FPmOAofK"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_FPmOAofK"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_upm86")
 
-[node name="StaticBody3D_FBOMQ6HM" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_FBOMQ6HM" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 133.574, -8.72279, 294.54)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_FBOMQ6HM"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_FBOMQ6HM"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 shape = SubResource("CapsuleShape3D_mdm8s")
 
-[node name="StaticBody3D__YGUKFwg" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D__YGUKFwg" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95.4339, -0.0349154, 285.606)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D__YGUKFwg"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D__YGUKFwg"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.295, 0)
 shape = SubResource("CapsuleShape3D_rqko1")
 
-[node name="StaticBody3D_C3JbfA1I" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_C3JbfA1I" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122.393, -9.86603, 272.842)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_C3JbfA1I"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_C3JbfA1I"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.295, 0)
 shape = SubResource("CapsuleShape3D_bitjd")
 
-[node name="StaticBody3D_mNYQTLKm" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_mNYQTLKm" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95.5216, -2.45179, 330.598)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_mNYQTLKm"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_mNYQTLKm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.295, 0)
 shape = SubResource("CapsuleShape3D_8cipv")
 
-[node name="StaticBody3D_Xrb1h3aG" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_Xrb1h3aG" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 151.376, -12.7328, 267.539)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_Xrb1h3aG"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_Xrb1h3aG"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.295, 0)
 shape = SubResource("CapsuleShape3D_fedlt")
 
-[node name="StaticBody3D_5L5T7JJ_" type="StaticBody3D" parent="HEGoNode3D2/Outputs/Collisions"]
+[node name="StaticBody3D_5L5T7JJ_" type="StaticBody3D" parent="HoudiniNode3D2/Outputs/Collisions"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 129.981, -8.72279, 290.711)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HEGoNode3D2/Outputs/Collisions/StaticBody3D_5L5T7JJ_"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HoudiniNode3D2/Outputs/Collisions/StaticBody3D_5L5T7JJ_"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.295, 0)
 shape = SubResource("CapsuleShape3D_rdh3e")
 

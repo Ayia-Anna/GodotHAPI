@@ -4,7 +4,7 @@ Async Task Pattern
 Overview
 --------
 
-All HEGo methods that interact with Houdini Engine run on a background worker thread. Instead of blocking GDScript until the call completes, each method returns an :ref:`HEGoTask<class_HEGoTask>` immediately. The task progresses through four states:
+All GodotHAPI methods that interact with Houdini Engine run on a background worker thread. Instead of blocking GDScript until the call completes, each method returns an :ref:`HoudiniTask<class_HoudiniTask>` immediately. The task progresses through four states:
 
 .. list-table::
    :widths: 20 80
@@ -24,12 +24,12 @@ Awaiting a Task
 ---------------
 
 A task is awaited by polling its status once per frame.
-:ref:`HEGoAssetAgent<class_HEGoAssetAgent>` carries that as ``task()``, so a node holding one
+:ref:`HoudiniAssetAgent<class_HoudiniAssetAgent>` carries that as ``task()``, so a node holding one
 writes:
 
 .. code-block:: gdscript
 
-    var agent := HEGoAssetAgent.new(self)
+    var agent := HoudiniAssetAgent.new(self)
 
     # Instantiate an HDA
     var asset := agent.asset("Sop/my_hda")
@@ -40,18 +40,18 @@ writes:
     await agent.task(asset.cook())
 
     # Fetch output
-    var meshes := await HEGoMeshOutput.fetch_meshes(await agent.output_context(asset))
+    var meshes := await HoudiniMeshOutput.fetch_meshes(await agent.output_context(asset))
 
 See :doc:`custom_nodes/asset_agent` for what else the agent does. If you would rather not
-hold one, ``HEGoNodeUtil.await_task(host, task)`` is the same wait as a static call, and this
+hold one, ``HoudiniNodeUtil.await_task(host, task)`` is the same wait as a static call, and this
 is all either of them is:
 
 .. code-block:: gdscript
 
-    func _await_task(task: HEGoTask) -> Variant:
-        while task.get_status() < HEGoTask.COMPLETED:
+    func _await_task(task: HoudiniTask) -> Variant:
+        while task.get_status() < HoudiniTask.COMPLETED:
             await get_tree().process_frame
-        if task.get_status() == HEGoTask.FAILED:
+        if task.get_status() == HoudiniTask.FAILED:
             push_error("Task failed: " + task.get_error_message())
             return null
         return task.get_result()
@@ -59,7 +59,7 @@ is all either of them is:
 Error Handling
 --------------
 
-When a task fails, ``get_status()`` returns ``HEGoTask.FAILED`` and ``get_error_message()`` contains the
+When a task fails, ``get_status()`` returns ``HoudiniTask.FAILED`` and ``get_error_message()`` contains the
 error description. Awaiting it gives ``null``, so callers can check for that:
 
 .. code-block:: gdscript
@@ -69,7 +69,7 @@ error description. Awaiting it gives ``null``, so callers can check for that:
         return
 
 ``null`` is not a general failure signal, though. A task that legitimately did nothing also
-completes with ``null`` -- that is what HEGo returns for work it could skip, such as sending a
+completes with ``null`` -- that is what GodotHAPI returns for work it could skip, such as sending a
 curve that has not changed since the last cook. It *is* a failure check after ``cook()``,
 which returns ``0`` when it succeeds and fails its task when Houdini rejects the cook or the
 cook comes back with fatal errors.
@@ -77,15 +77,15 @@ cook comes back with fatal errors.
 Task Queue Inspection
 ---------------------
 
-:ref:`HEGoAPI<class_HEGoAPI>` exposes methods for inspecting the scheduler state at runtime:
+:ref:`HoudiniEngine<class_HoudiniEngine>` exposes methods for inspecting the scheduler state at runtime:
 
-- :ref:`get_current_task()<class_HEGoAPI_method_get_current_task>` -- the task currently executing, or ``null`` if idle.
-- :ref:`get_pending_tasks()<class_HEGoAPI_method_get_pending_tasks>` -- tasks waiting in the queue.
-- :ref:`get_task_pending_count()<class_HEGoAPI_method_get_task_pending_count>` -- number of pending tasks.
-- :ref:`get_completed_task_history()<class_HEGoAPI_method_get_completed_task_history>` -- ring buffer of finished tasks (up to 64).
-- :ref:`clear_completed_task_history()<class_HEGoAPI_method_clear_completed_task_history>` -- empties the history buffer.
+- :ref:`get_current_task()<class_HoudiniEngine_method_get_current_task>` -- the task currently executing, or ``null`` if idle.
+- :ref:`get_pending_tasks()<class_HoudiniEngine_method_get_pending_tasks>` -- tasks waiting in the queue.
+- :ref:`get_task_pending_count()<class_HoudiniEngine_method_get_task_pending_count>` -- number of pending tasks.
+- :ref:`get_completed_task_history()<class_HoudiniEngine_method_get_completed_task_history>` -- ring buffer of finished tasks (up to 64).
+- :ref:`clear_completed_task_history()<class_HoudiniEngine_method_clear_completed_task_history>` -- empties the history buffer.
 
-The HEGo bottom panel includes a **Tasks** column in the HDA tab that displays the live queue and
+The GodotHAPI bottom panel includes a **Tasks** column in the HDA tab that displays the live queue and
 completed task history using these methods.
 
 Task Ordering

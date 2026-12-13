@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -22,11 +22,11 @@ namespace Log
 {
 namespace
 {
-// Prefix on everything HEGo prints, so its output is recognisable in Godot's.
+// Prefix on everything GodotHAPI prints, so its output is recognisable in Godot's.
 const char *PREFIX = "[Houdini Engine] ";
 
 // Category used by the uncategorised message()/warning()/error() shorthands.
-const char *DEFAULT_CATEGORY = "hego";
+const char *DEFAULT_CATEGORY = "godot_hapi";
 
 // Entries kept in memory. At roughly 100 bytes an entry this is a few hundred KB,
 // and it is about two orders of magnitude more than the panel shows at once.
@@ -37,11 +37,11 @@ constexpr size_t MAX_ENTRIES = 4096;
 constexpr size_t MAX_ENTRIES_PER_FLUSH = 256;
 
 // Project settings, named after Godot's own debug/file_logging/* settings.
-const char *SETTING_STORE_LEVEL = "hego/logging/store_level";
-const char *SETTING_OUTPUT_LEVEL = "hego/logging/output_level";
-const char *SETTING_ENABLE_FILE_LOGGING = "hego/logging/enable_file_logging";
-const char *SETTING_LOG_PATH = "hego/logging/log_path";
-const char *SETTING_MAX_LOG_FILES = "hego/logging/max_log_files";
+const char *SETTING_STORE_LEVEL = "godot_hapi/logging/store_level";
+const char *SETTING_OUTPUT_LEVEL = "godot_hapi/logging/output_level";
+const char *SETTING_ENABLE_FILE_LOGGING = "godot_hapi/logging/enable_file_logging";
+const char *SETTING_LOG_PATH = "godot_hapi/logging/log_path";
+const char *SETTING_MAX_LOG_FILES = "godot_hapi/logging/max_log_files";
 
 struct Entry
 {
@@ -77,7 +77,7 @@ struct Store
 Store &store()
 {
 	// Function-local so the logger works during static initialisation, before the
-	// HEGoLog singleton exists.
+	// HoudiniLog singleton exists.
 	static Store instance;
 	return instance;
 }
@@ -309,7 +309,7 @@ void flush_to_output()
 		switch (entry.level)
 		{
 			case LEVEL_WARNING:
-				// Keeps HEGo's warnings and errors in Godot's debugger, where users
+				// Keeps GodotHAPI's warnings and errors in Godot's debugger, where users
 				// already look for them, on top of the session panel.
 				godot::UtilityFunctions::push_warning(text);
 				break;
@@ -323,11 +323,11 @@ void flush_to_output()
 	}
 }
 
-HEGoLog *HEGoLog::singleton = nullptr;
+HoudiniLog *HoudiniLog::singleton = nullptr;
 
-HEGoLog::HEGoLog() { singleton = this; }
+HoudiniLog::HoudiniLog() { singleton = this; }
 
-HEGoLog::~HEGoLog()
+HoudiniLog::~HoudiniLog()
 {
 	{
 		Store &s = store();
@@ -344,14 +344,14 @@ HEGoLog::~HEGoLog()
 	}
 }
 
-HEGoLog *HEGoLog::get_singleton() { return singleton; }
+HoudiniLog *HoudiniLog::get_singleton() { return singleton; }
 
-void HEGoLog::configure()
+void HoudiniLog::configure()
 {
 	const int store_level = static_cast<int>(setting(SETTING_STORE_LEVEL, LEVEL_DEBUG));
 	const int output_level = static_cast<int>(setting(SETTING_OUTPUT_LEVEL, LEVEL_INFO));
 	const bool file_logging = setting(SETTING_ENABLE_FILE_LOGGING, false);
-	const godot::String log_path = setting(SETTING_LOG_PATH, "user://hego_logs/hego.log");
+	const godot::String log_path = setting(SETTING_LOG_PATH, "user://godot_hapi_logs/godot_hapi.log");
 	const int max_log_files = static_cast<int>(setting(SETTING_MAX_LOG_FILES, 5));
 
 	{
@@ -401,26 +401,26 @@ void HEGoLog::configure()
 	s.file_path = absolute_path;
 }
 
-void HEGoLog::log_message(int level, const godot::String &category, const godot::String &message)
+void HoudiniLog::log_message(int level, const godot::String &category, const godot::String &message)
 {
 	const std::string category_utf8 = category.utf8().get_data();
 	write(static_cast<Level>(std::clamp(level, static_cast<int>(LEVEL_TRACE), static_cast<int>(LEVEL_ERROR))), category_utf8.c_str(), message);
 }
 
-void HEGoLog::log_trace(const godot::String &category, const godot::String &message) { log_message(LEVEL_TRACE, category, message); }
-void HEGoLog::log_debug(const godot::String &category, const godot::String &message) { log_message(LEVEL_DEBUG, category, message); }
-void HEGoLog::log_info(const godot::String &category, const godot::String &message) { log_message(LEVEL_INFO, category, message); }
-void HEGoLog::log_warning(const godot::String &category, const godot::String &message) { log_message(LEVEL_WARNING, category, message); }
-void HEGoLog::log_error(const godot::String &category, const godot::String &message) { log_message(LEVEL_ERROR, category, message); }
+void HoudiniLog::log_trace(const godot::String &category, const godot::String &message) { log_message(LEVEL_TRACE, category, message); }
+void HoudiniLog::log_debug(const godot::String &category, const godot::String &message) { log_message(LEVEL_DEBUG, category, message); }
+void HoudiniLog::log_info(const godot::String &category, const godot::String &message) { log_message(LEVEL_INFO, category, message); }
+void HoudiniLog::log_warning(const godot::String &category, const godot::String &message) { log_message(LEVEL_WARNING, category, message); }
+void HoudiniLog::log_error(const godot::String &category, const godot::String &message) { log_message(LEVEL_ERROR, category, message); }
 
-int64_t HEGoLog::get_cursor() const
+int64_t HoudiniLog::get_cursor() const
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	return s.next_index;
 }
 
-godot::Array HEGoLog::get_entries_since(int64_t cursor, int min_level) const
+godot::Array HoudiniLog::get_entries_since(int64_t cursor, int min_level) const
 {
 	godot::Array result;
 
@@ -446,7 +446,7 @@ godot::Array HEGoLog::get_entries_since(int64_t cursor, int min_level) const
 	return result;
 }
 
-godot::PackedStringArray HEGoLog::get_categories() const
+godot::PackedStringArray HoudiniLog::get_categories() const
 {
 	godot::PackedStringArray result;
 
@@ -460,7 +460,7 @@ godot::PackedStringArray HEGoLog::get_categories() const
 	return result;
 }
 
-void HEGoLog::clear()
+void HoudiniLog::clear()
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
@@ -469,7 +469,7 @@ void HEGoLog::clear()
 	s.output_cursor = s.next_index;
 }
 
-bool HEGoLog::save_to_file(const godot::String &path) const
+bool HoudiniLog::save_to_file(const godot::String &path) const
 {
 	std::vector<std::string> lines;
 	{
@@ -496,70 +496,70 @@ bool HEGoLog::save_to_file(const godot::String &path) const
 	return true;
 }
 
-void HEGoLog::flush() { flush_to_output(); }
+void HoudiniLog::flush() { flush_to_output(); }
 
-void HEGoLog::set_store_level(int level)
+void HoudiniLog::set_store_level(int level)
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	s.store_level = std::clamp(level, static_cast<int>(LEVEL_TRACE), static_cast<int>(LEVEL_ERROR));
 }
 
-int HEGoLog::get_store_level() const
+int HoudiniLog::get_store_level() const
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	return s.store_level;
 }
 
-void HEGoLog::set_output_level(int level)
+void HoudiniLog::set_output_level(int level)
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	s.output_level = std::clamp(level, static_cast<int>(LEVEL_TRACE), static_cast<int>(LEVEL_ERROR));
 }
 
-int HEGoLog::get_output_level() const
+int HoudiniLog::get_output_level() const
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	return s.output_level;
 }
 
-godot::String HEGoLog::get_log_file_path() const
+godot::String HoudiniLog::get_log_file_path() const
 {
 	Store &s = store();
 	std::lock_guard<std::mutex> lock(s.mutex);
 	return godot::String::utf8(s.file_path.c_str());
 }
 
-godot::String HEGoLog::level_name(int level) { return godot::String(level_to_cstr(level)); }
+godot::String HoudiniLog::level_name(int level) { return godot::String(level_to_cstr(level)); }
 
-void HEGoLog::_bind_methods()
+void HoudiniLog::_bind_methods()
 {
-	godot::ClassDB::bind_static_method("HEGoLog", godot::D_METHOD("get_singleton"), &HEGoLog::get_singleton);
-	godot::ClassDB::bind_static_method("HEGoLog", godot::D_METHOD("level_name", "level"), &HEGoLog::level_name);
+	godot::ClassDB::bind_static_method("HoudiniLog", godot::D_METHOD("get_singleton"), &HoudiniLog::get_singleton);
+	godot::ClassDB::bind_static_method("HoudiniLog", godot::D_METHOD("level_name", "level"), &HoudiniLog::level_name);
 
-	godot::ClassDB::bind_method(godot::D_METHOD("configure"), &HEGoLog::configure);
-	godot::ClassDB::bind_method(godot::D_METHOD("log_message", "level", "category", "message"), &HEGoLog::log_message);
-	godot::ClassDB::bind_method(godot::D_METHOD("trace", "category", "message"), &HEGoLog::log_trace);
-	godot::ClassDB::bind_method(godot::D_METHOD("debug", "category", "message"), &HEGoLog::log_debug);
-	godot::ClassDB::bind_method(godot::D_METHOD("info", "category", "message"), &HEGoLog::log_info);
-	godot::ClassDB::bind_method(godot::D_METHOD("warning", "category", "message"), &HEGoLog::log_warning);
-	godot::ClassDB::bind_method(godot::D_METHOD("error", "category", "message"), &HEGoLog::log_error);
+	godot::ClassDB::bind_method(godot::D_METHOD("configure"), &HoudiniLog::configure);
+	godot::ClassDB::bind_method(godot::D_METHOD("log_message", "level", "category", "message"), &HoudiniLog::log_message);
+	godot::ClassDB::bind_method(godot::D_METHOD("trace", "category", "message"), &HoudiniLog::log_trace);
+	godot::ClassDB::bind_method(godot::D_METHOD("debug", "category", "message"), &HoudiniLog::log_debug);
+	godot::ClassDB::bind_method(godot::D_METHOD("info", "category", "message"), &HoudiniLog::log_info);
+	godot::ClassDB::bind_method(godot::D_METHOD("warning", "category", "message"), &HoudiniLog::log_warning);
+	godot::ClassDB::bind_method(godot::D_METHOD("error", "category", "message"), &HoudiniLog::log_error);
 
-	godot::ClassDB::bind_method(godot::D_METHOD("get_cursor"), &HEGoLog::get_cursor);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_entries_since", "cursor", "min_level"), &HEGoLog::get_entries_since, DEFVAL(LEVEL_TRACE));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_categories"), &HEGoLog::get_categories);
-	godot::ClassDB::bind_method(godot::D_METHOD("clear"), &HEGoLog::clear);
-	godot::ClassDB::bind_method(godot::D_METHOD("save_to_file", "path"), &HEGoLog::save_to_file);
-	godot::ClassDB::bind_method(godot::D_METHOD("flush"), &HEGoLog::flush);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_log_file_path"), &HEGoLog::get_log_file_path);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_cursor"), &HoudiniLog::get_cursor);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_entries_since", "cursor", "min_level"), &HoudiniLog::get_entries_since, DEFVAL(LEVEL_TRACE));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_categories"), &HoudiniLog::get_categories);
+	godot::ClassDB::bind_method(godot::D_METHOD("clear"), &HoudiniLog::clear);
+	godot::ClassDB::bind_method(godot::D_METHOD("save_to_file", "path"), &HoudiniLog::save_to_file);
+	godot::ClassDB::bind_method(godot::D_METHOD("flush"), &HoudiniLog::flush);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_log_file_path"), &HoudiniLog::get_log_file_path);
 
-	godot::ClassDB::bind_method(godot::D_METHOD("set_store_level", "level"), &HEGoLog::set_store_level);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_store_level"), &HEGoLog::get_store_level);
-	godot::ClassDB::bind_method(godot::D_METHOD("set_output_level", "level"), &HEGoLog::set_output_level);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_output_level"), &HEGoLog::get_output_level);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_store_level", "level"), &HoudiniLog::set_store_level);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_store_level"), &HoudiniLog::get_store_level);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_output_level", "level"), &HoudiniLog::set_output_level);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_output_level"), &HoudiniLog::get_output_level);
 
 	BIND_ENUM_CONSTANT(LEVEL_TRACE);
 	BIND_ENUM_CONSTANT(LEVEL_DEBUG);
@@ -570,4 +570,4 @@ void HEGoLog::_bind_methods()
 
 } // namespace Log
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

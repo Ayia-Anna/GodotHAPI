@@ -1,8 +1,8 @@
 Several HDAs in One Node
 ========================
 
-Chaining needs nothing from HEGo beyond
-:ref:`connect_input()<class_HEGoTransformableInputReceiverNode_method_connect_input>`. The
+Chaining needs nothing from GodotHAPI beyond
+:ref:`connect_input()<class_HoudiniTransformableInputReceiverNode_method_connect_input>`. The
 geometry never comes back to Godot in between — Houdini hands one node's output straight to
 the next — and only the last stage is cooked, because cooking it makes Houdini pull
 everything upstream.
@@ -29,7 +29,7 @@ everything upstream.
             return
         ...
 
-    func hego_get_panel_assets() -> Array:
+    func houdini_get_panel_assets() -> Array:
         return agent.panel_assets()
 
 Without the agent this is the same code with the asset nodes as members and
@@ -39,7 +39,7 @@ agent adds is the panel's view of the stages:
 .. code-block:: gdscript
 
     # agent.panel_assets() returns exactly this, built from show_in_panel() and highlight():
-    func hego_get_panel_assets() -> Array:
+    func houdini_get_panel_assets() -> Array:
         return [
             {"label": "detail", "asset": _detail, "highlight": false},
             {"label": "base", "asset": _base, "highlight": false},
@@ -71,7 +71,7 @@ The connection is cached on the source node *and* its output index, so moving an
 one output of the same HDA to another is seen as a change rather than skipped as already
 connected.
 
-Implementing ``hego_get_panel_assets()`` is the whole of what a multi-HDA node does
+Implementing ``houdini_get_panel_assets()`` is the whole of what a multi-HDA node does
 differently. The panel then shows one collapsible section per HDA, titled with its label, in
 the order the array gives. An entry with ``"highlight": true`` is opened and scrolled to; the
 panel notices within a quarter of a second, so a tool that moves the user on to its next
@@ -87,7 +87,7 @@ Three things to watch for, none of which will raise an error
 - **Every stage carries the node's transform.** ``agent.instantiate()`` does this, so call it
   for the upstream stages too; leaving one at the origin moves everything downstream by
   however far the node is from it. By hand, that is
-  :ref:`set_transform()<class_HEGoTransformableNode_method_set_transform>` on every stage,
+  :ref:`set_transform()<class_HoudiniTransformableNode_method_set_transform>` on every stage,
   not just the last.
 - **The input rows belong to the node, not to one HDA.** There is one input stash, and the
   panel shows it against the first HDA you list — so list the stage that takes the inputs

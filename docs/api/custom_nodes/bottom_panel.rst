@@ -14,33 +14,33 @@ exactly the same panel.
 
    * - Method
      - Effect
-   * - ``hego_use_bottom_panel() -> bool``
+   * - ``houdini_use_bottom_panel() -> bool``
      - Required. Returning ``true`` is what puts this node in the panel at all
    * - ``cook() -> void``
      - What the Recook button calls
-   * - ``hego_get_asset_node() -> HEGoAssetNode``
+   * - ``houdini_get_asset_node() -> HoudiniAssetNode``
      - The HDA whose parameters the panel shows
-   * - ``hego_get_asset_name() -> String``
+   * - ``houdini_get_asset_name() -> String``
      - The operator name, which the preset list is keyed by
-   * - ``hego_set_parm_stash(preset: PackedByteArray)``
+   * - ``houdini_set_parm_stash(preset: PackedByteArray)``
      - Where the panel writes the HDA's parameters back after each recook
-   * - ``hego_get_input_stash() -> Array`` / ``hego_set_input_stash(rows: Array)``
+   * - ``houdini_get_input_stash() -> Array`` / ``houdini_set_input_stash(rows: Array)``
      - The input rows, as ``{ "inputs": [...], "settings": {...} }`` per HDA input
-   * - ``hego_set_asset_name(name: String)``
+   * - ``houdini_set_asset_name(name: String)``
      - Implement this **only** if the HDA should be choosable in the panel. A node with its
        operator written into its script leaves it out and gets no picker button
-   * - ``hego_get_panel_assets() -> Array``
+   * - ``houdini_get_panel_assets() -> Array``
      - For a node cooking several HDAs; see :doc:`several_hdas`
 
 What each one costs you to leave out
 ------------------------------------
 
-- Without ``hego_get_asset_node()`` the panel has no parameters to show, and says so rather
+- Without ``houdini_get_asset_node()`` the panel has no parameters to show, and says so rather
   than erroring. A node driving its HDA entirely from exported properties can leave it out
   on purpose.
-- Without ``hego_get_asset_name()`` there is no preset list, because presets are stored per
+- Without ``houdini_get_asset_name()`` there is no preset list, because presets are stored per
   operator.
-- Without ``hego_set_parm_stash()`` the panel has nowhere to put the parameters after a
+- Without ``houdini_set_parm_stash()`` the panel has nowhere to put the parameters after a
   recook. A node whose own ``cook()`` ends with ``agent.save_parameters()`` has already
   stored them and loses nothing; one that does not will find the user's panel edits gone on
   the next scene load.

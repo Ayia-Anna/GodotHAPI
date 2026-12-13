@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=4 uid="uid://b33cyl0gm37nu"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_wis6o"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_wis6o"]
 [ext_resource type="Material" uid="uid://dt843kx56ash1" path="res://materials/foliage/stylized_tree_trunk_wind_01.tres" id="2_lfu2c"]
 [ext_resource type="Material" uid="uid://kfc07d6ylu5b" path="res://materials/foliage/stylized_tree_leaves_green_03.tres" id="3_fxwp2"]
 
@@ -81,19 +81,19 @@ _surfaces = [{
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_wis6o")
 asset_name = "Sop/HEGo_T3DStylizedTreeGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKc2VlZAlbIDAJbG9ja3M9MCBdCSgJMAkpCnRydW5rX21hdAlbIDAJbG9ja3M9MCBdCSgJcmVzOi8vbWF0ZXJpYWxzL2ZvbGlhZ2Uvc3R5bGl6ZWRfdHJlZV90cnVua193aW5kXzAxLnRyZXMJKQpsZWFmX21hdAlbIDAJbG9ja3M9MCBdCSgJcmVzOi8vbWF0ZXJpYWxzL2ZvbGlhZ2Uvc3R5bGl6ZWRfdHJlZV9sZWF2ZXNfZ3JlZW5fMDMudHJlcwkpCmVuYWJsZV9sZWF2ZXMJWyAwCWxvY2tzPTAgXQkoCSJvbiIJKQpzYXZlX3Jlc291cmNlCVsgMAlsb2Nrcz0wIF0JKAkib2ZmIgkpCnJlc291cmNlX3NhdmVfcGF0aAlbIDAJbG9ja3M9MCBdCSgJIiIJKQpjb2xfdHlwZQlbIDAJbG9ja3M9MCBdCSgJMAkpCmNvbnRyb2xsZXIJWyAwCWxvY2tzPTAgXQkoCTAJKQpsaW5lX25vaXNlX2Ftb3VudAlbIDAJbG9ja3M9MCBdCSgJMC4xMgkpCmxpbmVfbm9pc2Vfc2l6ZQlbIDAJbG9ja3M9MCBdCSgJMC41NwkpCm1lc2hfbm9pc2VfYW1vdW50CVsgMAlsb2Nrcz0wIF0JKAkwLjIxNgkpCnRydW5rCVsgMAlsb2Nrcz0wIF0JKAkwCSkKdHJ1bmtfbGVuZ3RoCVsgMAlsb2Nrcz0wIF0JKAkxLjQ5MDAwMDAwOTUzNjc0MzIJKQpyYWQJWyAwCWxvY2tzPTAgXQkoCTAuMDg5OTk5OTk2MTI1Njk4MDkJKQpyb290c190b2dnbGUJWyAwCWxvY2tzPTAgXQkoCSJvZmYiCSkKcm9vdF9vZmZzZXQJWyAwCWxvY2tzPTAgXQkoCTAuMTgwMDAwMDA3MTUyNTU3MzcJKQpmaXJzdF9icmFuY2hfbGV2ZWwJWyAwCWxvY2tzPTAgXQkoCTAJKQpsZW5ndGhfc2NhbGUJWyAwCWxvY2tzPTAgXQkoCTEJKQpsYXRfYW5nbGUJWyAwCWxvY2tzPTAgXQkoCTU4LjMJKQpsYXRfYW5nbGVfdmFyCVsgMAlsb2Nrcz0wIF0JKAk1LjEJKQpyb2xsCVsgMAlsb2Nrcz0wIF0JKAkyMC44CSkKcmFuZF9yb2xsCVsgMAlsb2Nrcz0wIF0JKAk4Mi44CSkKbGF0X2xlbmd0aAlbIDAJbG9ja3M9MCBdCSgJMC41NDAwMDAwMjE0NTc2NzIxCSkKbGF0X2xlbmd0aF9yYW5kCVsgMAlsb2Nrcz0wIF0JKAkxLjg3OTk5OTk5NTIzMTYyODQJKQpsYXRfbGVuZ3RoX3JhbXAycG9zCVsgMAlsb2Nrcz0wIF0JKAkwLjA3OTk5OTk5ODIxMTg2MDY2CSkKbGF0X2xlbmd0aF9yYW1wM3ZhbHVlCVsgMAlsb2Nrcz0wIF0JKAkwLjU3NQkpCmJlbmRfc3RyZW5ndGgJWyAwCWxvY2tzPTAgXQkoCS0wLjMxMDAwMDAwMjM4NDE4NTgJKQpncmF2X3N0cmVuZ3RoCVsgMAlsb2Nrcz0wIF0JKAkwLjAyOTk5OTk5OTMyOTQ0Nzc0NgkpCnNlY29uZF9icmFuY2hfbGV2ZWwJWyAwCWxvY2tzPTAgXQkoCTAJKQpub2Rlc19taW4JWyAwCWxvY2tzPTAgXQkoCTIJKQpub2Rlc19tYXgJWyAwCWxvY2tzPTAgXQkoCTUJKQpsYXRfYW5nbGUyCVsgMAlsb2Nrcz0wIF0JKAkyNy42CSkKbGF0X2FuZ2xlX3ZhcjIJWyAwCWxvY2tzPTAgXQkoCTEzLjI3CSkKcm9sbDIJWyAwCWxvY2tzPTAgXQkoCS0xMDUuNAkpCnJhbmRfcm9sbDIJWyAwCWxvY2tzPTAgXQkoCTcwLjEJKQpsYXRfbGVuZ3RoMglbIDAJbG9ja3M9MCBdCSgJMC42NTYJKQpsYXRfbGVuZ3RoX3JhbmQyCVsgMAlsb2Nrcz0wIF0JKAkwLjM3CSkKYmVuZF9zdHJlbmd0aDIJWyAwCWxvY2tzPTAgXQkoCS0xCSkKZ3Jhdl9zdHJlbmd0aDIJWyAwCWxvY2tzPTAgXQkoCTAuNTc1CSkKbGF0X2xlbmd0aF9yYW1wMnBvczIJWyAwCWxvY2tzPTAgXQkoCTAuMjM5OTk5OTk0NjM1NTgxOTcJKQpsYXRfbGVuZ3RoX3JhbXAzcG9zCVsgMAlsb2Nrcz0wIF0JKAkwLjQwNjYxMwkpCmxlYXZlcwlbIDAJbG9ja3M9MCBdCSgJMAkpCnZveGVsX3NpemUJWyAwCWxvY2tzPTAgXQkoCTAuMjU5OTk5OTkwNDYzMjU2ODQJKQpudW1fbGF0CVsgMAlsb2Nrcz0wIF0JKAkwLjA3OTk5OTk5ODIxMTg2MDY2CSkKbGF0X2xlbmd0aDMJWyAwCWxvY2tzPTAgXQkoCTAuMjUJKQp9Cg==")
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="TreeMesh_LOD0" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="TreeMesh_LOD0" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_864no")
 
-[node name="TreeMesh_LOD1" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="TreeMesh_LOD1" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_kpwd1")
 
-[node name="TreeMesh_LOD2" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="TreeMesh_LOD2" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_65u7i")

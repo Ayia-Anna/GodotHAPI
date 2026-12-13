@@ -1,8 +1,8 @@
-#ifndef HEGO_GEO_CACHE_H
-#define HEGO_GEO_CACHE_H
+#ifndef GODOT_HAPI_GEO_CACHE_H
+#define GODOT_HAPI_GEO_CACHE_H
 
 #include "hapi/houdini_api.h"
-#include "hego_session_manager.h"
+#include "houdini_session_manager.h"
 
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -32,7 +32,7 @@ namespace Geo
 /// rest are free.
 ///
 /// Validity is tied to the node's total cook count, so a cache invalidates itself as
-/// soon as anything recooks the node, whether HEGo asked for it or Houdini did.
+/// soon as anything recooks the node, whether GodotHAPI asked for it or Houdini did.
 ///
 /// Fetches run on the scheduler worker. Published outputs use only the cached
 /// readers on the main thread; a mutex protects maps while more attributes load.
@@ -41,7 +41,7 @@ class GeoCache
 public:
 	/// The cache for this node's current cook, building it if there is none.
 	/// Returns null when the display geo cannot be read.
-	static std::shared_ptr<GeoCache> acquire(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, bool auto_cook = true);
+	static std::shared_ptr<GeoCache> acquire(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, bool auto_cook = true);
 
 	/// Drops a node's cache. Only needed when a node goes away; a recook invalidates
 	/// itself through the cook count.
@@ -106,7 +106,7 @@ public:
 private:
 	static std::string attribute_key(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
 
-	HEGoSessionManager *my_session_mgr = nullptr;
+	HoudiniSessionManager *my_session_mgr = nullptr;
 	HAPI_NodeId my_node_id = -1;
 	int my_cook_count = -1;
 
@@ -124,6 +124,6 @@ private:
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
-#endif // HEGO_GEO_CACHE_H
+#endif // GODOT_HAPI_GEO_CACHE_H

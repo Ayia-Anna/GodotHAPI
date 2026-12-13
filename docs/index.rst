@@ -1,10 +1,10 @@
-HEGo Documentation
+GodotHAPI Documentation
 ==================
 
-HEGo brings Houdini Digital Assets into Godot: a Houdini session runs alongside the editor,
+GodotHAPI brings Houdini Digital Assets into Godot: a Houdini session runs alongside the editor,
 your HDAs cook there, and what they produce becomes ordinary Godot nodes in your scene.
 
-Start with :doc:`about/getting_started`, then :doc:`node_reference/hego_node_3d`, which is
+Start with :doc:`about/getting_started`, then :doc:`node_reference/houdini_node_3d`, which is
 the node most projects only ever need. Everything under :doc:`api/index` is for when you
 want to drive Houdini from a script of your own.
 
@@ -17,9 +17,9 @@ want to drive Houdini from a script of your own.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Using HEGo
+   :caption: Using GodotHAPI
 
-   node_reference/hego_node_3d
+   node_reference/houdini_node_3d
 
 .. toctree::
    :maxdepth: 2

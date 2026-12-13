@@ -1,11 +1,11 @@
 #include "util/node/create_nodes.h"
 #include "util/geo/geo_cache.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -31,7 +31,7 @@ godot::String resolve_godot_path(const godot::String &path)
 	return path;
 }
 
-bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &resolved_path, const godot::PackedByteArray &memory_buffer,
+bool load_asset_library(HoudiniSessionManager *session_mgr, const godot::String &resolved_path, const godot::PackedByteArray &memory_buffer,
 		bool allow_overwrite, HAPI_AssetLibraryId &out_library_id, godot::PackedStringArray &out_asset_names, godot::String &out_error)
 {
 	out_library_id = -1;
@@ -41,7 +41,7 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 	if (session_mgr == nullptr || !session_mgr->is_session_active())
 	{
 		out_error = "Houdini Engine session is not active.";
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 		return false;
 	}
 
@@ -50,7 +50,7 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 
 	if (memory_buffer.size() > 0)
 	{
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE,
+		GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE,
 				"Loading HDA library from memory (" + godot::String::num_int64(memory_buffer.size()) + " bytes): " + resolved_path);
 		res = HoudiniApi::LoadAssetLibraryFromMemory(session, reinterpret_cast<const char *>(memory_buffer.ptr()),
 				static_cast<int>(memory_buffer.size()), allow_overwrite ? 1 : 0, &out_library_id);
@@ -60,20 +60,20 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 		if (resolved_path.is_empty())
 		{
 			out_error = "HDA file path is empty.";
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 			return false;
 		}
 
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Loading HDA library from file: " + resolved_path);
+		GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Loading HDA library from file: " + resolved_path);
 		godot::CharString path_utf8 = resolved_path.utf8();
 		res = HoudiniApi::LoadAssetLibraryFromFile(session, path_utf8.get_data(), allow_overwrite ? 1 : 0, &out_library_id);
 	}
 
 	if (res != HAPI_RESULT_SUCCESS || out_library_id < 0)
 	{
-		std::string hapi_err = HEGo::Util::Hapi::get_last_error(session);
+		std::string hapi_err = GodotHAPI::Util::Hapi::get_last_error(session);
 		out_error = "Failed to load HDA library '" + resolved_path + "'" + (hapi_err.empty() ? "" : (": " + godot::String(hapi_err.c_str())));
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 		return false;
 	}
 
@@ -81,9 +81,9 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 	res = HoudiniApi::GetAvailableAssetCount(session, out_library_id, &asset_count);
 	if (res != HAPI_RESULT_SUCCESS || asset_count <= 0)
 	{
-		std::string hapi_err = HEGo::Util::Hapi::get_last_error(session);
+		std::string hapi_err = GodotHAPI::Util::Hapi::get_last_error(session);
 		out_error = "HDA library '" + resolved_path + "' has no available assets" + (hapi_err.empty() ? "" : (": " + godot::String(hapi_err.c_str())));
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 		return false;
 	}
 
@@ -91,13 +91,13 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 	res = HoudiniApi::GetAvailableAssets(session, out_library_id, handles.data(), asset_count);
 	if (res != HAPI_RESULT_SUCCESS)
 	{
-		std::string hapi_err = HEGo::Util::Hapi::get_last_error(session);
+		std::string hapi_err = GodotHAPI::Util::Hapi::get_last_error(session);
 		out_error = "Failed to read asset names from HDA library '" + resolved_path + "'" + (hapi_err.empty() ? "" : (": " + godot::String(hapi_err.c_str())));
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 		return false;
 	}
 
-	const godot::PackedStringArray resolved_names = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), asset_count);
+	const godot::PackedStringArray resolved_names = GodotHAPI::Util::Hapi::get_strings_batch_packed(session, handles.data(), asset_count);
 	for (int i = 0; i < resolved_names.size(); ++i)
 	{
 		if (!resolved_names[i].is_empty())
@@ -109,17 +109,17 @@ bool load_asset_library(HEGoSessionManager *session_mgr, const godot::String &re
 	if (out_asset_names.is_empty())
 	{
 		out_error = "HDA library '" + resolved_path + "' returned empty asset names.";
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, out_error);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, out_error);
 		return false;
 	}
 
-	HEGo::Util::Log::info(HEGo::Util::Log::Category::NODE,
+	GodotHAPI::Util::Log::info(GodotHAPI::Util::Log::Category::NODE,
 			"Loaded HDA library '" + resolved_path + "' (" + godot::String::num_int64(out_asset_names.size()) + " asset(s))");
 	return true;
 }
 
 // Load a new HDA asset
-bool load_asset(HEGoSessionManager *session_mgr, const char *otl_path, HAPI_AssetLibraryId &asset_library_id, std::string &asset_name)
+bool load_asset(HoudiniSessionManager *session_mgr, const char *otl_path, HAPI_AssetLibraryId &asset_library_id, std::string &asset_name)
 {
 	if (otl_path == nullptr || otl_path[0] == '\0')
 	{
@@ -139,22 +139,22 @@ bool load_asset(HEGoSessionManager *session_mgr, const char *otl_path, HAPI_Asse
 }
 
 // Query and list the parameters of the given node
-bool get_parms(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+bool get_parms(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	// Kept for header compatibility; parameter retrieval lives in util/parm/get_parms.cpp
 	return session_mgr != nullptr && node_id >= 0;
 }
 
 // Query and list the point, vertex, prim and detail attributes of the given node
-bool get_attribs(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_PartId part_id)
+bool get_attribs(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_PartId part_id)
 {
 	// Kept for header compatibility; attribute retrieval lives in util/attrib/fetch_attribs.cpp
 	return session_mgr != nullptr && node_id >= 0 && part_id >= 0;
 }
 
-HAPI_NodeId instantiate_hda_from_name(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
+HAPI_NodeId instantiate_hda_from_name(HoudiniSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
 {
-	HEGo::Util::Log::line();
+	GodotHAPI::Util::Log::line();
 
 	godot::CharString utf8 = name.utf8();
 	std::string asset_name(utf8.get_data(), utf8.length());
@@ -163,18 +163,18 @@ HAPI_NodeId instantiate_hda_from_name(HEGoSessionManager *session_mgr, const god
 
 	if (node_id < 0)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, "Couldn't instantiate asset. Make sure your name is correct, e.g. Sop/hego_example_hda");
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, "Check https://www.sidefx.com/docs/hengine/group___nodes.html#ga805b9d498cfd0b8709b1a05f59a538a6 for "
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, "Couldn't instantiate asset. Make sure your name is correct, e.g. Sop/houdini_example_hda");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, "Check https://www.sidefx.com/docs/hengine/group___nodes.html#ga805b9d498cfd0b8709b1a05f59a538a6 for "
 							   "reference");
 	}
 
 	return node_id;
 }
 
-HAPI_NodeId instantiate_hda_from_path(HEGoSessionManager *session_mgr, const godot::String &path, HAPI_NodeId node_id)
+HAPI_NodeId instantiate_hda_from_path(HoudiniSessionManager *session_mgr, const godot::String &path, HAPI_NodeId node_id)
 {
-	HEGo::Util::Log::line();
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Loading asset from path: " + path);
+	GodotHAPI::Util::Log::line();
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Loading asset from path: " + path);
 
 	godot::CharString otl_utf8 = path.utf8();
 	HAPI_AssetLibraryId asset_id = -1;
@@ -182,25 +182,25 @@ HAPI_NodeId instantiate_hda_from_path(HEGoSessionManager *session_mgr, const god
 
 	if (!load_asset(session_mgr, otl_utf8.get_data(), asset_id, asset_name))
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, "Can't load asset from path: " + path);
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, "Can't load asset from path: " + path);
 		return -1;
 	}
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Loaded asset: " + godot::String::utf8(asset_name.c_str()));
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Loaded asset: " + godot::String::utf8(asset_name.c_str()));
 	return instantiate_hda(session_mgr, &asset_name, node_id);
 }
 
-HAPI_NodeId instantiate_hda(HEGoSessionManager *session_mgr, const std::string *asset_name, HAPI_NodeId node_id)
+HAPI_NodeId instantiate_hda(HoudiniSessionManager *session_mgr, const std::string *asset_name, HAPI_NodeId node_id)
 {
 	RETURN_IF_VALID_NODE_ID(node_id, session_mgr->get_session());
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Instantiating op: " + godot::String(asset_name->c_str()));
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Instantiating op: " + godot::String(asset_name->c_str()));
 	return create_and_cook_node(session_mgr, asset_name->c_str(), node_id);
 }
 
-HAPI_NodeId create_and_cook_node(HEGoSessionManager *session_mgr, const char *operator_name, HAPI_NodeId node_id)
+HAPI_NodeId create_and_cook_node(HoudiniSessionManager *session_mgr, const char *operator_name, HAPI_NodeId node_id)
 {
 	RETURN_IF_VALID_NODE_ID(node_id, session_mgr->get_session());
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Creating and cooking node: " + godot::String(operator_name) + "...");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Creating and cooking node: " + godot::String(operator_name) + "...");
 
 	// Use HOUDINI_CHECK_ERROR_RETURN to gracefully handle license failures and return invalid node
 	HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::CreateNode(session_mgr->get_session(), -1, operator_name, "", false, &node_id), -1);
@@ -210,10 +210,10 @@ HAPI_NodeId create_and_cook_node(HEGoSessionManager *session_mgr, const char *op
 	return node_id;
 }
 
-HAPI_NodeId create_and_cook_input_node(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
+HAPI_NodeId create_and_cook_input_node(HoudiniSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
 {
 	RETURN_IF_VALID_NODE_ID(node_id, session_mgr->get_session());
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Creating input node");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Creating input node");
 
 	HOUDINI_CHECK_ERROR(HoudiniApi::CreateInputNode(session_mgr->get_session(), -1, &node_id, name.utf8()));
 	HOUDINI_CHECK_ERROR(HoudiniApi::CookNode(session_mgr->get_session(), node_id, session_mgr->get_cook_options()));
@@ -221,25 +221,25 @@ HAPI_NodeId create_and_cook_input_node(HEGoSessionManager *session_mgr, const go
 	return node_id;
 }
 
-HAPI_NodeId create_and_cook_input_curve_node(HEGoSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
+HAPI_NodeId create_and_cook_input_curve_node(HoudiniSessionManager *session_mgr, const godot::String &name, HAPI_NodeId node_id)
 {
 	RETURN_IF_VALID_NODE_ID(node_id, session_mgr->get_session());
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Creating input curve node");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Creating input curve node");
 	HOUDINI_CHECK_ERROR(HoudiniApi::CreateInputCurveNode(session_mgr->get_session(), -1, &node_id, name.utf8()));
 	session_mgr->wait_for_ready();
 	return node_id;
 }
 
-HAPI_NodeId instantiate_geo_file(HEGoSessionManager *session_mgr, const godot::String &resolved_path, HAPI_NodeId node_id)
+HAPI_NodeId instantiate_geo_file(HoudiniSessionManager *session_mgr, const godot::String &resolved_path, HAPI_NodeId node_id)
 {
 	if (session_mgr == nullptr || !session_mgr->is_session_active())
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, "Cannot load geometry file: Houdini session is not active.");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, "Cannot load geometry file: Houdini session is not active.");
 		return -1;
 	}
 	if (resolved_path.is_empty())
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::NODE, "Cannot load geometry file: path is empty.");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::NODE, "Cannot load geometry file: path is empty.");
 		return -1;
 	}
 
@@ -260,8 +260,8 @@ HAPI_NodeId instantiate_geo_file(HEGoSessionManager *session_mgr, const godot::S
 
 	if (!reusing_existing)
 	{
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Creating Sop/file node for geometry file: " + resolved_path);
-		HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::CreateNode(session, -1, "Sop/file", "hego_geo_file", false, &node_id), -1);
+		GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Creating Sop/file node for geometry file: " + resolved_path);
+		HOUDINI_CHECK_ERROR_RETURN(HoudiniApi::CreateNode(session, -1, "Sop/file", "houdini_geo_file", false, &node_id), -1);
 	}
 
 	HAPI_ParmId file_parm_id = -1;
@@ -284,18 +284,18 @@ HAPI_NodeId instantiate_geo_file(HEGoSessionManager *session_mgr, const godot::S
 		return -1;
 	}
 
-	HEGo::Util::Geo::GeoCache::invalidate(node_id);
+	GodotHAPI::Util::Geo::GeoCache::invalidate(node_id);
 	return node_id;
 }
 
-bool delete_node(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+bool delete_node(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	if (node_id < 0)
 	{
 		return false;
 	}
 
-	HEGo::Util::Geo::GeoCache::invalidate(node_id);
+	GodotHAPI::Util::Geo::GeoCache::invalidate(node_id);
 
 	if (session_mgr == nullptr || !session_mgr->is_session_active())
 	{
@@ -330,15 +330,15 @@ bool delete_node(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
 	HAPI_Result res = HoudiniApi::DeleteNode(session, target_id);
 	if (res != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::NODE,
-				"Failed to delete Houdini node " + godot::String::num_int64(target_id) + ": " + HEGo::Util::Hapi::get_last_error(session).c_str());
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::NODE,
+				"Failed to delete Houdini node " + godot::String::num_int64(target_id) + ": " + GodotHAPI::Util::Hapi::get_last_error(session).c_str());
 		return false;
 	}
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::NODE, "Deleted Houdini node " + godot::String::num_int64(target_id));
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::NODE, "Deleted Houdini node " + godot::String::num_int64(target_id));
 	return true;
 }
 
 } // namespace Node
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

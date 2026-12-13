@@ -1,9 +1,9 @@
 #include "util/material/material_extractor.h"
 
 #include "hapi/houdini_api.h"
-#include "hego_api.h"
-#include "hego_session_manager.h"
-#include "util/hego_util.h"
+#include "houdini_engine.h"
+#include "houdini_session_manager.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 #include "util/parm/get_parms.h"
 #include "util/task/task_helpers.h"
@@ -15,22 +15,22 @@
 
 #include <vector>
 
-using HEGo::Util::Task::fail;
-using HEGo::Util::Task::make_failed;
-using HEGo::Util::Task::submit_failable;
+using GodotHAPI::Util::Task::fail;
+using GodotHAPI::Util::Task::make_failed;
+using GodotHAPI::Util::Task::submit_failable;
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
 bool is_session_ready()
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	return api != nullptr && api->get_session_manager() != nullptr && api->get_session_manager()->is_session_active();
 }
 } // namespace
 
-godot::Ref<HEGoTask> HEGoMaterialExtractor::get_face_material_ids(int asset_node_id, int part_id)
+godot::Ref<HoudiniTask> HoudiniMaterialExtractor::get_face_material_ids(int asset_node_id, int part_id)
 {
 	if (!is_session_ready() || asset_node_id < 0)
 	{
@@ -38,7 +38,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::get_face_material_ids(int asset_node
 	}
 
 	return submit_failable("Get face materials", asset_node_id,
-			[asset_node_id, part_id](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+			[asset_node_id, part_id](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant {
 				godot::Dictionary out;
 				out["ok"] = false;
 				HAPI_Session *session = mgr->get_session();
@@ -60,7 +60,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::get_face_material_ids(int asset_node
 				if (HoudiniApi::GetMaterialNodeIdsOnFaces(
 							session, geo_info.nodeId, part_id, &all_same, ids.data(), 0, part_info.faceCount) != HAPI_RESULT_SUCCESS)
 				{
-					fail(task, "GetMaterialNodeIdsOnFaces failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+					fail(task, "GetMaterialNodeIdsOnFaces failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 					return out;
 				}
 
@@ -78,14 +78,14 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::get_face_material_ids(int asset_node
 			});
 }
 
-godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_material_info(int material_node_id)
+godot::Ref<HoudiniTask> HoudiniMaterialExtractor::extract_material_info(int material_node_id)
 {
 	if (!is_session_ready() || material_node_id < 0)
 	{
 		return make_failed("Cannot extract material info - invalid material node or inactive session.", "Extract material info", material_node_id);
 	}
 
-	return submit_failable("Extract material info", material_node_id, [material_node_id](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+	return submit_failable("Extract material info", material_node_id, [material_node_id](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant {
 		godot::Dictionary out;
 		out["ok"] = false;
 		out["node_id"] = material_node_id;
@@ -94,7 +94,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_material_info(int material_n
 		HAPI_MaterialInfo mat_info{};
 		if (HoudiniApi::GetMaterialInfo(session, material_node_id, &mat_info) != HAPI_RESULT_SUCCESS)
 		{
-			fail(task, "GetMaterialInfo failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+			fail(task, "GetMaterialInfo failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 			return out;
 		}
 
@@ -103,13 +103,13 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_material_info(int material_n
 		out["has_changed"] = static_cast<bool>(mat_info.hasChanged);
 		if (mat_info.exists)
 		{
-			out["parms"] = HEGo::Util::Parm::get_parm_dict(mgr, material_node_id);
+			out["parms"] = GodotHAPI::Util::Parm::get_parm_dict(mgr, material_node_id);
 		}
 		return out;
 	});
 }
 
-godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
+godot::Ref<HoudiniTask> HoudiniMaterialExtractor::extract_texture_image(
 		int material_node_id, godot::String texture_parm_name, godot::String image_planes)
 {
 	if (!is_session_ready() || material_node_id < 0 || texture_parm_name.is_empty())
@@ -118,7 +118,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
 	}
 
 	return submit_failable("Extract texture " + texture_parm_name, material_node_id,
-			[material_node_id, texture_parm_name, image_planes](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+			[material_node_id, texture_parm_name, image_planes](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant {
 				HAPI_Session *session = mgr->get_session();
 				const godot::CharString parm_cs = texture_parm_name.utf8();
 				HAPI_ParmId parm_id = -1;
@@ -130,7 +130,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
 
 				if (HoudiniApi::RenderTextureToImage(session, material_node_id, parm_id) != HAPI_RESULT_SUCCESS)
 				{
-					fail(task, "RenderTextureToImage failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+					fail(task, "RenderTextureToImage failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 					return godot::Ref<godot::Image>();
 				}
 
@@ -143,7 +143,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
 					if (HoudiniApi::ExtractImageToMemory(session, material_node_id, "PNG", "C", &buffer_size) != HAPI_RESULT_SUCCESS ||
 							buffer_size <= 0)
 					{
-						fail(task, "ExtractImageToMemory failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+						fail(task, "ExtractImageToMemory failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 						return godot::Ref<godot::Image>();
 					}
 				}
@@ -153,7 +153,7 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
 				if (HoudiniApi::GetImageMemoryBuffer(
 							session, material_node_id, reinterpret_cast<char *>(bytes.ptrw()), buffer_size) != HAPI_RESULT_SUCCESS)
 				{
-					fail(task, "GetImageMemoryBuffer failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+					fail(task, "GetImageMemoryBuffer failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 					return godot::Ref<godot::Image>();
 				}
 
@@ -168,13 +168,13 @@ godot::Ref<HEGoTask> HEGoMaterialExtractor::extract_texture_image(
 			});
 }
 
-void HEGoMaterialExtractor::_bind_methods()
+void HoudiniMaterialExtractor::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("get_face_material_ids", "asset_node_id", "part_id"),
-			&HEGoMaterialExtractor::get_face_material_ids, DEFVAL(0));
-	godot::ClassDB::bind_method(godot::D_METHOD("extract_material_info", "material_node_id"), &HEGoMaterialExtractor::extract_material_info);
+			&HoudiniMaterialExtractor::get_face_material_ids, DEFVAL(0));
+	godot::ClassDB::bind_method(godot::D_METHOD("extract_material_info", "material_node_id"), &HoudiniMaterialExtractor::extract_material_info);
 	godot::ClassDB::bind_method(godot::D_METHOD("extract_texture_image", "material_node_id", "texture_parm_name", "image_planes"),
-			&HEGoMaterialExtractor::extract_texture_image, DEFVAL("C A"));
+			&HoudiniMaterialExtractor::extract_texture_image, DEFVAL("C A"));
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

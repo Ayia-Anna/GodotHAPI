@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the official Houdini 22.0.429 HAPI headers for compiling HEGo."""
+"""Fetch the official Houdini 22.0.429 HAPI headers for compiling GodotHAPI."""
 
 import argparse
 import hashlib
@@ -67,7 +67,7 @@ def install_headers(files, output, force):
         f"{hashlib.sha256(content).hexdigest()}  {relative.as_posix()}\n"
         for relative, content in files.items()
     ).encode("utf-8")
-    files[Path("PROVENANCE.md")] = f"""# Official HAPI headers for HEGo
+    files[Path("PROVENANCE.md")] = f"""# Official HAPI headers for GodotHAPI
 
 - Source: {ARCHIVE_URL}
 - Release: https://github.com/sideeffects/HoudiniEngineForUnreal/releases/tag/v4.0.1
@@ -105,7 +105,7 @@ def main():
             # Some python.org macOS installs have no bundled CA store configured.
             if sys.platform == "darwin" and not context.get_ca_certs() and Path("/etc/ssl/cert.pem").is_file():
                 context.load_verify_locations(cafile="/etc/ssl/cert.pem")
-            with tempfile.TemporaryDirectory(prefix="hego-hapi-") as directory:
+            with tempfile.TemporaryDirectory(prefix="godot-hapi-") as directory:
                 archive = Path(directory) / "houdini-engine.zip"
                 with urllib.request.urlopen(ARCHIVE_URL, timeout=60, context=context) as response, archive.open("wb") as target:
                     shutil.copyfileobj(response, target)

@@ -1,7 +1,7 @@
 #include "util/parm/set_parms.h"
 
 #include "hapi/houdini_api.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 
 #include <godot_cpp/variant/array.hpp>
@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -62,7 +62,7 @@ bool set_int_tuple(HAPI_Session *session, HAPI_NodeId node_id, const char *name_
 	return true;
 }
 
-void set_parm_impl(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, godot::Variant *value, bool wait)
+void set_parm_impl(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, godot::Variant *value, bool wait)
 {
 	if (session_mgr == nullptr || value == nullptr)
 	{
@@ -211,7 +211,7 @@ void set_parm_impl(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const g
 			break;
 		}
 		default:
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM, "Unsupported Variant type for parameter '" + parm_name + "'");
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::PARM, "Unsupported Variant type for parameter '" + parm_name + "'");
 			return;
 	}
 
@@ -222,17 +222,17 @@ void set_parm_impl(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const g
 }
 } // namespace
 
-void set_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value)
+void set_parm(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value)
 {
 	set_parm_impl(session_mgr, node_id, parm_name, value, true);
 }
 
-void set_parm_no_wait(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value)
+void set_parm_no_wait(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, godot::String parm_name, godot::Variant *value)
 {
 	set_parm_impl(session_mgr, node_id, parm_name, value, false);
 }
 
-bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, int index)
+bool revert_parm_to_default(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, int index)
 {
 	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0 || parm_name.is_empty())
 	{
@@ -253,8 +253,8 @@ bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id
 
 	if (res != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM,
-				"Failed to revert parameter '" + parm_name + "' to default: " + HEGo::Util::Hapi::get_last_error(session).c_str());
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::PARM,
+				"Failed to revert parameter '" + parm_name + "' to default: " + GodotHAPI::Util::Hapi::get_last_error(session).c_str());
 		return false;
 	}
 
@@ -262,7 +262,7 @@ bool revert_parm_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id
 	return true;
 }
 
-bool revert_all_parms_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+bool revert_all_parms_to_default(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0)
 	{
@@ -307,7 +307,7 @@ bool revert_all_parms_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId no
 	}
 
 	const std::vector<godot::String> names =
-			HEGo::Util::Hapi::get_strings_batch(session, name_handles.data(), static_cast<int>(name_handles.size()));
+			GodotHAPI::Util::Hapi::get_strings_batch(session, name_handles.data(), static_cast<int>(name_handles.size()));
 	for (const godot::String &parm_name : names)
 	{
 		if (parm_name.is_empty())
@@ -322,7 +322,7 @@ bool revert_all_parms_to_default(HEGoSessionManager *session_mgr, HAPI_NodeId no
 	return true;
 }
 
-bool set_ramp_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, const godot::Array &stops)
+bool set_ramp_parm(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, const godot::String &parm_name, const godot::Array &stops)
 {
 	if (session_mgr == nullptr || !session_mgr->is_session_active() || node_id < 0 || parm_name.is_empty())
 	{
@@ -336,8 +336,8 @@ bool set_ramp_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const g
 	// 1. Resize the ramp multiparm to the target number of stops.
 	if (HoudiniApi::SetParmIntValue(session, node_id, name_cs.get_data(), 0, stop_count) != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM,
-				"Failed to set ramp stop count on '" + parm_name + "': " + HEGo::Util::Hapi::get_last_error(session).c_str());
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::PARM,
+				"Failed to set ramp stop count on '" + parm_name + "': " + GodotHAPI::Util::Hapi::get_last_error(session).c_str());
 		return false;
 	}
 
@@ -440,15 +440,15 @@ bool set_ramp_parm(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const g
 	return true;
 }
 
-void remove_multiparm_instance(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position)
+void remove_multiparm_instance(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position)
 {
 	HOUDINI_CHECK_ERROR(HoudiniApi::RemoveMultiparmInstance(session_mgr->get_session(), node_id, parm_id, instance_position));
 }
 
-void insert_multiparm_instance(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position)
+void insert_multiparm_instance(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_ParmId parm_id, int instance_position)
 {
 	HOUDINI_CHECK_ERROR(HoudiniApi::InsertMultiparmInstance(session_mgr->get_session(), node_id, parm_id, instance_position));
 }
 } // namespace Parm
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

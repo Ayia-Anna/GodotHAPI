@@ -8,13 +8,13 @@
 #include <cstring>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
 namespace Geo
 {
-godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, const godot::PackedStringArray &read_prim_attribs,
+godot::Array fetch_curves(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, const godot::PackedStringArray &read_prim_attribs,
 		const godot::PackedStringArray &read_point_attribs, bool auto_cook)
 {
 	godot::Array curves;
@@ -22,7 +22,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 	const HAPI_Session *session = session_mgr != nullptr ? session_mgr->get_session() : nullptr;
 	if (session == nullptr || HoudiniApi::IsSessionValid(session) != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Cannot get curve points: invalid session.");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Cannot get curve points: invalid session.");
 		return curves;
 	}
 
@@ -42,7 +42,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 		HAPI_CurveInfo curve_info;
 		if (HoudiniApi::GetCurveInfo(session, geo_info.nodeId, part_info.id, &curve_info) != HAPI_RESULT_SUCCESS)
 		{
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to read curve info for part id " + godot::String::num_int64(part_info.id));
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to read curve info for part id " + godot::String::num_int64(part_info.id));
 			continue;
 		}
 
@@ -56,7 +56,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 		std::vector<int> curve_counts(static_cast<size_t>(curve_count), 0);
 		if (HoudiniApi::GetCurveCounts(session, geo_info.nodeId, part_info.id, curve_counts.data(), 0, curve_count) != HAPI_RESULT_SUCCESS)
 		{
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to read curve counts for part id " + godot::String::num_int64(part_info.id));
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to read curve counts for part id " + godot::String::num_int64(part_info.id));
 			return curves;
 		}
 
@@ -65,7 +65,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 		{
 			if (HoudiniApi::GetCurveOrders(session, geo_info.nodeId, part_info.id, curve_orders.data(), 0, curve_count) != HAPI_RESULT_SUCCESS)
 			{
-				HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to read curve orders for part id " + godot::String::num_int64(part_info.id));
+				GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to read curve orders for part id " + godot::String::num_int64(part_info.id));
 				return curves;
 			}
 		}
@@ -76,7 +76,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 			all_knots.resize(static_cast<size_t>(curve_info.knotCount));
 			if (HoudiniApi::GetCurveKnots(session, geo_info.nodeId, part_info.id, all_knots.data(), 0, curve_info.knotCount) != HAPI_RESULT_SUCCESS)
 			{
-				HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to read curve knots for part id " + godot::String::num_int64(part_info.id));
+				GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to read curve knots for part id " + godot::String::num_int64(part_info.id));
 				all_knots.clear();
 			}
 		}
@@ -96,7 +96,7 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 
 			if (num_verts < order || vert_offset + num_verts > positions.size())
 			{
-				HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Invalid curve data for part id " + godot::String::num_int64(part_info.id) +
+				GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Invalid curve data for part id " + godot::String::num_int64(part_info.id) +
 						": num verts " + godot::String::num_int64(num_verts) + " is less than order " + godot::String::num_int64(order));
 				vert_offset += num_verts;
 				knot_offset += knot_len;
@@ -137,4 +137,4 @@ godot::Array fetch_curves(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 }
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

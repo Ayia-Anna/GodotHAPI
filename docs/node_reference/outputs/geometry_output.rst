@@ -62,34 +62,34 @@ Mesh output is controlled by primitive attributes:
      - Attribute Type
      - Attribute Owner
      - Description
-   * - ``hego_lod``
+   * - ``godot_lod``
      - Float
      - Prim
      - LOD switch distance value in range 0–1. Most detailed mesh should be 0
-   * - ``hego_mesh_instance``
+   * - ``godot_mesh_instance``
      - String
      - Prim
-     - Output node path/name under HEGoNode3D/Outputs. One HDA can create multiple meshes, split by this path attribute
-   * - ``hego_material``
+     - Output node path/name under HoudiniNode3D/Outputs. One HDA can create multiple meshes, split by this path attribute
+   * - ``godot_material``
      - String
      - Prim
      - Material resource path assigned
-   * - ``hego_storage_mode``
+   * - ``godot_storage_mode``
      - Int
      - Prim
      - 0 = MeshInstance3D in scene, 1 = save as resource only, 2 = save as resource and spawn MeshInstance3D
-   * - ``hego_resource_save_path``
+   * - ``godot_resource_save_path``
      - String
      - Prim
-     - Mesh resource save path when ``hego_storage_mode`` > 0
-   * - ``hego_col_type``
+     - Mesh resource save path when ``godot_storage_mode`` > 0
+   * - ``godot_col_type``
      - Int
      - Prim
      - Collision type: 0 = no collision, 1 = multiple convex shapes, 2 = single convex shape, 3 = trimesh collision
-   * - ``hego_col_decomp_settings``
+   * - ``godot_col_decomp_settings``
      - Dictionary
      - Prim
-     - Convex decomposition settings used when ``hego_col_type`` = 1. See below for accepted keys.
+     - Convex decomposition settings used when ``godot_col_type`` = 1. See below for accepted keys.
 
 Example
 -------
@@ -100,26 +100,26 @@ trimesh collider:
 .. code-block:: c
 
    // Primitive wrangle on the geometry you want to output
-   s@hego_mesh_instance = "Building";              // one MeshInstance3D named Building
-   s@hego_material = "res://materials/brick.tres"; // one surface per material value
-   i@hego_col_type = 3;                            // 3 = trimesh collision
+   s@godot_mesh_instance = "Building";              // one MeshInstance3D named Building
+   s@godot_material = "res://materials/brick.tres"; // one surface per material value
+   i@godot_col_type = 3;                            // 3 = trimesh collision
 
-That produces ``HEGoNode3D/Outputs/Building`` with the brick material applied and a
+That produces ``HoudiniNode3D/Outputs/Building`` with the brick material applied and a
 collision shape generated from the mesh. Splitting the same geometry across two
-``hego_material`` values gives one mesh with two surfaces; two ``hego_mesh_instance``
+``godot_material`` values gives one mesh with two surfaces; two ``godot_mesh_instance``
 values give two nodes.
 
 Splitting Output into Multiple Meshes
 --------------------------------------
 
 You can split one output into multiple meshes by assigning different
-``hego_mesh_instance`` paths across primitives. This is useful for organizing outputs
+``godot_mesh_instance`` paths across primitives. This is useful for organizing outputs
 or applying different materials and settings per mesh.
 
 Convex Decomposition Settings
 ------------------------------
 
-The ``hego_col_decomp_settings`` dictionary accepts the following keys when generating 
+The ``godot_col_decomp_settings`` dictionary accepts the following keys when generating 
 multiple convex collision shapes:
 
 - ``convex_hull_approximation`` (bool)

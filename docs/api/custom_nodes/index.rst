@@ -1,25 +1,25 @@
 Writing Your Own Node
 =====================
 
-:doc:`HEGoNode3D </node_reference/hego_node_3d>` covers the great majority of tools. It picks
+:doc:`HoudiniNode3D </node_reference/houdini_node_3d>` covers the great majority of tools. It picks
 an HDA, shows its parameters in the bottom panel, feeds it the nodes you wire into its
 inputs, cooks it and builds Godot nodes from whatever comes back.
 
 Write your own node when you want something it does not do: your own attributes, your own
 output nodes, exported properties instead of panel widgets, or several HDAs chained together.
 
-What HEGo asks of a node
+What GodotHAPI asks of a node
 ------------------------
 
 Almost nothing. A custom node is an ordinary ``@tool`` script on whatever class suits it,
 with a ``cook()`` method and however many of the
 :doc:`bottom panel methods <bottom_panel>` you want. There is no base class to extend and no
-interface to implement; HEGo never looks at your node's type.
+interface to implement; GodotHAPI never looks at your node's type.
 
-Everything a cook does is a method on :ref:`HEGoAssetNode<class_HEGoAssetNode>`, and every
+Everything a cook does is a method on :ref:`HoudiniAssetNode<class_HoudiniAssetNode>`, and every
 one of those returns a :doc:`task </api/task_pattern>` you await. That is the whole API.
 
-Nothing in ``HEGoNode3D`` is privileged either. It is a GDScript file making the same calls,
+Nothing in ``HoudiniNode3D`` is privileged either. It is a GDScript file making the same calls,
 so reading its ``cook()`` is a fair worked example.
 
 A node, written out in full
@@ -41,11 +41,11 @@ sessions, its mesh put on itself:
 
     # The asset node is a member, not a local: it carries the Houdini node id, and building a
     # new one every cook would leave the old Houdini node behind and lose its parameters.
-    var _fence: HEGoAssetNode
+    var _fence: HoudiniAssetNode
 
     func cook() -> void:
         if _fence == null:
-            _fence = HEGoAssetNode.new()
+            _fence = HoudiniAssetNode.new()
             _fence.op_name = ASSET_NAME
 
         var existed := _fence.get_id() >= 0
@@ -67,29 +67,29 @@ sessions, its mesh put on itself:
             return
 
         var summary = await _wait(_fence.get_output_summary())
-        var context := HEGoOutputContext.create(self, _fence, summary)
+        var context := HoudiniOutputContext.create(self, _fence, summary)
 
-        var meshes := await HEGoMeshOutput.fetch_meshes(context)
+        var meshes := await HoudiniMeshOutput.fetch_meshes(context)
         mesh = meshes.values()[0] if not meshes.is_empty() else null
 
         var preset = await _wait(_fence.get_preset())
         parm_stash = preset if preset is PackedByteArray else PackedByteArray()
 
-    func _wait(task: HEGoTask) -> Variant:
-        while task.get_status() < HEGoTask.COMPLETED:
+    func _wait(task: HoudiniTask) -> Variant:
+        while task.get_status() < HoudiniTask.COMPLETED:
             await get_tree().process_frame
-        if task.get_status() == HEGoTask.FAILED:
+        if task.get_status() == HoudiniTask.FAILED:
             push_error(task.get_error_message())
             return null
         return task.get_result()
 
     # ── Bottom panel interface ──────────────────────────────────────────────
-    func hego_use_bottom_panel() -> bool: return true
-    func hego_get_asset_node() -> HEGoAssetNode: return _fence
-    func hego_get_asset_name() -> String: return ASSET_NAME
-    func hego_set_parm_stash(preset: PackedByteArray) -> void: parm_stash = preset
+    func houdini_use_bottom_panel() -> bool: return true
+    func houdini_get_asset_node() -> HoudiniAssetNode: return _fence
+    func houdini_get_asset_name() -> String: return ASSET_NAME
+    func houdini_set_parm_stash(preset: PackedByteArray) -> void: parm_stash = preset
 
-That node works, and nothing in HEGo treats it as a second-class citizen. Read it once: the
+That node works, and nothing in GodotHAPI treats it as a second-class citizen. Read it once: the
 rest of this section is about the parts of it worth knowing, and about the object that will
 write most of them for you.
 
@@ -108,7 +108,7 @@ The same node, with the agent
     @export_tool_button("Cook", "Bake") var action_cook = func(): cook()
     @export var parm_stash: PackedByteArray
 
-    var agent := HEGoAssetAgent.new(self)
+    var agent := HoudiniAssetAgent.new(self)
 
     func cook() -> void:
         var fence := agent.asset(ASSET_NAME)
@@ -118,15 +118,15 @@ The same node, with the agent
         if await agent.task(fence.cook()) == null:
             return
 
-        var meshes := await HEGoMeshOutput.fetch_meshes(await agent.output_context(fence))
+        var meshes := await HoudiniMeshOutput.fetch_meshes(await agent.output_context(fence))
         mesh = meshes.values()[0] if not meshes.is_empty() else null
 
         parm_stash = await agent.save_parameters(fence)
 
-    func hego_use_bottom_panel() -> bool: return true
-    func hego_get_asset_node() -> HEGoAssetNode: return agent.assets.get("my_fence")
-    func hego_get_asset_name() -> String: return ASSET_NAME
-    func hego_set_parm_stash(preset: PackedByteArray) -> void: parm_stash = preset
+    func houdini_use_bottom_panel() -> bool: return true
+    func houdini_get_asset_node() -> HoudiniAssetNode: return agent.assets.get("my_fence")
+    func houdini_get_asset_name() -> String: return ASSET_NAME
+    func houdini_set_parm_stash(preset: PackedByteArray) -> void: parm_stash = preset
 
 Same node, same calls, same order. **Using the agent is a convenience and nothing more** —
 it is a GDScript file in the addon making the calls above, and every method it has is
@@ -156,7 +156,7 @@ All of these are in ``demo/`` and all of them cook against a live session.
      - The smallest complete node: one HDA, one mesh, a dozen lines
    * - ``HDACurveTest.gd``
      - Takes its input from an exported ``Path3D`` and wires the curve input itself
-   * - ``hego_ScifiPanelGenerator.gd``
+   * - ``scifi_panel_generator.gd``
      - Several input meshes through one HDA input, and its own material mapping
    * - ``hda_nodes/hda_test_scatter_nodes.gd``
      - Exported properties driving HDA parameters, points to a ``MultiMesh``

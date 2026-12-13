@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cm1oicv0bbt1u" path="res://geo_tests.gd" id="1_xahhy"]
 [ext_resource type="Script" uid="uid://7idyvqkqwuqk" path="res://hda_nodes/hda_test_scatter_nodes.gd" id="2_jg4op"]
-[ext_resource type="Script" uid="uid://dcllwg85uvt50" path="res://hego_ScifiPanelGenerator.gd" id="5_ytm7p"]
+[ext_resource type="Script" uid="uid://dcllwg85uvt50" path="res://scifi_panel_generator.gd" id="5_ytm7p"]
 [ext_resource type="Material" uid="uid://dh5vy0hlnsfos" path="res://materials/m_main.tres" id="7_6nqoh"]
 [ext_resource type="Script" uid="uid://fqj4xwij1t8e" path="res://pighead_tool.gd" id="7_d1hyu"]
 [ext_resource type="Material" uid="uid://c00nfcgqs3p7l" path="res://materials/m_dark_grey.tres" id="7_m3tew"]
@@ -11,7 +11,7 @@
 [ext_resource type="Material" uid="uid://dcgbvm8x5dya5" path="res://materials/m_black.tres" id="10_yjbse"]
 [ext_resource type="Material" uid="uid://bmuf2plv787lv" path="res://materials/m_default.tres" id="11_qj003"]
 [ext_resource type="Script" uid="uid://dvliqbxox18lj" path="res://HDACurveTest.gd" id="13_ri8jc"]
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="14_dc8sf"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="14_dc8sf"]
 [ext_resource type="Material" uid="uid://cphh1kxd242te" path="res://materials/foliage/stylized_tree_trunk_01.tres" id="15_rmy01"]
 [ext_resource type="Material" uid="uid://cnybaxye6bohs" path="res://materials/foliage/stylized_tree_leaves_green_01.tres" id="16_3ffco"]
 
@@ -228,7 +228,7 @@ parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdm
 transform = Transform3D(0.798572, 0, -0.601899, 0, 1, 0, 0.601899, 0, 0.798572, 7.43066, 0, 5.71995)
 curve = SubResource("Curve3D_j0bhk")
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 visible = false
 script = ExtResource("14_dc8sf")
 asset_name = "Sop/hego_curvetests"
@@ -238,14 +238,14 @@ input_stash = [{
 "settings": {}
 }]
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="fences" type="Node3D" parent="HEGoNode3D/Outputs"]
+[node name="fences" type="Node3D" parent="HoudiniNode3D/Outputs"]
 
-[node name="fence0" type="MeshInstance3D" parent="HEGoNode3D/Outputs/fences"]
+[node name="fence0" type="MeshInstance3D" parent="HoudiniNode3D/Outputs/fences"]
 mesh = SubResource("ArrayMesh_r4vtm")
 
-[node name="HEGoNode3D2" type="Node3D" parent="."]
+[node name="HoudiniNode3D2" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.7915, 4.76837e-07, 11.321)
 script = ExtResource("14_dc8sf")
 asset_name = "Sop/HEGo_StylizedTreeGenerator"
@@ -255,9 +255,9 @@ input_stash = [{
 "settings": {}
 }]
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D2"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D2"]
 
-[node name="TreeMesh" type="MeshInstance3D" parent="HEGoNode3D2/Outputs"]
+[node name="TreeMesh" type="MeshInstance3D" parent="HoudiniNode3D2/Outputs"]
 mesh = SubResource("ArrayMesh_dkj02")
 
 [node name="Path3D" type="Path3D" parent="."]
@@ -289,7 +289,7 @@ shadow_opacity = 0.9
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.8349, 0, -1.34366)
 size = Vector3(2.57495, 1, 1.80029)
 
-[node name="HEGoNode3D3" type="Node3D" parent="."]
+[node name="HoudiniNode3D3" type="Node3D" parent="."]
 script = ExtResource("14_dc8sf")
 asset_name = "Sop/hego_scifipanelgenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKfQo=")

@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=4 uid="uid://ry1jxvubjsvj"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_5h5e7"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_5h5e7"]
 [ext_resource type="Material" uid="uid://c00nfcgqs3p7l" path="res://materials/m_dark_grey.tres" id="2_6goxf"]
 [ext_resource type="Material" uid="uid://dlu4pvg3m2snq" path="res://materials/m_accent.tres" id="3_4t2us"]
 
@@ -59,7 +59,7 @@ func _on_property_list_changed() -> void:
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_5h5e7")
 asset_name = "Sop/HEGo_FenceGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKaGVpZ2h0CVsgMAlsb2Nrcz0wIF0JKAkxLjA3MDAwMDA1MjQ1MjA4NzQJKQp3b25raW5lc3MJWyAwCWxvY2tzPTAgXQkoCTAuNDQ5OTk5OTg4MDc5MDcxMDQJKQpwbGFua3MJWyAwCWxvY2tzPTAgXQkoCTIJKQptdWx0aXRlc3QJWyAwCWxvY2tzPTAgXQkoCTAJKQp9Cg==")
@@ -69,9 +69,9 @@ input_stash = [{
 }]
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="FenceMesh" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="FenceMesh" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_6goxf")
 
 [node name="Path3D" type="Path3D" parent="."]

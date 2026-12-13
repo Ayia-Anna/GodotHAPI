@@ -1,17 +1,17 @@
-@icon('res://addons/hego/assets/houdini.svg')
+@icon('res://addons/godot_hapi/assets/houdini.svg')
 @tool
 extends Node3D
 class_name ChainedHDAs
 
 ## Two HDAs chained inside Houdini: the first builds geometry, the second scatters over it.
 ##
-## Chaining needs nothing from HEGo beyond [method HEGoAssetNode.connect_input] - the
+## Chaining needs nothing from GodotHAPI beyond [method HoudiniAssetNode.connect_input] - the
 ## geometry never comes back to Godot in between, Houdini hands one node's output straight to
 ## the next. Only the last stage is cooked, because cooking it makes Houdini pull everything
 ## upstream by itself.
 ##
 ## The two things worth copying here are the skip list handed to
-## [method HEGoAssetAgent.sync_inputs], which keeps the input stash from overwriting the chained
+## [method HoudiniAssetAgent.sync_inputs], which keeps the input stash from overwriting the chained
 ## input with a merge node, and the stage buttons: a tool with several stages can put its own
 ## switcher in the inspector and point the bottom panel at whichever stage the user is
 ## working on.
@@ -42,7 +42,7 @@ const MULTIMESH_NAME := "scattered_grass"
 ## References to the Godot nodes wired into the scatter stage's remaining inputs.
 @export var input_stash: Array
 
-var agent := HEGoAssetAgent.new(self)
+var agent := HoudiniAssetAgent.new(self)
 
 
 ## Cooks the chain and rebuilds the multimesh of scattered instances under Outputs/.
@@ -75,26 +75,26 @@ func cook() -> void:
 		return
 
 	# Cleared only now the cook has succeeded, so a failure leaves the last result visible.
-	var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+	var outputs_node := get_node_or_null(HoudiniNodeUtil.OUTPUTS_ROOT_NAME)
 	if outputs_node:
 		outputs_node.free()
 
 	var context := await agent.output_context(scatter)
 	var points := await _fetch_points(scatter)
 	if not points.is_empty():
-		HEGoMultiMeshOutput.setup_multimesh(context, load(INSTANCED_MESH), MULTIMESH_NAME, points)
+		HoudiniMultiMeshOutput.setup_multimesh(context, load(INSTANCED_MESH), MULTIMESH_NAME, points)
 
 	base_parm_stash = await agent.save_parameters(base)
 	scatter_parm_stash = await agent.save_parameters(scatter)
 
 
 ## Every point of the cook, with the attributes an instance transform is built from.
-func _fetch_points(scatter: HEGoAssetNode) -> Dictionary:
-	var output: HEGoPointOutput = await agent.task(scatter.get_point_output())
+func _fetch_points(scatter: HoudiniAssetNode) -> Dictionary:
+	var output: HoudiniPointOutput = await agent.task(scatter.get_point_output())
 	if output == null or not output.is_valid():
 		return {}
 
-	var attribs := PackedStringArray(HEGoPointUtil.ORIENTATION_ATTRIBS + [HEGoPointUtil.COLOR_ATTRIB])
+	var attribs := PackedStringArray(HoudiniPointUtil.ORIENTATION_ATTRIBS + [HoudiniPointUtil.COLOR_ATTRIB])
 	await agent.task(output.load_attributes(attribs))
 	return output.select_all().get_points(attribs)
 
@@ -103,26 +103,26 @@ func _fetch_points(scatter: HEGoAssetNode) -> Dictionary:
 # Bottom panel interface
 # ─────────────────────────────────────────────
 
-## Tells the plugin this node can be edited from the HEGo bottom panel.
-func hego_use_bottom_panel() -> bool:
+## Tells the plugin this node can be edited from the GodotHAPI bottom panel.
+func houdini_use_bottom_panel() -> bool:
 	return true
 
 
 ## The HDAs the panel shows, in the order this node wants them, with whichever stage the
 ## buttons above last asked for marked to be opened and scrolled to.
 ##
-## Answering this instead of hego_get_asset_node() is the whole of what a multi-HDA node has
+## Answering this instead of houdini_get_asset_node() is the whole of what a multi-HDA node has
 ## to do differently.
-func hego_get_panel_assets() -> Array:
+func houdini_get_panel_assets() -> Array:
 	return agent.panel_assets()
 
 
 ## The stored input references. Input rows belong to this node rather than to one HDA, and
 ## the panel shows them against the first stage listed, which is the scatter.
-func hego_get_input_stash() -> Array:
+func houdini_get_input_stash() -> Array:
 	return input_stash
 
 
 ## Stores the input references the bottom panel collected.
-func hego_set_input_stash(input_array: Array) -> void:
+func houdini_set_input_stash(input_array: Array) -> void:
 	input_stash = input_array

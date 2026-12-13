@@ -26,13 +26,13 @@ GROUPS = [
         "Houdini Engine nodes",
         "One Godot object per node in the Houdini session. Everything a cook does is a "
         "method on one of these, and every one of those methods returns a "
-        ":ref:`HEGoTask<class_HEGoTask>`.",
+        ":ref:`HoudiniTask<class_HoudiniTask>`.",
         [
-            "HEGoAssetNode",
-            "HEGoMergeNode",
-            "HEGoInputNode",
-            "HEGoCurveInputNode",
-            "HEGoHeightfieldInputNode",
+            "HoudiniAssetNode",
+            "HoudiniMergeNode",
+            "HoudiniInputNode",
+            "HoudiniCurveInputNode",
+            "HoudiniHeightfieldInputNode",
         ],
     ),
     (
@@ -41,13 +41,13 @@ GROUPS = [
         "Shared by the nodes above. None can be instantiated; they are here because the "
         "methods a node inherits are documented on the class that declares them.",
         [
-            "HEGoBaseNode",
-            "HEGoTrackableNode",
-            "HEGoTransformableNode",
-            "HEGoTransformableNamedNode",
-            "HEGoInputReceiverNode",
-            "HEGoTransformableInputReceiverNode",
-            "HEGoBaseInputNode",
+            "HoudiniBaseNode",
+            "HoudiniTrackableNode",
+            "HoudiniTransformableNode",
+            "HoudiniTransformableNamedNode",
+            "HoudiniInputReceiverNode",
+            "HoudiniTransformableInputReceiverNode",
+            "HoudiniBaseInputNode",
         ],
     ),
     (
@@ -56,9 +56,9 @@ GROUPS = [
         "The session itself, the queue every Houdini call goes through, and where messages "
         "come out. See :doc:`/api/task_pattern` and :doc:`/api/logging`.",
         [
-            "HEGoAPI",
-            "HEGoTask",
-            "HEGoLog",
+            "HoudiniEngine",
+            "HoudiniTask",
+            "HoudiniLog",
         ],
     ),
     (
@@ -67,24 +67,24 @@ GROUPS = [
         "Points and surfaces as they sit in C++, filtered and split without being copied "
         "into Godot until asked for. See :doc:`/api/geo_output`.",
         [
-            "HEGoPointOutput",
-            "HEGoPointSelection",
-            "HEGoSurfaceOutput",
-            "HEGoSurfaceSelection",
+            "HoudiniPointOutput",
+            "HoudiniPointSelection",
+            "HoudiniSurfaceOutput",
+            "HoudiniSurfaceSelection",
         ],
     ),
     (
         "writing_a_node",
         "Writing a node",
-        "The node HEGo ships, the helper a node of your own holds, and what the two of them "
+        "The node GodotHAPI ships, the helper a node of your own holds, and what the two of them "
         "pass around. See :doc:`/api/custom_nodes/index`.",
         [
-            "HEGoNode3D",
-            "HEGoAssetAgent",
-            "HEGoOutputContext",
-            "HEGoNodeUtil",
-            "HEGoInputNodes",
-            "HEGoCookTimings",
+            "HoudiniNode3D",
+            "HoudiniAssetAgent",
+            "HoudiniOutputContext",
+            "HoudiniNodeUtil",
+            "HoudiniInputNodes",
+            "HoudiniCookTimings",
         ],
     ),
     (
@@ -93,37 +93,37 @@ GROUPS = [
         "What turns a cook's geometry into Godot nodes, one class per output type, plus the "
         "pieces they share. See :doc:`/api/node3d_modules`.",
         [
-            "HEGoMeshOutput",
-            "HEGoMultiMeshOutput",
-            "HEGoObjectOutput",
-            "HEGoCurveOutput",
-            "HEGoCurveBuilder",
-            "HEGoPointUtil",
-            "HEGoPropertyUtil",
+            "HoudiniMeshOutput",
+            "HoudiniMultiMeshOutput",
+            "HoudiniObjectOutput",
+            "HoudiniCurveOutput",
+            "HoudiniCurveBuilder",
+            "HoudiniPointUtil",
+            "HoudiniPropertyUtil",
         ],
     ),
     (
         "terrain3d",
         "Terrain3D",
         "Heightfields in both directions, for projects using the optional Terrain3D addon. "
-        "None of it refers to Terrain3D's types directly, so HEGo runs without the addon "
+        "None of it refers to Terrain3D's types directly, so GodotHAPI runs without the addon "
         "installed.",
         [
-            "HEGoTerrain3DInput",
-            "HEGoTerrain3DOutput",
-            "HEGoTerrain3DInstancer",
-            "HEGoTerrain3DUtil",
+            "HoudiniTerrain3DInput",
+            "HoudiniTerrain3DOutput",
+            "HoudiniTerrain3DInstancer",
+            "HoudiniTerrain3DUtil",
         ],
     ),
     (
         "resources",
         "Resources",
-        "What HEGo saves to disk.",
+        "What GodotHAPI saves to disk.",
         [
             "HDAResource",
-            "HEGoHDAPreset",
-            "HEGoFetchPointsConfig",
-            "HEGoFetchSurfacesConfig",
+            "HoudiniHDAPreset",
+            "HoudiniFetchPointsConfig",
+            "HoudiniFetchSurfacesConfig",
         ],
     ),
 ]
@@ -131,36 +131,36 @@ GROUPS = [
 # Pages that stay linkable but out of the navigation, because they are parts of the bottom
 # panel rather than anything a project would call.
 INTERNAL_CLASSES = {
-    "HEGoAssetSection": "a section of the bottom panel",
-    "HEGoInputLineEdit": "a field in the bottom panel",
+    "HoudiniAssetSection": "a section of the bottom panel",
+    "HoudiniInputLineEdit": "a field in the bottom panel",
 }
 
 # Methods a class inherits are documented on the class that declares them, and make_rst does
 # not cross-reference them from the subclass. These lists say where to look instead.
 INHERITED_METHODS = {
-    "HEGoAssetNode": [
-        ("HEGoTransformableNode", ["set_transform"]),
-        ("HEGoTransformableInputReceiverNode", ["connect_input"]),
-        ("HEGoBaseNode", ["get_id", "instantiate", "reset_node_id"]),
+    "HoudiniAssetNode": [
+        ("HoudiniTransformableNode", ["set_transform"]),
+        ("HoudiniTransformableInputReceiverNode", ["connect_input"]),
+        ("HoudiniBaseNode", ["get_id", "instantiate", "reset_node_id"]),
     ],
-    "HEGoCurveInputNode": [
-        ("HEGoBaseInputNode", ["set_prim_attr"]),
-        ("HEGoTransformableNode", ["set_transform"]),
-        ("HEGoBaseNode", ["get_id", "instantiate", "reset_node_id"]),
+    "HoudiniCurveInputNode": [
+        ("HoudiniBaseInputNode", ["set_prim_attr"]),
+        ("HoudiniTransformableNode", ["set_transform"]),
+        ("HoudiniBaseNode", ["get_id", "instantiate", "reset_node_id"]),
     ],
-    "HEGoHeightfieldInputNode": [
-        ("HEGoBaseInputNode", ["set_prim_attr"]),
-        ("HEGoTransformableNode", ["set_transform"]),
-        ("HEGoBaseNode", ["get_id", "instantiate", "reset_node_id"]),
+    "HoudiniHeightfieldInputNode": [
+        ("HoudiniBaseInputNode", ["set_prim_attr"]),
+        ("HoudiniTransformableNode", ["set_transform"]),
+        ("HoudiniBaseNode", ["get_id", "instantiate", "reset_node_id"]),
     ],
-    "HEGoInputNode": [
-        ("HEGoBaseInputNode", ["set_prim_attr"]),
-        ("HEGoTransformableNode", ["set_transform"]),
-        ("HEGoBaseNode", ["get_id", "instantiate", "reset_node_id"]),
+    "HoudiniInputNode": [
+        ("HoudiniBaseInputNode", ["set_prim_attr"]),
+        ("HoudiniTransformableNode", ["set_transform"]),
+        ("HoudiniBaseNode", ["get_id", "instantiate", "reset_node_id"]),
     ],
-    "HEGoMergeNode": [
-        ("HEGoInputReceiverNode", ["connect_input"]),
-        ("HEGoBaseNode", ["get_id", "instantiate", "reset_node_id"]),
+    "HoudiniMergeNode": [
+        ("HoudiniInputReceiverNode", ["connect_input"]),
+        ("HoudiniBaseNode", ["get_id", "instantiate", "reset_node_id"]),
     ],
 }
 
@@ -289,11 +289,11 @@ def write_group_page(out_dir, slug, title, blurb, class_names, briefs, known_cla
 
 def write_index(out_dir):
     lines = [
-        "HEGo Class Reference",
+        "GodotHAPI Class Reference",
         "====================",
         "",
-        "Every class HEGo registers. The C++ pages come from the class reference XML in",
-        "``demo/addons/hego/doc_classes``; the GDScript pages are generated from the scripts'",
+        "Every class GodotHAPI registers. The C++ pages come from the class reference XML in",
+        "``demo/addons/godot_hapi/doc_classes``; the GDScript pages are generated from the scripts'",
         "own ``##`` comments, so a class page and the editor's built-in help say the same thing.",
         "",
     ]

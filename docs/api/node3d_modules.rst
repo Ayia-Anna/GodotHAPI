@@ -1,11 +1,11 @@
-HEGoNode3D Modules
+HoudiniNode3D Modules
 ==================
 
 Overview
 --------
 
-:doc:`HEGoNode3D </node_reference/hego_node_3d>` orchestrates a cook; the work lives
-in modules under ``addons/hego/node3d/``. Each is a plain GDScript class of static
+:doc:`HoudiniNode3D </node_reference/houdini_node_3d>` orchestrates a cook; the work lives
+in modules under ``addons/godot_hapi/node3d/``. Each is a plain GDScript class of static
 functions, so you can call them from your own scripts, replace one of them, or read
 one to see how an output type is built. Writing a node of your own around them is
 :doc:`custom_nodes/index`.
@@ -16,39 +16,39 @@ one to see how an output type is built. Writing a node of your own around them i
 
    * - Class
      - Responsibility
-   * - :ref:`HEGoNodeUtil<class_HEGoNodeUtil>`
+   * - :ref:`HoudiniNodeUtil<class_HoudiniNodeUtil>`
      - Awaiting tasks, building the ``Outputs/`` hierarchy, reading attribute dictionaries
-   * - :ref:`HEGoCookTimings<class_HEGoCookTimings>`
+   * - :ref:`HoudiniCookTimings<class_HoudiniCookTimings>`
      - Per-phase timings of one cook
-   * - :ref:`HEGoMeshOutput<class_HEGoMeshOutput>`
+   * - :ref:`HoudiniMeshOutput<class_HoudiniMeshOutput>`
      - Surfaces to ``MeshInstance3D``, resource saving, collision generation
-   * - :ref:`HEGoMultiMeshOutput<class_HEGoMultiMeshOutput>`
+   * - :ref:`HoudiniMultiMeshOutput<class_HoudiniMultiMeshOutput>`
      - Points to ``MultiMeshInstance3D``
-   * - :ref:`HEGoObjectOutput<class_HEGoObjectOutput>`
+   * - :ref:`HoudiniObjectOutput<class_HoudiniObjectOutput>`
      - Points to spawned nodes and packed scenes
-   * - :ref:`HEGoCurveOutput<class_HEGoCurveOutput>`
+   * - :ref:`HoudiniCurveOutput<class_HoudiniCurveOutput>`
      - Curves to ``Path3D``
-   * - :ref:`HEGoCurveBuilder<class_HEGoCurveBuilder>`
+   * - :ref:`HoudiniCurveBuilder<class_HoudiniCurveBuilder>`
      - Poly, NURBS and Bezier ``Curve3D`` construction, no scene access
-   * - :ref:`HEGoPropertyUtil<class_HEGoPropertyUtil>`
-     - Applying ``hego_custom_properties`` to a spawned object
-   * - :ref:`HEGoInputNodes<class_HEGoInputNodes>`
-     - Turning a Godot node into the right HEGo input node
-   * - :ref:`HEGoOutputContext<class_HEGoOutputContext>`
+   * - :ref:`HoudiniPropertyUtil<class_HoudiniPropertyUtil>`
+     - Applying ``houdini_custom_properties`` to a spawned object
+   * - :ref:`HoudiniInputNodes<class_HoudiniInputNodes>`
+     - Turning a Godot node into the right GodotHAPI input node
+   * - :ref:`HoudiniOutputContext<class_HoudiniOutputContext>`
      - What one handler is given: the host node, the HDA, the cook summary, and the node
        building it needs
-   * - :ref:`HEGoPointUtil<class_HEGoPointUtil>`
+   * - :ref:`HoudiniPointUtil<class_HoudiniPointUtil>`
      - Orientation, scale and colour attributes to a ``Transform3D`` or a ``Color``
-   * - :ref:`HEGoAssetAgent<class_HEGoAssetAgent>`
+   * - :ref:`HoudiniAssetAgent<class_HoudiniAssetAgent>`
      - The tedious parts of driving an HDA, for a node writing its own ``cook()``. See
        :doc:`custom_nodes/index`
-   * - :ref:`HEGoTerrain3DUtil<class_HEGoTerrain3DUtil>`
+   * - :ref:`HoudiniTerrain3DUtil<class_HoudiniTerrain3DUtil>`
      - Terrain3D helpers shared by input, output and instancing
-   * - :ref:`HEGoTerrain3DOutput<class_HEGoTerrain3DOutput>`
+   * - :ref:`HoudiniTerrain3DOutput<class_HoudiniTerrain3DOutput>`
      - Heightfield layers to a Terrain3D node
-   * - :ref:`HEGoTerrain3DInstancer<class_HEGoTerrain3DInstancer>`
+   * - :ref:`HoudiniTerrain3DInstancer<class_HoudiniTerrain3DInstancer>`
      - Points to Terrain3D instancer transforms
-   * - :ref:`HEGoTerrain3DInput<class_HEGoTerrain3DInput>`
+   * - :ref:`HoudiniTerrain3DInput<class_HoudiniTerrain3DInput>`
      - An existing Terrain3D to heightfield layers for Houdini
 
 Each has a page of its own in the class reference, under
@@ -58,12 +58,12 @@ together.
 
 Every output handler exposes the same three entry points: ``output_phase()``, the name it is
 timed under; ``should_handle(summary)``, which decides from
-:ref:`get_output_summary()<class_HEGoAssetNode_method_get_output_summary>` whether the cook
+:ref:`get_output_summary()<class_HoudiniAssetNode_method_get_output_summary>` whether the cook
 produced anything it cares about; and ``handle(context)``, which does the work.
-:doc:`HEGoNode3D </node_reference/hego_node_3d>` asks for the summary once, then calls each
+:doc:`HoudiniNode3D </node_reference/houdini_node_3d>` asks for the summary once, then calls each
 handler that wants it and times them all.
 
-``context`` is the :ref:`HEGoOutputContext<class_HEGoOutputContext>` that
+``context`` is the :ref:`HoudiniOutputContext<class_HoudiniOutputContext>` that
 ``agent.output_context(asset)`` builds, and is a handler's only argument. It carries the three
 things a handler needs from the cook — ``context.host``, the node the output goes under;
 ``context.asset``, the HDA that produced it; and ``context.summary`` — along with the scene
@@ -104,13 +104,13 @@ The shape to copy, in a script of your own:
     const FILTER_ATTRIB := "my_scatter"
 
     static func should_handle(summary: Dictionary) -> bool:
-        return HEGoNodeUtil.output_has(summary, "has_points") \
-            and HEGoNodeUtil.output_has_attribute(summary, "point_attributes", FILTER_ATTRIB)
+        return HoudiniNodeUtil.output_has(summary, "has_points") \
+            and HoudiniNodeUtil.output_has_attribute(summary, "point_attributes", FILTER_ATTRIB)
 
     static func output_phase() -> String:
         return "my_scatter_output"
 
-    static func handle(context: HEGoOutputContext) -> void:
+    static func handle(context: HoudiniOutputContext) -> void:
         var selection = await context.select_points(FILTER_ATTRIB, PackedStringArray(POINT_ATTRIBS))
         if selection == null:
             return
@@ -129,13 +129,13 @@ Four things matter here:
   reaches Houdini. Use ``get_point_output()`` / ``get_surface_output()``, not the
   deprecated fetch configs. See :doc:`geo_output`.
 - **Say when you have nothing to do.** ``should_handle()`` keeps a cook from paying
-  for a handler the HDA never feeds. ``HEGoNodeUtil.output_has()`` and
+  for a handler the HDA never feeds. ``HoudiniNodeUtil.output_has()`` and
   ``output_has_attribute()`` follow the rule that anything unknown means run.
 - **Own the nodes you create.** ``context.place()`` does this for you; if you parent a node
   yourself, ``context.own()`` is what makes it survive a scene save in the editor. A node
   without an owner silently disappears.
-- **Log through** :ref:`HEGoLog<class_HEGoLog>` so your messages show up in the
-  session panel next to HEGo's. See :doc:`logging`.
+- **Log through** :ref:`HoudiniLog<class_HoudiniLog>` so your messages show up in the
+  session panel next to GodotHAPI's. See :doc:`logging`.
 
 Shared helpers
 --------------
@@ -143,14 +143,14 @@ Shared helpers
 The tables below are a map, not a signature list; the class reference carries the
 full ones.
 
-``HEGoNodeUtil``
+``HoudiniNodeUtil``
 ~~~~~~~~~~~~~~~~
 
 .. list-table::
    :widths: 48 52
 
    * - ``await_task(host, task)``
-     - Waits for a :ref:`HEGoTask<class_HEGoTask>`, returns its result or ``null``
+     - Waits for a :ref:`HoudiniTask<class_HoudiniTask>`, returns its result or ``null``
    * - ``ensure_outputs_root(host)``
      - The ``Outputs`` node, created if missing
    * - ``ensure_parent_path(host, root, path_parts)``
@@ -170,15 +170,15 @@ full ones.
    * - ``output_has_attribute(summary, list_key, attribute)``
      - Whether the geometry carries an attribute; unknown means yes
 
-``HEGoPropertyUtil``
+``HoudiniPropertyUtil``
 ~~~~~~~~~~~~~~~~~~~~
 
-Applies the nested ``hego_custom_properties`` dictionary an HDA can attach to a
+Applies the nested ``houdini_custom_properties`` dictionary an HDA can attach to a
 spawned point, instantiating sub-resources as it goes:
 ``apply_custom_properties(obj, properties)``, plus ``set_property()``,
 ``has_property()`` and ``is_compatible_type()`` if you want the pieces.
 
-``HEGoCurveBuilder``
+``HoudiniCurveBuilder``
 ~~~~~~~~~~~~~~~~~~~~
 
 Pure geometry, no scene access. ``build(curve)`` picks the right constructor for a
@@ -186,7 +186,7 @@ curve dictionary's type; ``build_linear_curve()``, ``build_nurbs_curve()`` and
 ``build_bezier_curve()`` are there individually, along with the spline evaluation
 they use.
 
-``HEGoTerrain3DUtil``
+``HoudiniTerrain3DUtil``
 ~~~~~~~~~~~~~~~~~~~~~
 
 Everything the Terrain3D paths share: ``is_available()`` before anything else, then
@@ -198,7 +198,7 @@ Terrain3D is an optional addon, so none of this refers to its types directly;
 everything goes through ``ClassDB`` and ``Object.call()``, and degrades to a warning
 when the addon or a method is missing.
 
-``HEGoCookTimings``
+``HoudiniCookTimings``
 ~~~~~~~~~~~~~~~~~~~
 
 ``begin_phase()`` / ``end_phase(name)`` around each phase, ``format_summary()`` at
@@ -210,15 +210,15 @@ Reusable pieces of the output handlers
 
 Most handlers are just ``handle()``, but some expose parts worth calling directly:
 
-- ``HEGoMeshOutput.save_mesh_resource(mesh, path)`` writes an ``ArrayMesh`` to disk,
+- ``HoudiniMeshOutput.save_mesh_resource(mesh, path)`` writes an ``ArrayMesh`` to disk,
   overwriting an existing one in place so scenes referencing it pick up the new
   geometry, and reports what went wrong rather than throwing.
-- ``HEGoMeshOutput.fetch_meshes(context)`` returns ``{ mesh instance name: ArrayMesh }``
+- ``HoudiniMeshOutput.fetch_meshes(context)`` returns ``{ mesh instance name: ArrayMesh }``
   with LODs and materials applied and nothing added to the scene, which is usually what a
   custom node wants; ``fetch_surface_groups(context)`` is the layer under it.
-- ``HEGoMultiMeshOutput.setup_multimesh(context, mesh, name, points)`` builds one
+- ``HoudiniMultiMeshOutput.setup_multimesh(context, mesh, name, points)`` builds one
   ``MultiMeshInstance3D`` from a point dictionary, if you want multimesh output
   without the fetch around it.
-- ``HEGoInputNodes.sync(host, existing, path, settings)`` turns the Godot node at
+- ``HoudiniInputNodes.sync(host, existing, path, settings)`` turns the Godot node at
   ``path`` into the input node its type needs, reusing ``existing`` when the type
   still matches.

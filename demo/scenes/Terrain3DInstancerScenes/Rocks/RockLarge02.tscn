@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=4 uid="uid://d4hisb2ek81fe"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_45v4c"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_45v4c"]
 [ext_resource type="Material" uid="uid://dnwoe7ime6hg4" path="res://materials/rocks/m_basic_rock.tres" id="2_cmif7"]
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_4812p"]
@@ -57,22 +57,22 @@ _surfaces = [{
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_45v4c")
 asset_name = "Sop/HEGo_T3DRockGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKbWF0CVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tYXRlcmlhbHMvcm9ja3MvbV9iYXNpY19yb2NrLnRyZXMJKQpmb2xkZXIwCVsgMAlsb2Nrcz0wIF0JKAkwCSkKc3BoZXJlX3NpemUJWyAwCWxvY2tzPTAgXQkoCTEuNDkwMDAwMDA5NTM2NzQzMgkpCnNwaGVyZV9zY2FsZQlbIDAJbG9ja3M9MCBdCSgJMQkwLjUJMQkpCmZvbGRlcjEJWyAwCWxvY2tzPTAgXQkoCTAJKQp2b3hlbHNpemUJWyAwCWxvY2tzPTAgXQkoCTAuMQkpCmVsZW1lbnRzaXplCVsgMAlsb2Nrcz0wIF0JKAkyLjcxMDAwMDAzODE0Njk3MjcJKQphbXBsaXR1ZGUJWyAwCWxvY2tzPTAgXQkoCTAuMzEwMDAwMDAyMzg0MTg1OAkpCmZvbGRlcjIJWyAwCWxvY2tzPTAgXQkoCTAJKQp2b3hlbHNpemUyCVsgMAlsb2Nrcz0wIF0JKAkwLjEJKQplbGVtZW50c2l6ZTIJWyAwCWxvY2tzPTAgXQkoCTAuOTIJKQphbXBsaXR1ZGUyCVsgMAlsb2Nrcz0wIF0JKAkwLjIzCSkKZm9sZGVyMwlbIDAJbG9ja3M9MCBdCSgJMAkpCnZveGVsc2l6ZTMJWyAwCWxvY2tzPTAgXQkoCTAuMQkpCmFkYXB0aXZpdHkJWyAwCWxvY2tzPTAgXQkoCTAuNDkwMDAwMDA5NTM2NzQzMTYJKQppdGVyYXRpb25zCVsgMAlsb2Nrcz0wIF0JKAk2MwkpCnN0ZXBzaXplCVsgMAlsb2Nrcz0wIF0JKAkxCSkKfQo=")
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="RockMesh_LOD0" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="RockMesh_LOD0" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_4812p")
 
-[node name="RockMesh_LOD1" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="RockMesh_LOD1" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_4f3pu")
 
-[node name="RockMesh_LOD2" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="RockMesh_LOD2" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_wa4xf")
 
-[node name="RockMesh_LOD3" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="RockMesh_LOD3" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_yxvod")

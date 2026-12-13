@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Regenerates the class reference XML for HEGo's GDScript classes from their ## doc
-# comments, into demo/addons/hego/doc_classes_gdscript.
+# Regenerates the class reference XML for GodotHAPI's GDScript classes from their ## doc
+# comments, into demo/addons/godot_hapi/doc_classes_gdscript.
 #
 # The XML is committed, exactly like the hand-written C++ XML next to it, because
 # scripts/generate_docs.sh runs on Read the Docs where there is no Godot to run. Run this
@@ -15,7 +15,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_DIR="$ROOT_DIR/demo"
-OUT_DIR="$ROOT_DIR/demo/addons/hego/doc_classes_gdscript"
+OUT_DIR="$ROOT_DIR/demo/addons/godot_hapi/doc_classes_gdscript"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -36,7 +36,7 @@ fi
 
 echo "Generating GDScript class XML with $GODOT_BIN ..."
 "$GODOT_BIN" --headless --path "$PROJECT_DIR" \
-  --doctool "$TMP_DIR" --gdscript-docs "res://addons/hego" >/dev/null
+  --doctool "$TMP_DIR" --gdscript-docs "res://addons/godot_hapi" >/dev/null
 
 echo "Cleaning and installing into $OUT_DIR ..."
 python3 - "$TMP_DIR" "$OUT_DIR" <<'PY'

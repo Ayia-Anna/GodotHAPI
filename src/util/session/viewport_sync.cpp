@@ -1,13 +1,13 @@
 #include "util/session/viewport_sync.h"
 
 #include "hapi/houdini_api.h"
-#include "hego_session_manager.h"
-#include "util/hego_util.h"
+#include "houdini_session_manager.h"
+#include "util/houdini_util.h"
 #include "util/task/task_helpers.h"
 
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
@@ -41,15 +41,15 @@ const char *node_type_label(HAPI_NodeType t)
 }
 } // namespace
 
-godot::Ref<HEGoTask> HEGoViewportSync::get_houdini_viewport()
+godot::Ref<HoudiniTask> HoudiniViewportSync::get_houdini_viewport()
 {
-	return HEGo::Util::Task::submit_failable("Get Houdini viewport", -1,
-			[](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant
+	return GodotHAPI::Util::Task::submit_failable("Get Houdini viewport", -1,
+			[](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant
 			{
 				HAPI_Viewport vp{};
 				if (HoudiniApi::GetViewport(mgr->get_session(), &vp) != HAPI_RESULT_SUCCESS)
 				{
-					HEGo::Util::Task::fail(task, godot::String("HAPI_GetViewport failed: ") + HEGo::Util::Hapi::get_last_error(mgr->get_session()).c_str());
+					GodotHAPI::Util::Task::fail(task, godot::String("HAPI_GetViewport failed: ") + GodotHAPI::Util::Hapi::get_last_error(mgr->get_session()).c_str());
 					return godot::Variant();
 				}
 				godot::Dictionary out;
@@ -60,11 +60,11 @@ godot::Ref<HEGoTask> HEGoViewportSync::get_houdini_viewport()
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::set_houdini_viewport(godot::Vector3 pivot_position, godot::Quaternion rotation, float offset)
+godot::Ref<HoudiniTask> HoudiniViewportSync::set_houdini_viewport(godot::Vector3 pivot_position, godot::Quaternion rotation, float offset)
 {
 	const godot::Quaternion q = rotation.normalized();
-	return HEGo::Util::Task::submit_failable("Set Houdini viewport", -1,
-			[pivot_position, q, offset](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant
+	return GodotHAPI::Util::Task::submit_failable("Set Houdini viewport", -1,
+			[pivot_position, q, offset](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant
 			{
 				HAPI_Viewport vp{};
 				vp.position[0] = pivot_position.x;
@@ -78,17 +78,17 @@ godot::Ref<HEGoTask> HEGoViewportSync::set_houdini_viewport(godot::Vector3 pivot
 
 				if (HoudiniApi::SetViewport(mgr->get_session(), &vp) != HAPI_RESULT_SUCCESS)
 				{
-					HEGo::Util::Task::fail(task, godot::String("HAPI_SetViewport failed: ") + HEGo::Util::Hapi::get_last_error(mgr->get_session()).c_str());
+					GodotHAPI::Util::Task::fail(task, godot::String("HAPI_SetViewport failed: ") + GodotHAPI::Util::Hapi::get_last_error(mgr->get_session()).c_str());
 					return false;
 				}
 				return true;
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::resolve_node_path(godot::String node_path, int parent_node_id)
+godot::Ref<HoudiniTask> HoudiniViewportSync::resolve_node_path(godot::String node_path, int parent_node_id)
 {
-	return HEGo::Util::Task::submit("Resolve Houdini node path", parent_node_id,
-			[node_path, parent_node_id](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("Resolve Houdini node path", parent_node_id,
+			[node_path, parent_node_id](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				if (node_path.is_empty())
 				{
@@ -104,10 +104,10 @@ godot::Ref<HEGoTask> HEGoViewportSync::resolve_node_path(godot::String node_path
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::get_node_path(int node_id, int relative_to_node_id)
+godot::Ref<HoudiniTask> HoudiniViewportSync::get_node_path(int node_id, int relative_to_node_id)
 {
-	return HEGo::Util::Task::submit("Get Houdini node path", node_id,
-			[node_id, relative_to_node_id](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("Get Houdini node path", node_id,
+			[node_id, relative_to_node_id](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				if (node_id < 0)
 				{
@@ -119,14 +119,14 @@ godot::Ref<HEGoTask> HEGoViewportSync::get_node_path(int node_id, int relative_t
 				{
 					return godot::String();
 				}
-				return HEGo::Util::Hapi::get_godot_string(mgr->get_session(), sh);
+				return GodotHAPI::Util::Hapi::get_godot_string(mgr->get_session(), sh);
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::list_scene_nodes(godot::String parent_path, bool recursive)
+godot::Ref<HoudiniTask> HoudiniViewportSync::list_scene_nodes(godot::String parent_path, bool recursive)
 {
-	return HEGo::Util::Task::submit("List Houdini scene nodes", -1,
-			[parent_path, recursive](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("List Houdini scene nodes", -1,
+			[parent_path, recursive](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				godot::Array result;
 				const HAPI_Session *session = mgr->get_session();
@@ -167,8 +167,8 @@ godot::Ref<HEGoTask> HEGoViewportSync::list_scene_nodes(godot::String parent_pat
 					}
 				}
 
-				const std::vector<godot::String> names = HEGo::Util::Hapi::get_strings_batch(session, name_handles.data(), count);
-				const std::vector<godot::String> paths = HEGo::Util::Hapi::get_strings_batch(session, path_handles.data(), count);
+				const std::vector<godot::String> names = GodotHAPI::Util::Hapi::get_strings_batch(session, name_handles.data(), count);
+				const std::vector<godot::String> paths = GodotHAPI::Util::Hapi::get_strings_batch(session, path_handles.data(), count);
 
 				for (int i = 0; i < count; ++i)
 				{
@@ -190,10 +190,10 @@ godot::Ref<HEGoTask> HEGoViewportSync::list_scene_nodes(godot::String parent_pat
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::get_node_cook_count(int node_id)
+godot::Ref<HoudiniTask> HoudiniViewportSync::get_node_cook_count(int node_id)
 {
-	return HEGo::Util::Task::submit("Get node cook count", node_id,
-			[node_id](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("Get node cook count", node_id,
+			[node_id](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				if (node_id < 0)
 				{
@@ -209,10 +209,10 @@ godot::Ref<HEGoTask> HEGoViewportSync::get_node_cook_count(int node_id)
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::get_display_geo_node_id(int node_id)
+godot::Ref<HoudiniTask> HoudiniViewportSync::get_display_geo_node_id(int node_id)
 {
-	return HEGo::Util::Task::submit("Get display geo node id", node_id,
-			[node_id](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("Get display geo node id", node_id,
+			[node_id](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				if (node_id < 0)
 				{
@@ -227,10 +227,10 @@ godot::Ref<HEGoTask> HEGoViewportSync::get_display_geo_node_id(int node_id)
 			});
 }
 
-godot::Ref<HEGoTask> HEGoViewportSync::profile_network(godot::String parent_path, bool recursive)
+godot::Ref<HoudiniTask> HoudiniViewportSync::profile_network(godot::String parent_path, bool recursive)
 {
-	return HEGo::Util::Task::submit("Profile Houdini network", -1,
-			[parent_path, recursive](HEGoSessionManager *mgr) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("Profile Houdini network", -1,
+			[parent_path, recursive](HoudiniSessionManager *mgr) -> godot::Variant
 			{
 				godot::Array result;
 				const HAPI_Session *session = mgr->get_session();
@@ -276,8 +276,8 @@ godot::Ref<HEGoTask> HEGoViewportSync::profile_network(godot::String parent_path
 					}
 				}
 
-				const std::vector<godot::String> names = HEGo::Util::Hapi::get_strings_batch(session, name_handles.data(), count);
-				const std::vector<godot::String> paths = HEGo::Util::Hapi::get_strings_batch(session, path_handles.data(), count);
+				const std::vector<godot::String> names = GodotHAPI::Util::Hapi::get_strings_batch(session, name_handles.data(), count);
+				const std::vector<godot::String> paths = GodotHAPI::Util::Hapi::get_strings_batch(session, path_handles.data(), count);
 
 				for (int i = 0; i < count; ++i)
 				{
@@ -313,18 +313,18 @@ godot::Ref<HEGoTask> HEGoViewportSync::profile_network(godot::String parent_path
 			});
 }
 
-void HEGoViewportSync::_bind_methods()
+void HoudiniViewportSync::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("get_houdini_viewport"), &HEGoViewportSync::get_houdini_viewport);
-	godot::ClassDB::bind_method(godot::D_METHOD("set_houdini_viewport", "pivot_position", "rotation", "offset"), &HEGoViewportSync::set_houdini_viewport,
+	godot::ClassDB::bind_method(godot::D_METHOD("get_houdini_viewport"), &HoudiniViewportSync::get_houdini_viewport);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_houdini_viewport", "pivot_position", "rotation", "offset"), &HoudiniViewportSync::set_houdini_viewport,
 			DEFVAL(10.0f));
-	godot::ClassDB::bind_method(godot::D_METHOD("resolve_node_path", "node_path", "parent_node_id"), &HEGoViewportSync::resolve_node_path, DEFVAL(-1));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_node_path", "node_id", "relative_to_node_id"), &HEGoViewportSync::get_node_path, DEFVAL(-1));
-	godot::ClassDB::bind_method(godot::D_METHOD("list_scene_nodes", "parent_path", "recursive"), &HEGoViewportSync::list_scene_nodes, DEFVAL("/obj"),
+	godot::ClassDB::bind_method(godot::D_METHOD("resolve_node_path", "node_path", "parent_node_id"), &HoudiniViewportSync::resolve_node_path, DEFVAL(-1));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_node_path", "node_id", "relative_to_node_id"), &HoudiniViewportSync::get_node_path, DEFVAL(-1));
+	godot::ClassDB::bind_method(godot::D_METHOD("list_scene_nodes", "parent_path", "recursive"), &HoudiniViewportSync::list_scene_nodes, DEFVAL("/obj"),
 			DEFVAL(true));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_node_cook_count", "node_id"), &HEGoViewportSync::get_node_cook_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_display_geo_node_id", "node_id"), &HEGoViewportSync::get_display_geo_node_id);
-	godot::ClassDB::bind_method(godot::D_METHOD("profile_network", "parent_path", "recursive"), &HEGoViewportSync::profile_network, DEFVAL("/obj"), DEFVAL(true));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_node_cook_count", "node_id"), &HoudiniViewportSync::get_node_cook_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_display_geo_node_id", "node_id"), &HoudiniViewportSync::get_display_geo_node_id);
+	godot::ClassDB::bind_method(godot::D_METHOD("profile_network", "parent_path", "recursive"), &HoudiniViewportSync::profile_network, DEFVAL("/obj"), DEFVAL(true));
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

@@ -9,29 +9,29 @@ Shared by the nodes above. None can be instantiated; they are here because the m
 
    * - Class
      - Description
-   * - :ref:`HEGoBaseNode<class_HEGoBaseNode>`
-     - Virtual base class for all HEGo node wrappers.
-   * - :ref:`HEGoTrackableNode<class_HEGoTrackableNode>`
-     - Abstract base interface for HEGo nodes tracked by session manager.
-   * - :ref:`HEGoTransformableNode<class_HEGoTransformableNode>`
+   * - :ref:`HoudiniBaseNode<class_HoudiniBaseNode>`
+     - Virtual base class for all GodotHAPI node wrappers.
+   * - :ref:`HoudiniTrackableNode<class_HoudiniTrackableNode>`
+     - Abstract base interface for GodotHAPI nodes tracked by session manager.
+   * - :ref:`HoudiniTransformableNode<class_HoudiniTransformableNode>`
      - Base node type with transform synchronization support.
-   * - :ref:`HEGoTransformableNamedNode<class_HEGoTransformableNamedNode>`
+   * - :ref:`HoudiniTransformableNamedNode<class_HoudiniTransformableNamedNode>`
      - Virtual transformable base that stores an internal node name.
-   * - :ref:`HEGoInputReceiverNode<class_HEGoInputReceiverNode>`
+   * - :ref:`HoudiniInputReceiverNode<class_HoudiniInputReceiverNode>`
      - Base node type that can receive node inputs.
-   * - :ref:`HEGoTransformableInputReceiverNode<class_HEGoTransformableInputReceiverNode>`
+   * - :ref:`HoudiniTransformableInputReceiverNode<class_HoudiniTransformableInputReceiverNode>`
      - Input receiver base that also supports transform updates.
-   * - :ref:`HEGoBaseInputNode<class_HEGoBaseInputNode>`
+   * - :ref:`HoudiniBaseInputNode<class_HoudiniBaseInputNode>`
      - Base class for nodes that send source data from Godot to Houdini.
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   class_hegobasenode
-   class_hegotrackablenode
-   class_hegotransformablenode
-   class_hegotransformablenamednode
-   class_hegoinputreceivernode
-   class_hegotransformableinputreceivernode
-   class_hegobaseinputnode
+   class_houdinibasenode
+   class_houdinitrackablenode
+   class_houdinitransformablenode
+   class_houdinitransformablenamednode
+   class_houdiniinputreceivernode
+   class_houdinitransformableinputreceivernode
+   class_houdinibaseinputnode

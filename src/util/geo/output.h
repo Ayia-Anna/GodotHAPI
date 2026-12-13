@@ -6,7 +6,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/array.hpp>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -17,6 +17,6 @@ godot::Dictionary build_nested_dictionary(const godot::Array &split_attribs, con
 godot::Array get_unique_values(const godot::Array &input_array);
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
 #endif // OUTPUT_H

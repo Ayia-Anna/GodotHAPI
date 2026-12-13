@@ -2,13 +2,13 @@
 #include "util/log/log.h"
 #include <godot_cpp/variant/packed_byte_array.hpp>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
 namespace Parm
 {
-godot::PackedByteArray get_preset(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+godot::PackedByteArray get_preset(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	godot::PackedByteArray result;
 
@@ -58,7 +58,7 @@ godot::PackedByteArray get_preset(HEGoSessionManager *session_mgr, HAPI_NodeId n
 	return result;
 }
 
-void set_preset(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::PackedByteArray preset)
+void set_preset(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, godot::PackedByteArray preset)
 {
 	// Validate inputs
 	if (!session_mgr || node_id < 0 || preset.is_empty())
@@ -82,15 +82,15 @@ void set_preset(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Pac
 		return;
 	}
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::PARM, "Setting preset");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::PARM, "Setting preset");
 	HAPI_Result result = HoudiniApi::SetPreset(session, node_id, HAPI_PRESETTYPE_BINARY, nullptr, buffer, buffer_length);
 	if (result != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::PARM, "Error setting preset!");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::PARM, "Error setting preset!");
 		return;
 	}
 }
 
 } // namespace Parm
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

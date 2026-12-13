@@ -1,9 +1,9 @@
 import os
 import sys
 
-project = "HEGo"
-author = "HEGo Contributors"
-copyright = "2026, HEGo Contributors"
+project = "GodotHAPI"
+author = "GodotHAPI Contributors"
+copyright = "2026, GodotHAPI Contributors"
 
 extensions = [
     "sphinx_rtd_theme",

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds the HEGo GDExtension binaries into demo/addons/hego/bin/.
+# Builds the GodotHAPI GDExtension binaries into demo/addons/godot_hapi/bin/.
 #
 #   scripts/build.sh                          # host platform, both targets
 #   scripts/build.sh windows                  # cross-compile for Windows
@@ -17,24 +17,24 @@
 #   Fedora         sudo dnf install mingw64-gcc-c++ mingw64-winpthreads-static
 #   Debian/Ubuntu  sudo apt install g++-mingw-w64-x86-64
 #
-# HEGo loads libHAPIL at runtime and never links against it, so a cross-build needs
+# GodotHAPI loads libHAPIL at runtime and never links against it, so a cross-build needs
 # only the HAPI headers. A Houdini install supplies those for every platform.
 #
-# HEGo builds for Linux and Windows only; macOS is not supported.
+# GodotHAPI builds for Linux and Windows only; macOS is not supported.
 # Optional overrides: ARCH, JOBS, SCONS, PYTHON. Builds default to x86_64.
 # linux-compat and Windows require x86_64.
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BIN_DIR="$ROOT_DIR/demo/addons/hego/bin"
+BIN_DIR="$ROOT_DIR/demo/addons/godot_hapi/bin"
 HOST_OS="$(uname -s)"
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 SCONS="${SCONS:-scons}"
 PYTHON="${PYTHON:-python3}"
 ALL_TARGETS=(template_debug template_release)
-IMAGE=hego-linux-compat
-# The glibc the official Godot binaries target; anything they load, HEGo should load.
+IMAGE=godot-hapi-linux-compat
+# The glibc the official Godot binaries target; anything they load, GodotHAPI should load.
 GLIBC_FLOOR=2.28
 
 usage() {
@@ -48,13 +48,13 @@ case "${1:-host}" in
     -h|--help) usage; exit 0 ;;
     host)
         case "$HOST_OS" in
-            Darwin) fail "macOS is not supported; HEGo builds for Linux and Windows only." ;;
+            Darwin) fail "macOS is not supported; GodotHAPI builds for Linux and Windows only." ;;
             Linux) PLATFORMS=(linux) ;;
             MINGW*|MSYS*|CYGWIN*) PLATFORMS=(windows) ;;
             *) fail "unsupported host $HOST_OS; specify a build platform." ;;
         esac ;;
     all)     PLATFORMS=(linux-compat windows) ;;
-    macos)   fail "macOS is not supported; HEGo builds for Linux and Windows only." ;;
+    macos)   fail "macOS is not supported; GodotHAPI builds for Linux and Windows only." ;;
     linux|linux-compat|windows) PLATFORMS=("$1") ;;
     *) usage >&2; fail "unknown platform: $1" ;;
 esac
@@ -103,8 +103,8 @@ verify_windows_dll() {
         return 1
     fi
 
-    if ! grep -q "hego_library_init" <<<"$headers"; then
-        echo "error: $(basename "$dll") does not export hego_library_init" >&2
+    if ! grep -q "godot_hapi_library_init" <<<"$headers"; then
+        echo "error: $(basename "$dll") does not export godot_hapi_library_init" >&2
         return 1
     fi
 }
@@ -128,8 +128,8 @@ build_linux_compat() {
         "$IMAGE" bash -c "set -euo pipefail
 $(declare -f verify_linux_so)
 scons platform=linux target=\"\$1\" arch=x86_64 -j\"\$2\"
-verify_linux_so \"/src/demo/addons/hego/bin/libhego.linux.\$1.x86_64.so\"" \
-        hego-linux-compat "$target" "$JOBS"
+verify_linux_so \"/src/demo/addons/godot_hapi/bin/libgodot_hapi.linux.\$1.x86_64.so\"" \
+        godot-hapi-linux-compat "$target" "$JOBS"
 }
 
 # A Linux binary is only redistributable if it needs no symbol newer than the floor the
@@ -186,8 +186,8 @@ for platform in "${PLATFORMS[@]}"; do
         else
             ( cd "$ROOT_DIR" && "$SCONS" "${build_args[@]}" "target=$target" -j"$JOBS" )
             case "$platform" in
-                windows) verify_windows_dll "$BIN_DIR/hego.windows.$target.$arch.dll" ;;
-                linux) verify_linux_so "$BIN_DIR/libhego.linux.$target.$arch.so" ;;
+                windows) verify_windows_dll "$BIN_DIR/godot_hapi.windows.$target.$arch.dll" ;;
+                linux) verify_linux_so "$BIN_DIR/libgodot_hapi.linux.$target.$arch.so" ;;
             esac
         fi
     done

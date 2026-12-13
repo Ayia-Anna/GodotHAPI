@@ -1,35 +1,35 @@
-#ifndef HEGO_HANDLE_QUERY_H
-#define HEGO_HANDLE_QUERY_H
+#ifndef GODOT_HAPI_HANDLE_QUERY_H
+#define GODOT_HAPI_HANDLE_QUERY_H
 
-#include "hego_task.h"
+#include "houdini_task.h"
 
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 
-namespace HEGo
+namespace GodotHAPI
 {
 
 // Dedicated C++ subdomain (P1.9) for querying Houdini 3D Handles (Transform / Bound)
 // via HAPI_GetHandleInfo & HAPI_GetHandleBindingInfo and committing dragged handle updates.
-class HEGoHandleQuery : public godot::RefCounted
+class HoudiniHandleQuery : public godot::RefCounted
 {
-	GDCLASS(HEGoHandleQuery, godot::RefCounted)
+	GDCLASS(HoudiniHandleQuery, godot::RefCounted)
 
 public:
-	HEGoHandleQuery() = default;
-	~HEGoHandleQuery() override = default;
+	HoudiniHandleQuery() = default;
+	~HoudiniHandleQuery() override = default;
 
 	// Queries all 3D handles exposed by asset_node_id in a single batched task.
 	// Returns Array of { name, type_name, bindings: { handle_parm: { asset_parm, parm_id, parm_index, value } } }.
-	godot::Ref<HEGoTask> get_handles(int asset_node_id);
+	godot::Ref<HoudiniTask> get_handles(int asset_node_id);
 
 	// Writes an Array of { parm_name: String, index: int, value: float } updates atomically.
-	godot::Ref<HEGoTask> apply_handle_bindings(int asset_node_id, godot::Array updates);
+	godot::Ref<HoudiniTask> apply_handle_bindings(int asset_node_id, godot::Array updates);
 
 	static void _bind_methods();
 };
 
-} // namespace HEGo
+} // namespace GodotHAPI
 
-#endif // HEGO_HANDLE_QUERY_H
+#endif // GODOT_HAPI_HANDLE_QUERY_H

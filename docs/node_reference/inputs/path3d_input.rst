@@ -21,10 +21,10 @@ Input Conversion
 Attributes
 ----------
 
-No special HEGo metadata attributes are added for Path3D inputs. The curve points are
+No special GodotHAPI metadata attributes are added for Path3D inputs. The curve points are
 directly converted from the Path3D's baked points.
 
-Unlike mesh inputs, a curve input carries no ``_hego_node_path``, so an HDA taking
+Unlike mesh inputs, a curve input carries no ``_godot_node_path``, so an HDA taking
 several curve inputs tells them apart by input index rather than by attribute.
 
 Example

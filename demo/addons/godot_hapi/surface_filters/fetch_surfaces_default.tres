@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="HoudiniFetchSurfacesConfig" load_steps=2 format=3 uid="uid://bgwimtc8w6fjm"]
+
+[ext_resource type="Script" uid="uid://d4be6h3jga6ru" path="res://addons/godot_hapi/fetch_surfaces_config.gd" id="1_3q0du"]
+
+[resource]
+script = ExtResource("1_3q0du")
+normal = true
+color = true
+uv = true
+uv2 = true
+tangents = true
+read_attribs = PackedStringArray("godot_lod", "godot_col_type", "godot_col_decomp_settings", "godot_storage_mode", "godot_resource_save_path")
+filter_attribs = PackedStringArray()
+filter_attrib_values = []
+split_attribs = PackedStringArray("godot_mesh_instance", "godot_material")

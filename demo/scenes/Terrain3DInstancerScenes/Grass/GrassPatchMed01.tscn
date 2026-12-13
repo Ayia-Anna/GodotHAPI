@@ -1,6 +1,6 @@
 [gd_scene load_steps=6 format=4 uid="uid://2gbtchiqvw05"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_832du"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_832du"]
 [ext_resource type="Material" uid="uid://cplgn3m65i7f6" path="res://materials/foliage/m_simple_grass.tres" id="2_w5wdg"]
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_orba0"]
@@ -47,19 +47,19 @@ _surfaces = [{
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_832du")
 asset_name = "Sop/HEGo_T3DGrassGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKbWF0CVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tYXRlcmlhbHMvZm9saWFnZS9tX3NpbXBsZV9ncmFzcy50cmVzCSkKc2NhbGUJWyAwCWxvY2tzPTAgXQkoCTEuMTU5OTk5OTY2NjIxMzk5CSkKbnB0cwlbIDAJbG9ja3M9MCBdCSgJMzcJKQpzZWVkCVsgMAlsb2Nrcz0wIF0JKAkxNC4zMTk5OTk2OTQ4MjQyMTkJKQpzCVsgMAlsb2Nrcz0wIF0JKAkwLjgwMDAwMDAxMTkyMDkyOQkxLjUJMQkpCnNjYWxlMglbIDAJbG9ja3M9MCBdCSgJMC44MTAwMDAwMDIzODQxODU4CSkKcmFuZF9uCVsgMAlsb2Nrcz0wIF0JKAkzCSkKcmFuZF91cAlbIDAJbG9ja3M9MCBdCSgJMwkpCmJsYWRlX2NvdW50CVsgMAlsb2Nrcz0wIF0JKAk2CTI1CSkKc2NhbGUzCVsgMAlsb2Nrcz0wIF0JKAkwLjI1CSkKfQo=")
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="GrassMesh_LOD1" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="GrassMesh_LOD1" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_orba0")
 
-[node name="GrassMesh_LOD2" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="GrassMesh_LOD2" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_62oqy")
 
-[node name="GrassMesh_LOD0" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="GrassMesh_LOD0" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_khv8l")

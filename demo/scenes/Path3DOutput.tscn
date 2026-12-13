@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=3 uid="uid://c4suvtjtgtat3"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_u1wtg"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_u1wtg"]
 
 [sub_resource type="Curve3D" id="Curve3D_54dhx"]
 _data = {
@@ -25,19 +25,19 @@ point_count = 80
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_u1wtg")
 asset_name = "Sop/HEGo_CurveOutputTest"
 parm_stash = PackedByteArray(35, 80, 83, 73, 95, 80, 82, 69, 83, 69, 84, 10, 118, 101, 114, 115, 105, 111, 110, 32, 50, 46, 48, 97, 10, 111, 112, 118, 97, 108, 117, 101, 115, 10, 123, 10, 118, 101, 114, 115, 105, 111, 110, 32, 48, 46, 56, 10, 125, 10)
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="PolypathPath3D" type="Path3D" parent="HEGoNode3D/Outputs"]
+[node name="PolypathPath3D" type="Path3D" parent="HoudiniNode3D/Outputs"]
 curve = SubResource("Curve3D_54dhx")
 
-[node name="NurbsPath3D" type="Path3D" parent="HEGoNode3D/Outputs"]
+[node name="NurbsPath3D" type="Path3D" parent="HoudiniNode3D/Outputs"]
 curve = SubResource("Curve3D_cgasv")
 
-[node name="BezierPath3D" type="Path3D" parent="HEGoNode3D/Outputs"]
+[node name="BezierPath3D" type="Path3D" parent="HoudiniNode3D/Outputs"]
 curve = SubResource("Curve3D_st42l")

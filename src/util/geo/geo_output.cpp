@@ -1,14 +1,14 @@
 #include "util/geo/geo_output.h"
 
-#include "hego_api.h"
+#include "houdini_engine.h"
 #include "util/geo/fetch_surfaces.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 #include "util/task/task_helpers.h"
 
 #include <cstring>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
@@ -16,10 +16,10 @@ HAPI_AttributeOwner to_hapi_owner(int owner)
 {
 	switch (owner)
 	{
-		case HEGoPointOutput::OWNER_VERTEX:
-		case HEGoPointOutput::OWNER_POINT:
-		case HEGoPointOutput::OWNER_PRIM:
-		case HEGoPointOutput::OWNER_DETAIL:
+		case HoudiniPointOutput::OWNER_VERTEX:
+		case HoudiniPointOutput::OWNER_POINT:
+		case HoudiniPointOutput::OWNER_PRIM:
+		case HoudiniPointOutput::OWNER_DETAIL:
 			return static_cast<HAPI_AttributeOwner>(owner);
 		default:
 			return HAPI_ATTROWNER_POINT;
@@ -72,10 +72,10 @@ godot::PackedInt32Array pack_indices(const std::vector<int> &indices)
 } // namespace
 
 // ─────────────────────────────────────────────
-// HEGoPointOutput
+// HoudiniPointOutput
 // ─────────────────────────────────────────────
 
-void HEGoPointOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id)
+void HoudiniPointOutput::setup(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id)
 {
 	my_cache = cache;
 	my_node_id = node_id;
@@ -90,9 +90,9 @@ void HEGoPointOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &ca
 	}
 }
 
-bool HEGoPointOutput::is_valid() const { return my_cache != nullptr && my_cache->points_part() != nullptr; }
+bool HoudiniPointOutput::is_valid() const { return my_cache != nullptr && my_cache->points_part() != nullptr; }
 
-int HEGoPointOutput::get_point_count() const
+int HoudiniPointOutput::get_point_count() const
 {
 	if (!is_valid())
 	{
@@ -101,7 +101,7 @@ int HEGoPointOutput::get_point_count() const
 	return my_cache->points_part()->pointCount;
 }
 
-godot::PackedStringArray HEGoPointOutput::get_attribute_names(int owner) const
+godot::PackedStringArray HoudiniPointOutput::get_attribute_names(int owner) const
 {
 	if (!is_valid())
 	{
@@ -110,9 +110,9 @@ godot::PackedStringArray HEGoPointOutput::get_attribute_names(int owner) const
 	return my_cache->cached_attribute_names(*my_cache->points_part(), to_hapi_owner(owner));
 }
 
-bool HEGoPointOutput::has_attribute(const godot::String &name, int owner) const { return get_attribute_names(owner).has(name); }
+bool HoudiniPointOutput::has_attribute(const godot::String &name, int owner) const { return get_attribute_names(owner).has(name); }
 
-godot::PackedStringArray HEGoPointOutput::get_attribute_names_with_prefix(const godot::String &prefix, int owner) const
+godot::PackedStringArray HoudiniPointOutput::get_attribute_names_with_prefix(const godot::String &prefix, int owner) const
 {
 	const godot::PackedStringArray names = get_attribute_names(owner);
 	godot::PackedStringArray matching;
@@ -126,20 +126,20 @@ godot::PackedStringArray HEGoPointOutput::get_attribute_names_with_prefix(const 
 	return matching;
 }
 
-godot::Ref<HEGoTask> HEGoPointOutput::load_attributes(const godot::PackedStringArray &names, int owner)
+godot::Ref<HoudiniTask> HoudiniPointOutput::load_attributes(const godot::PackedStringArray &names, int owner)
 {
 	if (!is_valid())
 	{
-		return HEGo::Util::Task::make_noop("load_attributes (no geometry)", my_node_id);
+		return GodotHAPI::Util::Task::make_noop("load_attributes (no geometry)", my_node_id);
 	}
 
 	// Captured by value: the task runs on the worker thread and must not depend on
 	// this object still being alive when it gets there.
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> cache = my_cache;
 	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 
-	return HEGo::Util::Task::submit("load_attributes", my_node_id,
-			[cache, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("load_attributes", my_node_id,
+			[cache, names, hapi_owner](HoudiniSessionManager *) -> godot::Variant
 			{
 				const HAPI_PartInfo *part = cache->points_part();
 				if (part == nullptr)
@@ -154,19 +154,19 @@ godot::Ref<HEGoTask> HEGoPointOutput::load_attributes(const godot::PackedStringA
 			});
 }
 
-godot::Ref<HEGoTask> HEGoPointOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
+godot::Ref<HoudiniTask> HoudiniPointOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
 {
 	if (!is_valid())
 	{
-		return HEGo::Util::Task::make_noop("load_attributes_packed (no points)", my_node_id);
+		return GodotHAPI::Util::Task::make_noop("load_attributes_packed (no points)", my_node_id);
 	}
 
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> cache = my_cache;
 	const HAPI_PartInfo part = *my_cache->points_part();
 	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 
-	return HEGo::Util::Task::submit("load_attributes_packed", my_node_id,
-			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("load_attributes_packed", my_node_id,
+			[cache, part, names, hapi_owner](HoudiniSessionManager *) -> godot::Variant
 			{
 				for (int i = 0; i < names.size(); ++i)
 				{
@@ -176,7 +176,7 @@ godot::Ref<HEGoTask> HEGoPointOutput::load_attributes_packed(const godot::Packed
 			});
 }
 
-void HEGoPointOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
+void HoudiniPointOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
 {
 	if (!is_valid())
 	{
@@ -189,7 +189,7 @@ void HEGoPointOutput::load_attributes_now(const godot::PackedStringArray &names,
 	}
 }
 
-godot::Array HEGoPointOutput::get_attribute(const godot::String &name, int owner) const
+godot::Array HoudiniPointOutput::get_attribute(const godot::String &name, int owner) const
 {
 	if (!is_valid())
 	{
@@ -204,7 +204,7 @@ godot::Array HEGoPointOutput::get_attribute(const godot::String &name, int owner
 	return my_cache->cached_attribute(*my_cache->points_part(), to_hapi_owner(owner), name);
 }
 
-godot::Variant HEGoPointOutput::get_attribute_packed(const godot::String &name, int owner) const
+godot::Variant HoudiniPointOutput::get_attribute_packed(const godot::String &name, int owner) const
 {
 	if (!is_valid() || !has_attribute(name, owner))
 	{
@@ -213,7 +213,7 @@ godot::Variant HEGoPointOutput::get_attribute_packed(const godot::String &name, 
 	return my_cache->cached_attribute_packed(*my_cache->points_part(), to_hapi_owner(owner), name);
 }
 
-godot::Array HEGoPointOutput::get_attribute_readonly(const godot::String &name, int owner) const
+godot::Array HoudiniPointOutput::get_attribute_readonly(const godot::String &name, int owner) const
 {
 	if (!is_valid() || !has_attribute(name, owner))
 	{
@@ -222,7 +222,7 @@ godot::Array HEGoPointOutput::get_attribute_readonly(const godot::String &name, 
 	return my_cache->cached_attribute_readonly(*my_cache->points_part(), to_hapi_owner(owner), name);
 }
 
-godot::Ref<HEGoPointSelection> HEGoPointOutput::select_all()
+godot::Ref<HoudiniPointSelection> HoudiniPointOutput::select_all()
 {
 	std::vector<int> indices;
 	const int count = get_point_count();
@@ -232,31 +232,31 @@ godot::Ref<HEGoPointSelection> HEGoPointOutput::select_all()
 		indices.push_back(i);
 	}
 
-	godot::Ref<HEGoPointSelection> selection;
+	godot::Ref<HoudiniPointSelection> selection;
 	selection.instantiate();
-	selection->setup(godot::Ref<HEGoPointOutput>(this), indices);
+	selection->setup(godot::Ref<HoudiniPointOutput>(this), indices);
 	return selection;
 }
 
-godot::Ref<HEGoPointSelection> HEGoPointOutput::filter_by(const godot::String &name, const godot::Variant &value) { return select_all()->filter_by(name, value); }
+godot::Ref<HoudiniPointSelection> HoudiniPointOutput::filter_by(const godot::String &name, const godot::Variant &value) { return select_all()->filter_by(name, value); }
 
-godot::Dictionary HEGoPointOutput::split_by(const godot::String &name) { return select_all()->split_by(name); }
+godot::Dictionary HoudiniPointOutput::split_by(const godot::String &name) { return select_all()->split_by(name); }
 
-void HEGoPointOutput::_bind_methods()
+void HoudiniPointOutput::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("is_valid"), &HEGoPointOutput::is_valid);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_point_count"), &HEGoPointOutput::get_point_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names", "owner"), &HEGoPointOutput::get_attribute_names, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name", "owner"), &HEGoPointOutput::has_attribute, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HEGoPointOutput::get_attribute_names_with_prefix,
+	godot::ClassDB::bind_method(godot::D_METHOD("is_valid"), &HoudiniPointOutput::is_valid);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_point_count"), &HoudiniPointOutput::get_point_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names", "owner"), &HoudiniPointOutput::get_attribute_names, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name", "owner"), &HoudiniPointOutput::has_attribute, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HoudiniPointOutput::get_attribute_names_with_prefix,
 			DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HEGoPointOutput::load_attributes, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HEGoPointOutput::load_attributes_packed, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HEGoPointOutput::get_attribute, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HEGoPointOutput::get_attribute_packed, DEFVAL(OWNER_POINT));
-	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoPointOutput::select_all);
-	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoPointOutput::filter_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoPointOutput::split_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HoudiniPointOutput::load_attributes, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HoudiniPointOutput::load_attributes_packed, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HoudiniPointOutput::get_attribute, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HoudiniPointOutput::get_attribute_packed, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HoudiniPointOutput::select_all);
+	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HoudiniPointOutput::filter_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HoudiniPointOutput::split_by);
 
 	BIND_ENUM_CONSTANT(OWNER_VERTEX);
 	BIND_ENUM_CONSTANT(OWNER_POINT);
@@ -265,22 +265,22 @@ void HEGoPointOutput::_bind_methods()
 }
 
 // ─────────────────────────────────────────────
-// HEGoPointSelection
+// HoudiniPointSelection
 // ─────────────────────────────────────────────
 
-void HEGoPointSelection::setup(const godot::Ref<HEGoPointOutput> &output, const std::vector<int> &indices)
+void HoudiniPointSelection::setup(const godot::Ref<HoudiniPointOutput> &output, const std::vector<int> &indices)
 {
 	my_output = output;
 	my_indices = indices;
 }
 
-int HEGoPointSelection::size() const { return static_cast<int>(my_indices.size()); }
+int HoudiniPointSelection::size() const { return static_cast<int>(my_indices.size()); }
 
-godot::PackedInt32Array HEGoPointSelection::get_indices() const { return pack_indices(my_indices); }
+godot::PackedInt32Array HoudiniPointSelection::get_indices() const { return pack_indices(my_indices); }
 
-godot::Ref<HEGoPointSelection> HEGoPointSelection::filter_by(const godot::String &name, const godot::Variant &value)
+godot::Ref<HoudiniPointSelection> HoudiniPointSelection::filter_by(const godot::String &name, const godot::Variant &value)
 {
-	godot::Ref<HEGoPointSelection> selection;
+	godot::Ref<HoudiniPointSelection> selection;
 	selection.instantiate();
 
 	if (my_output.is_null())
@@ -288,10 +288,10 @@ godot::Ref<HEGoPointSelection> HEGoPointSelection::filter_by(const godot::String
 		return selection;
 	}
 
-	const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
+	const godot::Array values = my_output->get_attribute_readonly(name, HoudiniPointOutput::OWNER_POINT);
 	if (values.is_empty())
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::OUTPUT,
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::OUTPUT,
 				godot::String("Cannot filter by '") + name + "': the attribute is missing or was not loaded. Call load_attributes([\"" + name + "\"]) first.");
 		return selection;
 	}
@@ -309,7 +309,7 @@ godot::Ref<HEGoPointSelection> HEGoPointSelection::filter_by(const godot::String
 	return selection;
 }
 
-godot::Dictionary HEGoPointSelection::split_by(const godot::String &name)
+godot::Dictionary HoudiniPointSelection::split_by(const godot::String &name)
 {
 	godot::Dictionary groups;
 	if (my_output.is_null())
@@ -321,22 +321,22 @@ godot::Dictionary HEGoPointSelection::split_by(const godot::String &name)
 	// points simply form one unnamed group, which is what the handlers expect when
 	// they see a null key. Not having loaded an attribute that does exist is a
 	// mistake worth saying out loud.
-	const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
+	const godot::Array values = my_output->get_attribute_readonly(name, HoudiniPointOutput::OWNER_POINT);
 	if (values.is_empty())
 	{
-		if (my_output->has_attribute(name, HEGoPointOutput::OWNER_POINT))
+		if (my_output->has_attribute(name, HoudiniPointOutput::OWNER_POINT))
 		{
-			HEGo::Util::Log::warning(HEGo::Util::Log::Category::OUTPUT,
+			GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::OUTPUT,
 					godot::String("Cannot split by '") + name + "': it was not loaded. Call load_attributes([\"" + name + "\"]) first.");
 		}
-		groups[godot::Variant()] = godot::Ref<HEGoPointSelection>(this);
+		groups[godot::Variant()] = godot::Ref<HoudiniPointSelection>(this);
 		return groups;
 	}
 
 	const GroupedIndices grouped = group_indices_by_value(my_indices, values);
 	for (size_t i = 0; i < grouped.keys.size(); ++i)
 	{
-		godot::Ref<HEGoPointSelection> selection;
+		godot::Ref<HoudiniPointSelection> selection;
 		selection.instantiate();
 		selection->setup(my_output, grouped.buckets[i]);
 		groups[grouped.keys[i]] = selection;
@@ -345,7 +345,7 @@ godot::Dictionary HEGoPointSelection::split_by(const godot::String &name)
 	return groups;
 }
 
-godot::Dictionary HEGoPointSelection::get_points(const godot::PackedStringArray &names)
+godot::Dictionary HoudiniPointSelection::get_points(const godot::PackedStringArray &names)
 {
 	godot::Dictionary points;
 	if (my_output.is_null())
@@ -362,7 +362,7 @@ godot::Dictionary HEGoPointSelection::get_points(const godot::PackedStringArray 
 	for (int n = 0; n < wanted.size(); ++n)
 	{
 		const godot::String name = wanted[n];
-		const godot::Array values = my_output->get_attribute_readonly(name, HEGoPointOutput::OWNER_POINT);
+		const godot::Array values = my_output->get_attribute_readonly(name, HoudiniPointOutput::OWNER_POINT);
 		if (values.is_empty())
 		{
 			continue;
@@ -381,25 +381,25 @@ godot::Dictionary HEGoPointSelection::get_points(const godot::PackedStringArray 
 	return points;
 }
 
-void HEGoPointSelection::_bind_methods()
+void HoudiniPointSelection::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("size"), &HEGoPointSelection::size);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_indices"), &HEGoPointSelection::get_indices);
-	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoPointSelection::filter_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoPointSelection::split_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_points", "names"), &HEGoPointSelection::get_points, DEFVAL(godot::PackedStringArray()));
+	godot::ClassDB::bind_method(godot::D_METHOD("size"), &HoudiniPointSelection::size);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_indices"), &HoudiniPointSelection::get_indices);
+	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HoudiniPointSelection::filter_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HoudiniPointSelection::split_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_points", "names"), &HoudiniPointSelection::get_points, DEFVAL(godot::PackedStringArray()));
 }
 
 
 // ─────────────────────────────────────────────
-// HEGoSurfaceOutput
+// HoudiniSurfaceOutput
 // ─────────────────────────────────────────────
 
-bool HEGoSurfaceOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const godot::PackedStringArray &point_attribs)
+bool HoudiniSurfaceOutput::setup(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const godot::PackedStringArray &point_attribs)
 {
 	my_cache = cache;
 	my_node_id = node_id;
-	my_valid = HEGo::Util::Geo::prepare_surface_data(*cache, point_attribs, my_part, my_prims, my_vertex_point_indices, my_point_attrs);
+	my_valid = GodotHAPI::Util::Geo::prepare_surface_data(*cache, point_attribs, my_part, my_prims, my_vertex_point_indices, my_point_attrs);
 	if (my_valid)
 	{
 		for (int owner = HAPI_ATTROWNER_VERTEX; owner < HAPI_ATTROWNER_MAX; ++owner)
@@ -411,13 +411,13 @@ bool HEGoSurfaceOutput::setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &
 	return my_valid;
 }
 
-bool HEGoSurfaceOutput::setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
+bool HoudiniSurfaceOutput::setup_part(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
 		const godot::PackedStringArray &point_attribs)
 {
 	my_cache = cache;
 	my_node_id = node_id;
 	my_part = part;
-	my_valid = HEGo::Util::Geo::prepare_surface_data_for_part(*cache, my_part, point_attribs, my_prims, my_vertex_point_indices, my_point_attrs);
+	my_valid = GodotHAPI::Util::Geo::prepare_surface_data_for_part(*cache, my_part, point_attribs, my_prims, my_vertex_point_indices, my_point_attrs);
 	if (my_valid)
 	{
 		for (int owner = HAPI_ATTROWNER_VERTEX; owner < HAPI_ATTROWNER_MAX; ++owner)
@@ -429,7 +429,7 @@ bool HEGoSurfaceOutput::setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCac
 	return my_valid;
 }
 
-void HEGoSurfaceOutput::load_prim_groups_now()
+void HoudiniSurfaceOutput::load_prim_groups_now()
 {
 	my_prim_group_names = godot::PackedStringArray();
 	my_prim_group_memberships.clear();
@@ -451,7 +451,7 @@ void HEGoSurfaceOutput::load_prim_groups_now()
 		return;
 	}
 
-	my_prim_group_names = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), group_count);
+	my_prim_group_names = GodotHAPI::Util::Hapi::get_strings_batch_packed(session, handles.data(), group_count);
 	std::vector<int> membership(static_cast<size_t>(my_part.faceCount));
 	for (int i = 0; i < my_prim_group_names.size(); ++i)
 	{
@@ -477,9 +477,9 @@ void HEGoSurfaceOutput::load_prim_groups_now()
 	}
 }
 
-godot::PackedStringArray HEGoSurfaceOutput::get_prim_groups() const { return my_prim_group_names; }
+godot::PackedStringArray HoudiniSurfaceOutput::get_prim_groups() const { return my_prim_group_names; }
 
-godot::PackedInt32Array HEGoSurfaceOutput::get_prim_group_membership(const godot::String &group_name) const
+godot::PackedInt32Array HoudiniSurfaceOutput::get_prim_group_membership(const godot::String &group_name) const
 {
 	if (!my_prim_group_memberships.has(group_name))
 	{
@@ -488,17 +488,17 @@ godot::PackedInt32Array HEGoSurfaceOutput::get_prim_group_membership(const godot
 	return my_prim_group_memberships[group_name];
 }
 
-bool HEGoSurfaceOutput::is_valid() const { return my_valid; }
+bool HoudiniSurfaceOutput::is_valid() const { return my_valid; }
 
-int HEGoSurfaceOutput::get_part_id() const { return my_valid ? static_cast<int>(my_part.id) : -1; }
+int HoudiniSurfaceOutput::get_part_id() const { return my_valid ? static_cast<int>(my_part.id) : -1; }
 
-int HEGoSurfaceOutput::get_primitive_count() const { return my_valid ? my_prims.size() : 0; }
+int HoudiniSurfaceOutput::get_primitive_count() const { return my_valid ? my_prims.size() : 0; }
 
-int HEGoSurfaceOutput::get_point_count() const { return my_valid ? my_part.pointCount : 0; }
+int HoudiniSurfaceOutput::get_point_count() const { return my_valid ? my_part.pointCount : 0; }
 
-int HEGoSurfaceOutput::get_vertex_count() const { return my_valid ? my_part.vertexCount : 0; }
+int HoudiniSurfaceOutput::get_vertex_count() const { return my_valid ? my_part.vertexCount : 0; }
 
-godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names(int owner) const
+godot::PackedStringArray HoudiniSurfaceOutput::get_attribute_names(int owner) const
 {
 	if (!my_valid)
 	{
@@ -507,9 +507,9 @@ godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names(int owner) const
 	return my_cache->cached_attribute_names(my_part, to_hapi_owner(owner));
 }
 
-bool HEGoSurfaceOutput::has_attribute(const godot::String &name, int owner) const { return get_attribute_names(owner).has(name); }
+bool HoudiniSurfaceOutput::has_attribute(const godot::String &name, int owner) const { return get_attribute_names(owner).has(name); }
 
-godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names_with_prefix(const godot::String &prefix, int owner) const
+godot::PackedStringArray HoudiniSurfaceOutput::get_attribute_names_with_prefix(const godot::String &prefix, int owner) const
 {
 	const godot::PackedStringArray names = get_attribute_names(owner);
 	godot::PackedStringArray matching;
@@ -523,19 +523,19 @@ godot::PackedStringArray HEGoSurfaceOutput::get_attribute_names_with_prefix(cons
 	return matching;
 }
 
-godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStringArray &names, int owner)
+godot::Ref<HoudiniTask> HoudiniSurfaceOutput::load_attributes(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
 	{
-		return HEGo::Util::Task::make_noop("load_attributes (no surfaces)", my_node_id);
+		return GodotHAPI::Util::Task::make_noop("load_attributes (no surfaces)", my_node_id);
 	}
 
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> cache = my_cache;
 	const HAPI_PartInfo part = my_part;
 	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 
-	return HEGo::Util::Task::submit("load_attributes", my_node_id,
-			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("load_attributes", my_node_id,
+			[cache, part, names, hapi_owner](HoudiniSessionManager *) -> godot::Variant
 			{
 				for (int i = 0; i < names.size(); ++i)
 				{
@@ -545,19 +545,19 @@ godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStrin
 			});
 }
 
-godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
+godot::Ref<HoudiniTask> HoudiniSurfaceOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
 	{
-		return HEGo::Util::Task::make_noop("load_attributes_packed (no surfaces)", my_node_id);
+		return GodotHAPI::Util::Task::make_noop("load_attributes_packed (no surfaces)", my_node_id);
 	}
 
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> cache = my_cache;
 	const HAPI_PartInfo part = my_part;
 	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
 
-	return HEGo::Util::Task::submit("load_attributes_packed", my_node_id,
-			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+	return GodotHAPI::Util::Task::submit("load_attributes_packed", my_node_id,
+			[cache, part, names, hapi_owner](HoudiniSessionManager *) -> godot::Variant
 			{
 				for (int i = 0; i < names.size(); ++i)
 				{
@@ -567,7 +567,7 @@ godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes_packed(const godot::Pack
 			});
 }
 
-void HEGoSurfaceOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
+void HoudiniSurfaceOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
 	{
@@ -580,7 +580,7 @@ void HEGoSurfaceOutput::load_attributes_now(const godot::PackedStringArray &name
 	}
 }
 
-godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name, int owner) const
+godot::Array HoudiniSurfaceOutput::get_attribute(const godot::String &name, int owner) const
 {
 	if (!my_valid || !has_attribute(name, owner))
 	{
@@ -589,7 +589,7 @@ godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name, int own
 	return my_cache->cached_attribute(my_part, to_hapi_owner(owner), name);
 }
 
-godot::Variant HEGoSurfaceOutput::get_attribute_packed(const godot::String &name, int owner) const
+godot::Variant HoudiniSurfaceOutput::get_attribute_packed(const godot::String &name, int owner) const
 {
 	if (!my_valid || !has_attribute(name, owner))
 	{
@@ -598,7 +598,7 @@ godot::Variant HEGoSurfaceOutput::get_attribute_packed(const godot::String &name
 	return my_cache->cached_attribute_packed(my_part, to_hapi_owner(owner), name);
 }
 
-godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name, int owner) const
+godot::Array HoudiniSurfaceOutput::get_attribute_readonly(const godot::String &name, int owner) const
 {
 	if (!my_valid || !has_attribute(name, owner))
 	{
@@ -607,7 +607,7 @@ godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name
 	return my_cache->cached_attribute_readonly(my_part, to_hapi_owner(owner), name);
 }
 
-godot::Ref<HEGoSurfaceSelection> HEGoSurfaceOutput::select_all()
+godot::Ref<HoudiniSurfaceSelection> HoudiniSurfaceOutput::select_all()
 {
 	std::vector<int> indices;
 	const int count = get_primitive_count();
@@ -617,39 +617,39 @@ godot::Ref<HEGoSurfaceSelection> HEGoSurfaceOutput::select_all()
 		indices.push_back(i);
 	}
 
-	godot::Ref<HEGoSurfaceSelection> selection;
+	godot::Ref<HoudiniSurfaceSelection> selection;
 	selection.instantiate();
-	selection->setup(godot::Ref<HEGoSurfaceOutput>(this), indices);
+	selection->setup(godot::Ref<HoudiniSurfaceOutput>(this), indices);
 	return selection;
 }
 
-godot::Ref<HEGoSurfaceSelection> HEGoSurfaceOutput::filter_by(const godot::String &name, const godot::Variant &value)
+godot::Ref<HoudiniSurfaceSelection> HoudiniSurfaceOutput::filter_by(const godot::String &name, const godot::Variant &value)
 {
 	return select_all()->filter_by(name, value);
 }
 
-godot::Dictionary HEGoSurfaceOutput::split_by(const godot::String &name) { return select_all()->split_by(name); }
+godot::Dictionary HoudiniSurfaceOutput::split_by(const godot::String &name) { return select_all()->split_by(name); }
 
-void HEGoSurfaceOutput::_bind_methods()
+void HoudiniSurfaceOutput::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("is_valid"), &HEGoSurfaceOutput::is_valid);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_part_id"), &HEGoSurfaceOutput::get_part_id);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_primitive_count"), &HEGoSurfaceOutput::get_primitive_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_point_count"), &HEGoSurfaceOutput::get_point_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_vertex_count"), &HEGoSurfaceOutput::get_vertex_count);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names", "owner"), &HEGoSurfaceOutput::get_attribute_names, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name", "owner"), &HEGoSurfaceOutput::has_attribute, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HEGoSurfaceOutput::get_attribute_names_with_prefix,
+	godot::ClassDB::bind_method(godot::D_METHOD("is_valid"), &HoudiniSurfaceOutput::is_valid);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_part_id"), &HoudiniSurfaceOutput::get_part_id);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_primitive_count"), &HoudiniSurfaceOutput::get_primitive_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_point_count"), &HoudiniSurfaceOutput::get_point_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_vertex_count"), &HoudiniSurfaceOutput::get_vertex_count);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names", "owner"), &HoudiniSurfaceOutput::get_attribute_names, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("has_attribute", "name", "owner"), &HoudiniSurfaceOutput::has_attribute, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HoudiniSurfaceOutput::get_attribute_names_with_prefix,
 			DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HEGoSurfaceOutput::load_attributes, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HEGoSurfaceOutput::load_attributes_packed, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HEGoSurfaceOutput::get_attribute, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HEGoSurfaceOutput::get_attribute_packed, DEFVAL(OWNER_PRIM));
-	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoSurfaceOutput::select_all);
-	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoSurfaceOutput::filter_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoSurfaceOutput::split_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_groups"), &HEGoSurfaceOutput::get_prim_groups);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_group_membership", "group_name"), &HEGoSurfaceOutput::get_prim_group_membership);
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HoudiniSurfaceOutput::load_attributes, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HoudiniSurfaceOutput::load_attributes_packed, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HoudiniSurfaceOutput::get_attribute, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HoudiniSurfaceOutput::get_attribute_packed, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HoudiniSurfaceOutput::select_all);
+	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HoudiniSurfaceOutput::filter_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HoudiniSurfaceOutput::split_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_groups"), &HoudiniSurfaceOutput::get_prim_groups);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_prim_group_membership", "group_name"), &HoudiniSurfaceOutput::get_prim_group_membership);
 
 	BIND_ENUM_CONSTANT(OWNER_VERTEX);
 	BIND_ENUM_CONSTANT(OWNER_POINT);
@@ -658,22 +658,22 @@ void HEGoSurfaceOutput::_bind_methods()
 }
 
 // ─────────────────────────────────────────────
-// HEGoSurfaceSelection
+// HoudiniSurfaceSelection
 // ─────────────────────────────────────────────
 
-void HEGoSurfaceSelection::setup(const godot::Ref<HEGoSurfaceOutput> &surfaces, const std::vector<int> &indices)
+void HoudiniSurfaceSelection::setup(const godot::Ref<HoudiniSurfaceOutput> &surfaces, const std::vector<int> &indices)
 {
 	my_surfaces = surfaces;
 	my_indices = indices;
 }
 
-int HEGoSurfaceSelection::size() const { return static_cast<int>(my_indices.size()); }
+int HoudiniSurfaceSelection::size() const { return static_cast<int>(my_indices.size()); }
 
-godot::PackedInt32Array HEGoSurfaceSelection::get_indices() const { return pack_indices(my_indices); }
+godot::PackedInt32Array HoudiniSurfaceSelection::get_indices() const { return pack_indices(my_indices); }
 
-godot::Ref<HEGoSurfaceSelection> HEGoSurfaceSelection::filter_by(const godot::String &name, const godot::Variant &value)
+godot::Ref<HoudiniSurfaceSelection> HoudiniSurfaceSelection::filter_by(const godot::String &name, const godot::Variant &value)
 {
-	godot::Ref<HEGoSurfaceSelection> selection;
+	godot::Ref<HoudiniSurfaceSelection> selection;
 	selection.instantiate();
 	if (my_surfaces.is_null())
 	{
@@ -683,7 +683,7 @@ godot::Ref<HEGoSurfaceSelection> HEGoSurfaceSelection::filter_by(const godot::St
 	const godot::Array values = my_surfaces->get_attribute_readonly(name);
 	if (values.is_empty())
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::OUTPUT,
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::OUTPUT,
 				godot::String("Cannot filter surfaces by '") + name + "': the attribute is missing or was not loaded.");
 		return selection;
 	}
@@ -701,7 +701,7 @@ godot::Ref<HEGoSurfaceSelection> HEGoSurfaceSelection::filter_by(const godot::St
 	return selection;
 }
 
-godot::Dictionary HEGoSurfaceSelection::split_by(const godot::String &name)
+godot::Dictionary HoudiniSurfaceSelection::split_by(const godot::String &name)
 {
 	godot::Dictionary groups;
 	if (my_surfaces.is_null())
@@ -716,17 +716,17 @@ godot::Dictionary HEGoSurfaceSelection::split_by(const godot::String &name)
 	{
 		if (my_surfaces->has_attribute(name))
 		{
-			HEGo::Util::Log::warning(
-					HEGo::Util::Log::Category::OUTPUT, godot::String("Cannot split surfaces by '") + name + "': it was not loaded.");
+			GodotHAPI::Util::Log::warning(
+					GodotHAPI::Util::Log::Category::OUTPUT, godot::String("Cannot split surfaces by '") + name + "': it was not loaded.");
 		}
-		groups[godot::Variant()] = godot::Ref<HEGoSurfaceSelection>(this);
+		groups[godot::Variant()] = godot::Ref<HoudiniSurfaceSelection>(this);
 		return groups;
 	}
 
 	const GroupedIndices grouped = group_indices_by_value(my_indices, values);
 	for (size_t i = 0; i < grouped.keys.size(); ++i)
 	{
-		godot::Ref<HEGoSurfaceSelection> selection;
+		godot::Ref<HoudiniSurfaceSelection> selection;
 		selection.instantiate();
 		selection->setup(my_surfaces, grouped.buckets[i]);
 		groups[grouped.keys[i]] = selection;
@@ -735,7 +735,7 @@ godot::Dictionary HEGoSurfaceSelection::split_by(const godot::String &name)
 	return groups;
 }
 
-godot::Dictionary HEGoSurfaceSelection::get_surface(const godot::PackedStringArray &read_attribs)
+godot::Dictionary HoudiniSurfaceSelection::get_surface(const godot::PackedStringArray &read_attribs)
 {
 	godot::Dictionary surface;
 	if (my_surfaces.is_null() || !my_surfaces->is_valid() || my_indices.empty())
@@ -777,18 +777,18 @@ godot::Dictionary HEGoSurfaceSelection::get_surface(const godot::PackedStringArr
 		surface[name] = selected;
 	}
 
-	HEGo::Util::Geo::modify_base_entries(surface, my_surfaces->my_vertex_point_indices, my_surfaces->my_point_attrs, selected_prims);
+	GodotHAPI::Util::Geo::modify_base_entries(surface, my_surfaces->my_vertex_point_indices, my_surfaces->my_point_attrs, selected_prims);
 	surface.erase("ids");
 	return surface;
 }
 
-void HEGoSurfaceSelection::_bind_methods()
+void HoudiniSurfaceSelection::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("size"), &HEGoSurfaceSelection::size);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_indices"), &HEGoSurfaceSelection::get_indices);
-	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoSurfaceSelection::filter_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoSurfaceSelection::split_by);
-	godot::ClassDB::bind_method(godot::D_METHOD("get_surface", "read_attribs"), &HEGoSurfaceSelection::get_surface, DEFVAL(godot::PackedStringArray()));
+	godot::ClassDB::bind_method(godot::D_METHOD("size"), &HoudiniSurfaceSelection::size);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_indices"), &HoudiniSurfaceSelection::get_indices);
+	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HoudiniSurfaceSelection::filter_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HoudiniSurfaceSelection::split_by);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_surface", "read_attribs"), &HoudiniSurfaceSelection::get_surface, DEFVAL(godot::PackedStringArray()));
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

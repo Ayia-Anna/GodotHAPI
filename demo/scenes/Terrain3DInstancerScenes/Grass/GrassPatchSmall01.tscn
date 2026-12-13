@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=4 uid="uid://dyrqpkdjop0wu"]
 
-[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/hego/HEGoNode3D.gd" id="1_xjsu2"]
+[ext_resource type="Script" uid="uid://blnvgo8r28r5p" path="res://addons/godot_hapi/HoudiniNode3D.gd" id="1_xjsu2"]
 [ext_resource type="Material" uid="uid://cplgn3m65i7f6" path="res://materials/foliage/m_simple_grass.tres" id="2_etrj3"]
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_o83qq"]
@@ -33,16 +33,16 @@ _surfaces = [{
 
 [node name="Node3D" type="Node3D"]
 
-[node name="HEGoNode3D" type="Node3D" parent="."]
+[node name="HoudiniNode3D" type="Node3D" parent="."]
 script = ExtResource("1_xjsu2")
 asset_name = "Sop/HEGo_T3DGrassGenerator"
 parm_stash = PackedByteArray("I1BTSV9QUkVTRVQKdmVyc2lvbiAyLjBhCm9wdmFsdWVzCnsKdmVyc2lvbiAwLjgKbWF0CVsgMAlsb2Nrcz0wIF0JKAlyZXM6Ly9tYXRlcmlhbHMvZm9saWFnZS9tX3NpbXBsZV9ncmFzcy50cmVzCSkKc2NhbGUJWyAwCWxvY2tzPTAgXQkoCTAuMjUJKQpucHRzCVsgMAlsb2Nrcz0wIF0JKAkzCSkKc2VlZAlbIDAJbG9ja3M9MCBdCSgJMjAuMjI5OTk5NTQyMjM2MzI4CSkKcwlbIDAJbG9ja3M9MCBdCSgJMC44MDAwMDAwMTE5MjA5MjkJMS41CTEJKQpzY2FsZTIJWyAwCWxvY2tzPTAgXQkoCTAuNTY5OTk5OTkyODQ3NDQyNgkpCnJhbmRfbglbIDAJbG9ja3M9MCBdCSgJMwkpCnJhbmRfdXAJWyAwCWxvY2tzPTAgXQkoCTMJKQpibGFkZV9jb3VudAlbIDAJbG9ja3M9MCBdCSgJNgkyNQkpCnNjYWxlMwlbIDAJbG9ja3M9MCBdCSgJMC4yMzk5OTk5OTQ2MzU1ODE5NwkpCn0K")
 metadata/_custom_type_script = "uid://blnvgo8r28r5p"
 
-[node name="Outputs" type="Node3D" parent="HEGoNode3D"]
+[node name="Outputs" type="Node3D" parent="HoudiniNode3D"]
 
-[node name="GrassMesh_LOD1" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="GrassMesh_LOD1" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_o83qq")
 
-[node name="GrassMesh_LOD0" type="MeshInstance3D" parent="HEGoNode3D/Outputs"]
+[node name="GrassMesh_LOD0" type="MeshInstance3D" parent="HoudiniNode3D/Outputs"]
 mesh = SubResource("ArrayMesh_0o1h6")

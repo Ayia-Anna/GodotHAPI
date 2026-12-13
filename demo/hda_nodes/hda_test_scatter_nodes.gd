@@ -1,16 +1,16 @@
-@icon('res://addons/hego/assets/houdini.svg')
+@icon('res://addons/godot_hapi/assets/houdini.svg')
 @tool
 extends MeshInstance3D
 class_name HDATestScatterNodes
 
-## A custom HEGo node that scatters grass over its input meshes.
+## A custom GodotHAPI node that scatters grass over its input meshes.
 ##
 ## Its parameters are exported properties rather than panel widgets, so [method cook] pushes
 ## them into the HDA on every cook. That is the shape to copy when a tool should look like an
 ## ordinary Godot node in the inspector and the HDA behind it is an implementation detail.
 ##
 ## The points come back as a plain geometry output and are turned into a [MultiMesh] by
-## [method HEGoMultiMeshOutput.setup_multimesh], the same call the standard multimesh
+## [method HoudiniMultiMeshOutput.setup_multimesh], the same call the standard multimesh
 ## handler makes.
 
 ## The asset definition name in Houdini.
@@ -46,7 +46,7 @@ const MULTIMESH_NAME := "scattered_grass"
 ## The HDA's parameters as a blob, so they survive a session restart and a scene reload.
 @export var parm_stash: PackedByteArray
 
-var agent := HEGoAssetAgent.new(self)
+var agent := HoudiniAssetAgent.new(self)
 
 ## Where the helper reads and writes input references. Not exported, because the two input
 ## arrays above are what this node is driven by; every cook rewrites these rows from them.
@@ -76,7 +76,7 @@ func cook() -> void:
 		return
 
 	# Cleared only now the cook has succeeded, so a failure leaves the last result visible.
-	var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+	var outputs_node := get_node_or_null(HoudiniNodeUtil.OUTPUTS_ROOT_NAME)
 	if outputs_node:
 		outputs_node.free()
 
@@ -85,7 +85,7 @@ func cook() -> void:
 	if points.is_empty():
 		return
 
-	HEGoMultiMeshOutput.setup_multimesh(context, load(INSTANCED_MESH), MULTIMESH_NAME, points)
+	HoudiniMultiMeshOutput.setup_multimesh(context, load(INSTANCED_MESH), MULTIMESH_NAME, points)
 
 	var multimesh_instance := context.outputs_root().get_node_or_null(MULTIMESH_NAME)
 	if multimesh_instance:
@@ -97,12 +97,12 @@ func cook() -> void:
 
 
 ## Every point of the cook, with the attributes an instance transform is built from.
-func _fetch_points(scatter: HEGoAssetNode) -> Dictionary:
-	var output: HEGoPointOutput = await agent.task(scatter.get_point_output())
+func _fetch_points(scatter: HoudiniAssetNode) -> Dictionary:
+	var output: HoudiniPointOutput = await agent.task(scatter.get_point_output())
 	if output == null or not output.is_valid():
 		return {}
 
-	var attribs := PackedStringArray(HEGoPointUtil.ORIENTATION_ATTRIBS + [HEGoPointUtil.COLOR_ATTRIB])
+	var attribs := PackedStringArray(HoudiniPointUtil.ORIENTATION_ATTRIBS + [HoudiniPointUtil.COLOR_ATTRIB])
 	await agent.task(output.load_attributes(attribs))
 	return output.select_all().get_points(attribs)
 
@@ -111,31 +111,31 @@ func _fetch_points(scatter: HEGoAssetNode) -> Dictionary:
 # Bottom panel interface
 # ─────────────────────────────────────────────
 
-## Tells the plugin this node can be edited from the HEGo bottom panel.
-func hego_use_bottom_panel() -> bool:
+## Tells the plugin this node can be edited from the GodotHAPI bottom panel.
+func houdini_use_bottom_panel() -> bool:
 	return true
 
 
 ## The asset node the bottom panel reads parameters from, or null before the first cook.
-func hego_get_asset_node() -> HEGoAssetNode:
+func houdini_get_asset_node() -> HoudiniAssetNode:
 	return agent.assets.get(ASSET_LABEL)
 
 
 ## The HDA this node cooks, which is what the panel's preset list is keyed by.
-func hego_get_asset_name() -> String:
+func houdini_get_asset_name() -> String:
 	return ASSET_NAME
 
 
 ## Stores a parameter preset so it survives session restarts and scene reloads.
-func hego_set_parm_stash(preset: PackedByteArray) -> void:
+func houdini_set_parm_stash(preset: PackedByteArray) -> void:
 	parm_stash = preset
 
 
 ## The stored input references, which [method cook] rewrites from the two input arrays.
-func hego_get_input_stash() -> Array:
+func houdini_get_input_stash() -> Array:
 	return input_stash
 
 
 ## Stores input references. The helper writes here when [method cook] pushes the arrays in.
-func hego_set_input_stash(input_array: Array) -> void:
+func houdini_set_input_stash(input_array: Array) -> void:
 	input_stash = input_array

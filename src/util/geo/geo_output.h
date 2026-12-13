@@ -1,7 +1,7 @@
-#ifndef HEGO_GEO_OUTPUT_H
-#define HEGO_GEO_OUTPUT_H
+#ifndef GODOT_HAPI_GEO_OUTPUT_H
+#define GODOT_HAPI_GEO_OUTPUT_H
 
-#include "hego_task.h"
+#include "houdini_task.h"
 #include "util/geo/geo_cache.h"
 
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -12,10 +12,10 @@
 #include <memory>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 
-class HEGoPointSelection;
+class HoudiniPointSelection;
 
 /// A cooked node's output, queried from GDScript.
 ///
@@ -23,9 +23,9 @@ class HEGoPointSelection;
 /// a resource, this describes them in code, at the point of use:
 /// [codeblock]
 /// var output = await _await_task(asset_node.get_point_output())
-/// await _await_task(output.load_attributes(["N", "up", "pscale", "hego_spawn"]))
+/// await _await_task(output.load_attributes(["N", "up", "pscale", "godot_spawn"]))
 ///
-/// for group in output.filter_by("hego_spawn", 1).split_by("hego_node_path"):
+/// for group in output.filter_by("godot_spawn", 1).split_by("godot_node_path"):
 ///     var points = group.get_points(["N", "up", "pscale"])
 /// [/codeblock]
 ///
@@ -35,9 +35,9 @@ class HEGoPointSelection;
 ///
 /// Attribute values are shared with every other output of the same cook, so asking
 /// for P here after the mesh output already read it costs nothing.
-class HEGoPointOutput : public godot::RefCounted
+class HoudiniPointOutput : public godot::RefCounted
 {
-	GDCLASS(HEGoPointOutput, godot::RefCounted)
+	GDCLASS(HoudiniPointOutput, godot::RefCounted)
 
 public:
 	/// Who an attribute belongs to, mirroring HAPI_AttributeOwner.
@@ -49,10 +49,10 @@ public:
 		OWNER_DETAIL = HAPI_ATTROWNER_DETAIL,
 	};
 
-	HEGoPointOutput() = default;
+	HoudiniPointOutput() = default;
 
-	/// Built by HEGoAssetNode::get_point_output() on the worker; reads P and attribute names.
-	void setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id);
+	/// Built by HoudiniAssetNode::get_point_output() on the worker; reads P and attribute names.
+	void setup(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id);
 
 	/// Whether this output has geometry with loose points to query.
 	bool is_valid() const;
@@ -74,10 +74,10 @@ public:
 	/// Reads attributes from Houdini so the queries below can use them. Returns a
 	/// task, because this is the only part that talks to the session.
 	/// Attributes already read by this cook are served from the cache.
-	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_POINT);
+	godot::Ref<HoudiniTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_POINT);
 
 	/// P2.12 zero-boxing preload: loads attributes directly as contiguous Packed*Array buffers.
-	godot::Ref<HEGoTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_POINT);
+	godot::Ref<HoudiniTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_POINT);
 
 	/// Loads attributes right here instead of through a task. Only safe on the
 	/// worker thread, which is where the fetch functions already run; GDScript wants
@@ -93,10 +93,10 @@ public:
 	godot::Variant get_attribute_packed(const godot::String &name, int owner = OWNER_POINT) const;
 
 	/// Every point, as a selection to filter and split further.
-	godot::Ref<HEGoPointSelection> select_all();
+	godot::Ref<HoudiniPointSelection> select_all();
 
 	/// The points whose [param name] attribute equals [param value].
-	godot::Ref<HEGoPointSelection> filter_by(const godot::String &name, const godot::Variant &value);
+	godot::Ref<HoudiniPointSelection> filter_by(const godot::String &name, const godot::Variant &value);
 
 	/// The points grouped by the value of [param name], as { value: selection }.
 	godot::Dictionary split_by(const godot::String &name);
@@ -105,26 +105,26 @@ protected:
 	static void _bind_methods();
 
 private:
-	friend class HEGoPointSelection;
+	friend class HoudiniPointSelection;
 
 	godot::Array get_attribute_readonly(const godot::String &name, int owner = OWNER_POINT) const;
 
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> my_cache;
 	HAPI_NodeId my_node_id = -1;
 };
 
-/// A set of points of a [HEGoPointOutput], as an index list.
+/// A set of points of a [HoudiniPointOutput], as an index list.
 ///
 /// Filtering and splitting produce new selections without copying any attribute
 /// data; only get_points() assembles values, and only for the points it holds.
-class HEGoPointSelection : public godot::RefCounted
+class HoudiniPointSelection : public godot::RefCounted
 {
-	GDCLASS(HEGoPointSelection, godot::RefCounted)
+	GDCLASS(HoudiniPointSelection, godot::RefCounted)
 
 public:
-	HEGoPointSelection() = default;
+	HoudiniPointSelection() = default;
 
-	void setup(const godot::Ref<HEGoPointOutput> &output, const std::vector<int> &indices);
+	void setup(const godot::Ref<HoudiniPointOutput> &output, const std::vector<int> &indices);
 
 	/// How many points this selection holds.
 	int size() const;
@@ -133,7 +133,7 @@ public:
 	godot::PackedInt32Array get_indices() const;
 
 	/// The subset whose [param name] attribute equals [param value].
-	godot::Ref<HEGoPointSelection> filter_by(const godot::String &name, const godot::Variant &value);
+	godot::Ref<HoudiniPointSelection> filter_by(const godot::String &name, const godot::Variant &value);
 
 	/// This selection grouped by the value of [param name], as { value: selection }.
 	/// Points the attribute is not set on land under a null key, and an attribute the
@@ -148,32 +148,32 @@ protected:
 	static void _bind_methods();
 
 private:
-	godot::Ref<HEGoPointOutput> my_output;
+	godot::Ref<HoudiniPointOutput> my_output;
 	std::vector<int> my_indices;
 };
 
-class HEGoSurfaceSelection;
+class HoudiniSurfaceSelection;
 
 /// A cooked node's surface output, queried from GDScript.
 ///
-/// The surface counterpart of [HEGoPointOutput]: where that one selects points, this
+/// The surface counterpart of [HoudiniPointOutput]: where that one selects points, this
 /// selects primitives and turns a group of them into a Godot surface array.
 /// [codeblock]
 /// var surfaces = await _await_task(asset_node.get_surface_output(["N", "uv"]))
-/// await _await_task(surfaces.load_attributes(["hego_mesh_instance", "hego_material"]))
+/// await _await_task(surfaces.load_attributes(["godot_mesh_instance", "godot_material"]))
 ///
-/// for instance_name in surfaces.split_by("hego_mesh_instance"):
-///     for material in group.split_by("hego_material"):
-///         var surface = by_material[material].get_surface(["hego_lod"])
+/// for instance_name in surfaces.split_by("godot_mesh_instance"):
+///     for material in group.split_by("godot_material"):
+///         var surface = by_material[material].get_surface(["godot_lod"])
 ///         # surface["surface_array"] goes straight into ArrayMesh.add_surface_from_arrays
 /// [/codeblock]
 ///
 /// The mesh data - the vertex list and the point attributes - is read once for the
 /// whole part; each group only compacts the points its own primitives use, and only
 /// when get_surface() is called.
-class HEGoSurfaceOutput : public godot::RefCounted
+class HoudiniSurfaceOutput : public godot::RefCounted
 {
-	GDCLASS(HEGoSurfaceOutput, godot::RefCounted)
+	GDCLASS(HoudiniSurfaceOutput, godot::RefCounted)
 
 public:
 	/// Who an attribute belongs to, mirroring HAPI_AttributeOwner.
@@ -185,15 +185,15 @@ public:
 		OWNER_DETAIL = HAPI_ATTROWNER_DETAIL,
 	};
 
-	HEGoSurfaceOutput() = default;
+	HoudiniSurfaceOutput() = default;
 
-	/// Built by HEGoAssetNode::get_surface_output(); not meant to be constructed by hand.
+	/// Built by HoudiniAssetNode::get_surface_output(); not meant to be constructed by hand.
 	/// Reads the primitive and vertex lists plus the named point attributes, so it
 	/// must run on the worker thread.
-	bool setup(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const godot::PackedStringArray &point_attribs);
+	bool setup(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const godot::PackedStringArray &point_attribs);
 
 	/// Same as setup(), targeting a specific mesh part (enables multi-part extraction).
-	bool setup_part(const std::shared_ptr<HEGo::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
+	bool setup_part(const std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> &cache, HAPI_NodeId node_id, const HAPI_PartInfo &part,
 			const godot::PackedStringArray &point_attribs);
 
 	/// Whether the cook produced a mesh part with faces.
@@ -221,10 +221,10 @@ public:
 	godot::PackedStringArray get_attribute_names_with_prefix(const godot::String &prefix, int owner = OWNER_PRIM) const;
 
 	/// Reads attributes of [param owner] so filtering, splitting and get_surface() can use them.
-	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
+	godot::Ref<HoudiniTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
 	/// P2.12 zero-boxing preload: loads attributes directly as contiguous Packed*Array buffers.
-	godot::Ref<HEGoTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
+	godot::Ref<HoudiniTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
 	/// Synchronous worker-only preload, for use inside an existing task.
 	void load_attributes_now(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
@@ -236,10 +236,10 @@ public:
 	godot::Variant get_attribute_packed(const godot::String &name, int owner = OWNER_PRIM) const;
 
 	/// Every primitive, as a selection to filter and split further.
-	godot::Ref<HEGoSurfaceSelection> select_all();
+	godot::Ref<HoudiniSurfaceSelection> select_all();
 
 	/// The primitives whose [param name] attribute equals [param value].
-	godot::Ref<HEGoSurfaceSelection> filter_by(const godot::String &name, const godot::Variant &value);
+	godot::Ref<HoudiniSurfaceSelection> filter_by(const godot::String &name, const godot::Variant &value);
 
 	/// The primitives grouped by the value of [param name], as { value: selection }.
 	godot::Dictionary split_by(const godot::String &name);
@@ -254,11 +254,11 @@ protected:
 	static void _bind_methods();
 
 private:
-	friend class HEGoSurfaceSelection;
+	friend class HoudiniSurfaceSelection;
 
 	godot::Array get_attribute_readonly(const godot::String &name, int owner = OWNER_PRIM) const;
 
-	std::shared_ptr<HEGo::Util::Geo::GeoCache> my_cache;
+	std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> my_cache;
 	HAPI_NodeId my_node_id = -1;
 	HAPI_PartInfo my_part{};
 	bool my_valid = false;
@@ -273,18 +273,18 @@ private:
 	void load_prim_groups_now();
 };
 
-/// A set of primitives of a [HEGoSurfaceOutput].
+/// A set of primitives of a [HoudiniSurfaceOutput].
 ///
-/// Like [HEGoPointSelection], a selection is a list of indices: filtering and
+/// Like [HoudiniPointSelection], a selection is a list of indices: filtering and
 /// splitting cost nothing but the indices, and only get_surface() assembles data.
-class HEGoSurfaceSelection : public godot::RefCounted
+class HoudiniSurfaceSelection : public godot::RefCounted
 {
-	GDCLASS(HEGoSurfaceSelection, godot::RefCounted)
+	GDCLASS(HoudiniSurfaceSelection, godot::RefCounted)
 
 public:
-	HEGoSurfaceSelection() = default;
+	HoudiniSurfaceSelection() = default;
 
-	void setup(const godot::Ref<HEGoSurfaceOutput> &surfaces, const std::vector<int> &indices);
+	void setup(const godot::Ref<HoudiniSurfaceOutput> &surfaces, const std::vector<int> &indices);
 
 	/// How many primitives this selection holds.
 	int size() const;
@@ -293,7 +293,7 @@ public:
 	godot::PackedInt32Array get_indices() const;
 
 	/// The subset whose [param name] attribute equals [param value].
-	godot::Ref<HEGoSurfaceSelection> filter_by(const godot::String &name, const godot::Variant &value);
+	godot::Ref<HoudiniSurfaceSelection> filter_by(const godot::String &name, const godot::Variant &value);
 
 	/// This selection grouped by the value of [param name], as { value: selection }.
 	godot::Dictionary split_by(const godot::String &name);
@@ -307,13 +307,13 @@ protected:
 	static void _bind_methods();
 
 private:
-	godot::Ref<HEGoSurfaceOutput> my_surfaces;
+	godot::Ref<HoudiniSurfaceOutput> my_surfaces;
 	std::vector<int> my_indices;
 };
 
-} // namespace HEGo
+} // namespace GodotHAPI
 
-VARIANT_ENUM_CAST(HEGo::HEGoPointOutput::Owner);
-VARIANT_ENUM_CAST(HEGo::HEGoSurfaceOutput::Owner);
+VARIANT_ENUM_CAST(GodotHAPI::HoudiniPointOutput::Owner);
+VARIANT_ENUM_CAST(GodotHAPI::HoudiniSurfaceOutput::Owner);
 
-#endif // HEGO_GEO_OUTPUT_H
+#endif // GODOT_HAPI_GEO_OUTPUT_H

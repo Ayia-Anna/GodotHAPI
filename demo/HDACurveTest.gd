@@ -1,13 +1,13 @@
-@icon('res://addons/hego/assets/houdini.svg')
+@icon('res://addons/godot_hapi/assets/houdini.svg')
 @tool
 extends MeshInstance3D
 class_name HDACurveTest
 
-## A custom HEGo node that takes a [Path3D] and builds a fence along it.
+## A custom GodotHAPI node that takes a [Path3D] and builds a fence along it.
 ##
-## Unlike [HEGoNode3D], this node's input is an exported property rather than a row in the
+## Unlike [HoudiniNode3D], this node's input is an exported property rather than a row in the
 ## bottom panel's Inputs pane, so it wires the curve up itself. That is what the raw input
-## classes are for: [HEGoAssetAgent] handles the HDA, and anything the script wants to control
+## classes are for: [HoudiniAssetAgent] handles the HDA, and anything the script wants to control
 ## it keeps.
 
 ## The asset definition name in Houdini.
@@ -25,10 +25,10 @@ const CURVE_SAMPLE_LENGTH := 2.0
 ## The HDA's parameters as a blob, so they survive a session restart and a scene reload.
 @export var parm_stash: PackedByteArray
 
-var agent := HEGoAssetAgent.new(self)
+var agent := HoudiniAssetAgent.new(self)
 
 ## The Houdini node the curve is sent through, kept so a recook reuses it.
-var curve_input: HEGoCurveInputNode
+var curve_input: HoudiniCurveInputNode
 
 
 ## Sends the curve to Houdini, cooks the HDA and puts the mesh it produced on this node.
@@ -39,7 +39,7 @@ func cook() -> void:
 
 	if input_node is Path3D:
 		if curve_input == null:
-			curve_input = HEGoCurveInputNode.new()
+			curve_input = HoudiniCurveInputNode.new()
 		await agent.task(curve_input.instantiate())
 		await agent.task(curve_input.set_curve_from_path_3d(input_node, CURVE_SAMPLE_LENGTH))
 		await agent.task(fence.connect_input(curve_input, 0))
@@ -48,7 +48,7 @@ func cook() -> void:
 	if await agent.task(fence.cook()) == null:
 		return
 
-	var meshes := await HEGoMeshOutput.fetch_meshes(await agent.output_context(fence))
+	var meshes := await HoudiniMeshOutput.fetch_meshes(await agent.output_context(fence))
 	mesh = meshes.values()[0] if not meshes.is_empty() else null
 
 	parm_stash = await agent.save_parameters(fence)
@@ -58,21 +58,21 @@ func cook() -> void:
 # Bottom panel interface
 # ─────────────────────────────────────────────
 
-## Tells the plugin this node can be edited from the HEGo bottom panel.
-func hego_use_bottom_panel() -> bool:
+## Tells the plugin this node can be edited from the GodotHAPI bottom panel.
+func houdini_use_bottom_panel() -> bool:
 	return true
 
 
 ## The asset node the bottom panel reads parameters from, or null before the first cook.
-func hego_get_asset_node() -> HEGoAssetNode:
+func houdini_get_asset_node() -> HoudiniAssetNode:
 	return agent.assets.get(ASSET_LABEL)
 
 
 ## The HDA this node cooks, which is what the panel's preset list is keyed by.
-func hego_get_asset_name() -> String:
+func houdini_get_asset_name() -> String:
 	return ASSET_NAME
 
 
 ## Stores a parameter preset so it survives session restarts and scene reloads.
-func hego_set_parm_stash(preset: PackedByteArray) -> void:
+func houdini_set_parm_stash(preset: PackedByteArray) -> void:
 	parm_stash = preset

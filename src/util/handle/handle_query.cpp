@@ -1,9 +1,9 @@
 #include "util/handle/handle_query.h"
 
 #include "hapi/houdini_api.h"
-#include "hego_api.h"
-#include "hego_session_manager.h"
-#include "util/hego_util.h"
+#include "houdini_engine.h"
+#include "houdini_session_manager.h"
+#include "util/houdini_util.h"
 #include "util/task/task_helpers.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -13,28 +13,28 @@
 #include <unordered_map>
 #include <vector>
 
-using HEGo::Util::Task::make_failed;
-using HEGo::Util::Task::submit;
+using GodotHAPI::Util::Task::make_failed;
+using GodotHAPI::Util::Task::submit;
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
 bool handle_session_ready()
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	return api != nullptr && api->get_session_manager() != nullptr && api->get_session_manager()->is_session_active();
 }
 } // namespace
 
-godot::Ref<HEGoTask> HEGoHandleQuery::get_handles(int asset_node_id)
+godot::Ref<HoudiniTask> HoudiniHandleQuery::get_handles(int asset_node_id)
 {
 	if (!handle_session_ready() || asset_node_id < 0)
 	{
 		return make_failed("Cannot query handles - invalid node or inactive session.", "Get 3D handles", asset_node_id);
 	}
 
-	return submit("Get 3D handles", asset_node_id, [asset_node_id](HEGoSessionManager *mgr) -> godot::Variant {
+	return submit("Get 3D handles", asset_node_id, [asset_node_id](HoudiniSessionManager *mgr) -> godot::Variant {
 		godot::Array result;
 		HAPI_Session *session = mgr->get_session();
 
@@ -83,7 +83,7 @@ godot::Ref<HEGoTask> HEGoHandleQuery::get_handles(int asset_node_id)
 		if (!str_handles.empty())
 		{
 			const std::vector<godot::String> strings =
-					HEGo::Util::Hapi::get_strings_batch(session, str_handles.data(), static_cast<int>(str_handles.size()));
+					GodotHAPI::Util::Hapi::get_strings_batch(session, str_handles.data(), static_cast<int>(str_handles.size()));
 			resolved.reserve(str_handles.size());
 			for (size_t i = 0; i < str_handles.size() && i < strings.size(); ++i)
 			{
@@ -134,14 +134,14 @@ godot::Ref<HEGoTask> HEGoHandleQuery::get_handles(int asset_node_id)
 	});
 }
 
-godot::Ref<HEGoTask> HEGoHandleQuery::apply_handle_bindings(int asset_node_id, godot::Array updates)
+godot::Ref<HoudiniTask> HoudiniHandleQuery::apply_handle_bindings(int asset_node_id, godot::Array updates)
 {
 	if (!handle_session_ready() || asset_node_id < 0)
 	{
 		return make_failed("Cannot apply handle bindings - invalid node or inactive session.", "Apply 3D handle", asset_node_id);
 	}
 
-	return submit("Apply 3D handle", asset_node_id, [asset_node_id, updates](HEGoSessionManager *mgr) -> godot::Variant {
+	return submit("Apply 3D handle", asset_node_id, [asset_node_id, updates](HoudiniSessionManager *mgr) -> godot::Variant {
 		HAPI_Session *session = mgr->get_session();
 		int written = 0;
 		for (int i = 0; i < updates.size(); ++i)
@@ -169,10 +169,10 @@ godot::Ref<HEGoTask> HEGoHandleQuery::apply_handle_bindings(int asset_node_id, g
 	});
 }
 
-void HEGoHandleQuery::_bind_methods()
+void HoudiniHandleQuery::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("get_handles", "asset_node_id"), &HEGoHandleQuery::get_handles);
-	godot::ClassDB::bind_method(godot::D_METHOD("apply_handle_bindings", "asset_node_id", "updates"), &HEGoHandleQuery::apply_handle_bindings);
+	godot::ClassDB::bind_method(godot::D_METHOD("get_handles", "asset_node_id"), &HoudiniHandleQuery::get_handles);
+	godot::ClassDB::bind_method(godot::D_METHOD("apply_handle_bindings", "asset_node_id", "updates"), &HoudiniHandleQuery::apply_handle_bindings);
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

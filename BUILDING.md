@@ -1,12 +1,12 @@
-# Building HEGo on Linux
+# Building GodotHAPI on Linux
 
-HEGo is a Godot 4.4+ C++ GDExtension. The pinned `godot-cpp` submodule supplies
-Godot's bindings. HEGo reads Houdini 22.0.429 HAPI headers at compile time and loads
+GodotHAPI is a Godot 4.4+ C++ GDExtension. The pinned `godot-cpp` submodule supplies
+Godot's bindings. GodotHAPI reads Houdini 22.0.429 HAPI headers at compile time and loads
 Houdini Engine dynamically when a session starts. Cross-compiling therefore does
 not require a Houdini installation for the target operating system.
 
-HEGo ships Linux x86_64 and Windows x86_64 libraries only. **macOS is not supported**:
-there is no macOS build, no macOS library in `hego.gdextension` and no macOS package.
+GodotHAPI ships Linux x86_64 and Windows x86_64 libraries only. **macOS is not supported**:
+there is no macOS build, no macOS library in `godot_hapi.gdextension` and no macOS package.
 
 ## Common setup
 
@@ -71,7 +71,7 @@ Linux compatibility build plus the Windows MinGW build.
 
 Open `demo/project.godot` in Godot after building. To start an actual Houdini
 session, install Houdini for the same CPU architecture as Godot and configure
-`hego/houdini_installation_path` in the project's settings. On Linux, HEGo loads
+`godot_hapi/houdini_installation_path` in the project's settings. On Linux, GodotHAPI loads
 `dsolib/libHAPIL.so` relative to it.
 
 An existing project setting takes priority over `$HFS`. A Houdini session also

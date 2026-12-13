@@ -1,9 +1,9 @@
 #include "util/cop/cop_output.h"
 
 #include "hapi/houdini_api.h"
-#include "hego_api.h"
-#include "hego_session_manager.h"
-#include "util/hego_util.h"
+#include "houdini_engine.h"
+#include "houdini_session_manager.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 #include "util/task/task_helpers.h"
 
@@ -13,22 +13,22 @@
 #include <cstring>
 #include <vector>
 
-using HEGo::Util::Task::fail;
-using HEGo::Util::Task::make_failed;
-using HEGo::Util::Task::submit_failable;
+using GodotHAPI::Util::Task::fail;
+using GodotHAPI::Util::Task::make_failed;
+using GodotHAPI::Util::Task::submit_failable;
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
 bool cop_session_ready()
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	return api != nullptr && api->get_session_manager() != nullptr && api->get_session_manager()->is_session_active();
 }
 } // namespace
 
-godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
+godot::Ref<HoudiniTask> HoudiniCopOutput::extract_cop_image(
 		int cop_node_id, godot::String output_name, godot::String image_planes, godot::String file_format)
 {
 	if (!cop_session_ready() || cop_node_id < 0)
@@ -37,7 +37,7 @@ godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
 	}
 
 	return submit_failable("Extract COP image", cop_node_id,
-			[cop_node_id, output_name, image_planes, file_format](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+			[cop_node_id, output_name, image_planes, file_format](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant {
 				HAPI_Session *session = mgr->get_session();
 				HAPI_Result render_res = HAPI_RESULT_FAILURE;
 				if (!output_name.is_empty())
@@ -52,7 +52,7 @@ godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
 
 				if (render_res != HAPI_RESULT_SUCCESS)
 				{
-					fail(task, "RenderCOPToImage failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+					fail(task, "RenderCOPToImage failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 					return godot::Ref<godot::Image>();
 				}
 
@@ -78,7 +78,7 @@ godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
 					{
 						if (HoudiniApi::ExtractImageToMemory(session, cop_node_id, "RAW", "C", &buf_size) != HAPI_RESULT_SUCCESS || buf_size <= 0)
 						{
-							fail(task, "ExtractImageToMemory(RAW) failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+							fail(task, "ExtractImageToMemory(RAW) failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 							return godot::Ref<godot::Image>();
 						}
 					}
@@ -114,7 +114,7 @@ godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
 					if (HoudiniApi::ExtractImageToMemory(session, cop_node_id, fmt_cs.get_data(), "C", &buf_size) != HAPI_RESULT_SUCCESS ||
 							buf_size <= 0)
 					{
-						fail(task, "ExtractImageToMemory failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+						fail(task, "ExtractImageToMemory failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 						return godot::Ref<godot::Image>();
 					}
 				}
@@ -151,7 +151,7 @@ godot::Ref<HEGoTask> HEGoCopOutput::extract_cop_image(
 			});
 }
 
-godot::Ref<HEGoTask> HEGoCopOutput::create_cop_image(int parent_node_id, godot::Ref<godot::Image> image, bool flip_y)
+godot::Ref<HoudiniTask> HoudiniCopOutput::create_cop_image(int parent_node_id, godot::Ref<godot::Image> image, bool flip_y)
 {
 	if (!cop_session_ready())
 	{
@@ -183,14 +183,14 @@ godot::Ref<HEGoTask> HEGoCopOutput::create_cop_image(int parent_node_id, godot::
 	}
 
 	return submit_failable("Create COP image", parent_node_id,
-			[parent_node_id, width, height, flip_y, floats = std::move(floats)](HEGoSessionManager *mgr, HEGoTask *task) -> godot::Variant {
+			[parent_node_id, width, height, flip_y, floats = std::move(floats)](HoudiniSessionManager *mgr, HoudiniTask *task) -> godot::Variant {
 				HAPI_Session *session = mgr->get_session();
 				HAPI_NodeId new_node_id = -1;
 				const HAPI_Result res = HoudiniApi::CreateCOPImage(session, parent_node_id, width, height, HAPI_IMAGE_PACKING_RGBA, false, flip_y,
 						floats.data(), 0, static_cast<int>(floats.size()), &new_node_id);
 				if (res != HAPI_RESULT_SUCCESS || new_node_id < 0)
 				{
-					fail(task, "CreateCOPImage failed: " + godot::String(HEGo::Util::Hapi::get_last_error(session).c_str()));
+					fail(task, "CreateCOPImage failed: " + godot::String(GodotHAPI::Util::Hapi::get_last_error(session).c_str()));
 					return -1;
 				}
 				mgr->wait_for_ready();
@@ -198,12 +198,12 @@ godot::Ref<HEGoTask> HEGoCopOutput::create_cop_image(int parent_node_id, godot::
 			});
 }
 
-void HEGoCopOutput::_bind_methods()
+void HoudiniCopOutput::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("extract_cop_image", "cop_node_id", "output_name", "image_planes", "file_format"),
-			&HEGoCopOutput::extract_cop_image, DEFVAL(""), DEFVAL("C A"), DEFVAL("PNG"));
+			&HoudiniCopOutput::extract_cop_image, DEFVAL(""), DEFVAL("C A"), DEFVAL("PNG"));
 	godot::ClassDB::bind_method(
-			godot::D_METHOD("create_cop_image", "parent_node_id", "image", "flip_y"), &HEGoCopOutput::create_cop_image, DEFVAL(true));
+			godot::D_METHOD("create_cop_image", "parent_node_id", "image", "flip_y"), &HoudiniCopOutput::create_cop_image, DEFVAL(true));
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

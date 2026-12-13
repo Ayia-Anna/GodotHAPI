@@ -10,9 +10,9 @@ Layer Conversion
 Terrain3D is sent as heightfield layers. The available layers include:
 
 - ``height`` — Main height layer
-- ``hegot3d_region_map`` — Region mask for controlling which areas are active
-- ``hegot3d_hole`` — Hole mask for carving out terrain
-- ``hegot3d_texture_layer_X`` — Texture paint layer (X = slot index 0–31)
+- ``godot_t3d_region_map`` — Region mask for controlling which areas are active
+- ``godot_t3d_hole`` — Hole mask for carving out terrain
+- ``godot_t3d_texture_layer_X`` — Texture paint layer (X = slot index 0–31)
 
 Layer Metadata Attributes
 --------------------------
@@ -27,11 +27,11 @@ All heightfield layers include the following metadata attributes:
      - Attribute Type
      - Owner
      - Description
-   * - ``_hego_node_path``
+   * - ``_godot_node_path``
      - String
      - Layer attrs
      - Source Terrain3D node path
-   * - ``_hego_texture_name``
+   * - ``_houdini_texture_name``
      - String
      - Layer attrs
-     - Texture name for ``hegot3d_texture_layer_X`` (when available)
+     - Texture name for ``godot_t3d_texture_layer_X`` (when available)

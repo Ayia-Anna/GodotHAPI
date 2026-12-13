@@ -5,7 +5,7 @@
 
 using namespace godot;
 
-void initialize_hego_module(ModuleInitializationLevel p_level);
-void uninitialize_hego_module(ModuleInitializationLevel p_level);
+void initialize_godot_hapi_module(ModuleInitializationLevel p_level);
+void uninitialize_godot_hapi_module(ModuleInitializationLevel p_level);
 
 #endif // GDEXAMPLE_REGISTER_TYPES_H

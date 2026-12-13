@@ -1,6 +1,6 @@
 #include "get_parms.h"
 #include "hapi/houdini_api.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -130,7 +130,7 @@ godot::Dictionary build_parm_dict(const ParmBatchData &batch, int parm_index)
 			{
 				editor_lines = tag.value.to_int();
 			}
-			else if (tag.name == "godot_resource" || tag.name == "hego_resource" || tag.name == "hego_resource_type" ||
+			else if (tag.name == "godot_resource" || tag.name == "godot_resource" || tag.name == "houdini_resource_type" ||
 					tag.name == "heu_asset_path" || tag.name == "unreal_ref")
 			{
 				is_resource_ref = true;
@@ -281,7 +281,7 @@ godot::Dictionary build_parm_dict(const ParmBatchData &batch, int parm_index)
 }
 } // namespace
 
-godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+godot::Dictionary get_parm_dict(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	godot::Dictionary result;
 
@@ -374,7 +374,7 @@ godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId nod
 				{
 					// Resolve immediately: HAPI_GetParmTagName / GetParmTagValue handles are
 					// only guaranteed valid until the next call to those functions.
-					const std::string tag_name = HEGo::Util::Hapi::get_string(session, tag_name_sh);
+					const std::string tag_name = GodotHAPI::Util::Hapi::get_string(session, tag_name_sh);
 					if (tag_name.empty())
 					{
 						continue;
@@ -385,7 +385,7 @@ godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId nod
 					if (HoudiniApi::GetParmTagValue(session, node_id, parm.id, tag_name.c_str(), &tag_val_sh) == HAPI_RESULT_SUCCESS &&
 							tag_val_sh > 0)
 					{
-						const std::string tag_val = HEGo::Util::Hapi::get_string(session, tag_val_sh);
+						const std::string tag_val = GodotHAPI::Util::Hapi::get_string(session, tag_val_sh);
 						entry.value = godot::String::utf8(tag_val.c_str());
 					}
 					tag_list.push_back(std::move(entry));
@@ -412,7 +412,7 @@ godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId nod
 	if (!all_handles.empty())
 	{
 		const std::vector<godot::String> resolved =
-				HEGo::Util::Hapi::get_strings_batch(session, all_handles.data(), static_cast<int>(all_handles.size()));
+				GodotHAPI::Util::Hapi::get_strings_batch(session, all_handles.data(), static_cast<int>(all_handles.size()));
 		batch.resolved_strings.reserve(all_handles.size());
 		for (size_t i = 0; i < all_handles.size() && i < resolved.size(); ++i)
 		{
@@ -435,4 +435,4 @@ godot::Dictionary get_parm_dict(HEGoSessionManager *session_mgr, HAPI_NodeId nod
 
 } // namespace Parm
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

@@ -1,7 +1,7 @@
 Resources
 =========
 
-What HEGo saves to disk.
+What GodotHAPI saves to disk.
 
 .. list-table::
    :widths: 34 66
@@ -11,11 +11,11 @@ What HEGo saves to disk.
      - Description
    * - :ref:`HDAResource<class_HDAResource>`
      - An imported ``.hda`` file, as Godot's importer sees it.
-   * - :ref:`HEGoHDAPreset<class_HEGoHDAPreset>`
+   * - :ref:`HoudiniHDAPreset<class_HoudiniHDAPreset>`
      - Saved parameter presets for one HDA, as the bottom panel's preset list stores them.
-   * - :ref:`HEGoFetchPointsConfig<class_HEGoFetchPointsConfig>`
+   * - :ref:`HoudiniFetchPointsConfig<class_HoudiniFetchPointsConfig>`
      - Attributes, filters and splits for a point fetch, saved as a resource.
-   * - :ref:`HEGoFetchSurfacesConfig<class_HEGoFetchSurfacesConfig>`
+   * - :ref:`HoudiniFetchSurfacesConfig<class_HoudiniFetchSurfacesConfig>`
      - Attributes, filters and splits for a surface fetch, saved as a resource.
 
 .. toctree::
@@ -23,6 +23,6 @@ What HEGo saves to disk.
    :hidden:
 
    class_hdaresource
-   class_hegohdapreset
-   class_hegofetchpointsconfig
-   class_hegofetchsurfacesconfig
+   class_houdinihdapreset
+   class_houdinifetchpointsconfig
+   class_houdinifetchsurfacesconfig

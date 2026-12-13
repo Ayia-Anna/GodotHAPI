@@ -12,12 +12,12 @@
 
 ### 安装到你的 Godot 项目
 
-1. 将仓库中的 `demo/addons/hego` 复制到 `<你的项目>/addons/hego`。
-2. 打开 **项目 -> 项目设置 -> 插件（Plugins）**，启用 **HEGo**。
+1. 将仓库中的 `demo/addons/godot_hapi` 复制到 `<你的项目>/addons/godot_hapi`。
+2. 打开 **项目 -> 项目设置 -> 插件（Plugins）**，启用 **GodotHAPI**。
 3. 通过以下任意一种方式指定 Houdini 安装目录：
-   - **项目设置**：`hego/houdini_installation_path`（例如 `C:/Program Files/Side Effects Software/Houdini 22.0.466` 或 `/opt/hfs22.0`）；或
+   - **项目设置**：`godot_hapi/houdini_installation_path`（例如 `C:/Program Files/Side Effects Software/Houdini 22.0.466` 或 `/opt/hfs22.0`）；或
    - **环境变量**：`HFS`。
-4. 打开编辑器底部的 **HEGo** 面板即可启动或挂载 Houdini Engine 会话。
+4. 打开编辑器底部的 **GodotHAPI** 面板即可启动或挂载 Houdini Engine 会话。
 
 > **提示**：`libHAPIL` 仅在启动会话时动态加载，因此未安装 Houdini 的团队成员仍可正常打开并运行 Godot 工程。
 
@@ -25,20 +25,20 @@
 
 ## 2. Houdini Engine 会话模式
 
-可在底部面板 **Session** 标签页或代码中通过 `HEGoAPI.get_singleton().start_session(session_type, connection_data)` 切换三种传输模式：
+可在底部面板 **Session** 标签页或代码中通过 `HoudiniEngine.get_singleton().start_session(session_type, connection_data)` 切换三种传输模式：
 
 | 会话模式 | 常量 | 适用场景 | 连接参数示例 |
 | :--- | :--- | :--- | :--- |
-| **Named Pipe（命名管道，默认）** | `HEGoAPI.SESSION_NAMED_PIPE` | 日常本地 HDA 迭代（快速、无防火墙弹窗） | `hapi` |
-| **Shared Memory（共享内存）** | `HEGoAPI.SESSION_IN_PROCESS` | 百万面高精度网格、密集点云、32-bit COPs 浮点贴图 | `hapi` |
-| **TCP Socket** | `HEGoAPI.SESSION_TCP_SOCKET` | 远程/局域网 Houdini Engine 服务器或自定义端口 | `9090` |
+| **Named Pipe（命名管道，默认）** | `HoudiniEngine.SESSION_NAMED_PIPE` | 日常本地 HDA 迭代（快速、无防火墙弹窗） | `hapi` |
+| **Shared Memory（共享内存）** | `HoudiniEngine.SESSION_IN_PROCESS` | 百万面高精度网格、密集点云、32-bit COPs 浮点贴图 | `hapi` |
+| **TCP Socket** | `HoudiniEngine.SESSION_TCP_SOCKET` | 远程/局域网 Houdini Engine 服务器或自定义端口 | `9090` |
 
 ### 共享内存（Shared Memory）调优
 
 开启 Shared Memory 后，几何体缓冲区直接通过内存传递而不走管道序列化。可在 **项目设置** 或 **Session** 标签页调整：
 
-- `hego/session/shared_memory_buffer_size_mb`（默认 `500` MB）
-- `hego/session/shared_memory_ring_buffer`（`true` 为环形流式缓冲，`false` 为固定缓冲）
+- `godot_hapi/session/shared_memory_buffer_size_mb`（默认 `500` MB）
+- `godot_hapi/session/shared_memory_ring_buffer`（`true` 为环形流式缓冲，`false` 为固定缓冲）
 
 GodotHAPI 会自动保持 `HAPI_ThriftServerOptions` 与 `HAPI_SessionInfo` 的缓冲区大小和类型完全一致，避免握手失败或残留孤儿 `HARS` 进程。
 
@@ -46,13 +46,13 @@ GodotHAPI 会自动保持 `HAPI_ThriftServerOptions` 与 `HAPI_SessionInfo` 的�
 
 ## 3. SessionSync 与 Houdini 现场调试
 
-在 **项目 -> 工具 -> HEGo**（`HEGoEditorMenu`）及底部 **Session** 标签页提供完整调试闭环：
+在 **项目 -> 工具 -> GodotHAPI**（`HoudiniEditorMenu`）及底部 **Session** 标签页提供完整调试闭环：
 
 - **Launch Houdini Session Sync**：一键以 `-hess=pipe:hapi`（或 `port:` / `shared:`）参数拉起 Houdini GUI，自动轮询挂载并开启实时 SessionSync（`HAPI_SetSessionSync`）。
-- **Save HIP File**（`HEGoSessionSync.save_hip_file`）：把当前内存中的 Houdini Engine 会话（含全部上传的 Godot 输入与 HDA 参数状态）直接导出为 `.hip` / `.hiplc` / `.hipnc` 排查问题。
-- **Load HIP File**（`HEGoSessionSync.load_hip_file`）：将已有 `.hip` 场景直接载入当前会话。
+- **Save HIP File**（`HoudiniSessionSync.save_hip_file`）：把当前内存中的 Houdini Engine 会话（含全部上传的 Godot 输入与 HDA 参数状态）直接导出为 `.hip` / `.hiplc` / `.hipnc` 排查问题。
+- **Load HIP File**（`HoudiniSessionSync.load_hip_file`）：将已有 `.hip` 场景直接载入当前会话。
 - **Open Scene in Houdini**：自动保存临时 `.hip` 并立即用本地 Houdini 打开检查节点网络。
-- **实时同步开关**：支持动态切换 `cookUsingHoudiniTime` 与 `syncViewport`，亦可通过 `HEGoSessionSync.get_time()` / `set_time(seconds)` 驱动 Houdini 时间轴。
+- **实时同步开关**：支持动态切换 `cookUsingHoudiniTime` 与 `syncViewport`，亦可通过 `HoudiniSessionSync.get_time()` / `set_time(seconds)` 驱动 Houdini 时间轴。
 - **Session Diagnostics**：一键查看当前会话状态、服务端归属（Godot 自启 / 外部 SessionSync）、许可证类型、共享内存配置与解析到的 Houdini 可执行文件路径。
 
 ---

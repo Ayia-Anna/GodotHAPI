@@ -1,11 +1,11 @@
 #include "util/geo/fetch_instancers.h"
 
 #include "hapi/houdini_api.h"
-#include "hego_api.h"
-#include "hego_session_manager.h"
+#include "houdini_engine.h"
+#include "houdini_session_manager.h"
 #include "util/geo/geo_cache.h"
 #include "util/geo/geo_output.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/task/task_helpers.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -22,10 +22,10 @@
 #include <unordered_map>
 #include <vector>
 
-using HEGo::Util::Task::make_failed;
-using HEGo::Util::Task::submit;
+using GodotHAPI::Util::Task::make_failed;
+using GodotHAPI::Util::Task::submit;
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace
 {
@@ -88,9 +88,9 @@ godot::PackedColorArray array_to_packed_colors(const godot::Array &arr)
 }
 } // namespace
 
-void HEGoInstancerExtractor::set_hierarchy_instancing(bool enabled)
+void HoudiniInstancerExtractor::set_hierarchy_instancing(bool enabled)
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	if (api == nullptr || api->get_session_manager() == nullptr)
 	{
 		return;
@@ -102,9 +102,9 @@ void HEGoInstancerExtractor::set_hierarchy_instancing(bool enabled)
 	}
 }
 
-bool HEGoInstancerExtractor::is_hierarchy_instancing() const
+bool HoudiniInstancerExtractor::is_hierarchy_instancing() const
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	if (api == nullptr || api->get_session_manager() == nullptr)
 	{
 		return false;
@@ -113,9 +113,9 @@ bool HEGoInstancerExtractor::is_hierarchy_instancing() const
 	return opts != nullptr && opts->packedPrimInstancingMode == HAPI_PACKEDPRIM_INSTANCING_MODE_HIERARCHY;
 }
 
-godot::Ref<HEGoTask> HEGoInstancerExtractor::extract_part_instancers(int asset_node_id, godot::PackedStringArray point_attribs)
+godot::Ref<HoudiniTask> HoudiniInstancerExtractor::extract_part_instancers(int asset_node_id, godot::PackedStringArray point_attribs)
 {
-	HEGoAPI *api = HEGoAPI::get_singleton();
+	HoudiniEngine *api = HoudiniEngine::get_singleton();
 	if (api == nullptr || api->get_session_manager() == nullptr || !api->get_session_manager()->is_session_active() || asset_node_id < 0)
 	{
 		return make_failed("Cannot extract part instancers - invalid node or inactive session.", "Extract part instancers", asset_node_id);
@@ -128,9 +128,9 @@ godot::Ref<HEGoTask> HEGoInstancerExtractor::extract_part_instancers(int asset_n
 		point_attribs.append("uv");
 	}
 
-	return submit("Extract part instancers", asset_node_id, [asset_node_id, point_attribs](HEGoSessionManager *mgr) -> godot::Variant {
+	return submit("Extract part instancers", asset_node_id, [asset_node_id, point_attribs](HoudiniSessionManager *mgr) -> godot::Variant {
 		godot::Array results;
-		std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = HEGo::Util::Geo::GeoCache::acquire(mgr, asset_node_id, false);
+		std::shared_ptr<GodotHAPI::Util::Geo::GeoCache> cache = GodotHAPI::Util::Geo::GeoCache::acquire(mgr, asset_node_id, false);
 		if (!cache)
 		{
 			return results;
@@ -187,7 +187,7 @@ godot::Ref<HEGoTask> HEGoInstancerExtractor::extract_part_instancers(int asset_n
 				{
 					continue;
 				}
-				godot::Ref<HEGoSurfaceOutput> surf;
+				godot::Ref<HoudiniSurfaceOutput> surf;
 				surf.instantiate();
 				if (surf->setup_part(cache, asset_node_id, it->second, point_attribs))
 				{
@@ -210,9 +210,9 @@ godot::Ref<HEGoTask> HEGoInstancerExtractor::extract_part_instancers(int asset_n
 			{
 				entry["colors"] = array_to_packed_colors(cache->attribute(inst_part, HAPI_ATTROWNER_POINT, "Cd"));
 			}
-			if (inst_pt_attrs.has("hego_custom_data"))
+			if (inst_pt_attrs.has("godot_custom_data"))
 			{
-				entry["custom_data"] = array_to_packed_colors(cache->attribute(inst_part, HAPI_ATTROWNER_POINT, "hego_custom_data"));
+				entry["custom_data"] = array_to_packed_colors(cache->attribute(inst_part, HAPI_ATTROWNER_POINT, "godot_custom_data"));
 			}
 
 			results.append(entry);
@@ -222,12 +222,12 @@ godot::Ref<HEGoTask> HEGoInstancerExtractor::extract_part_instancers(int asset_n
 	});
 }
 
-void HEGoInstancerExtractor::_bind_methods()
+void HoudiniInstancerExtractor::_bind_methods()
 {
-	godot::ClassDB::bind_method(godot::D_METHOD("set_hierarchy_instancing", "enabled"), &HEGoInstancerExtractor::set_hierarchy_instancing);
-	godot::ClassDB::bind_method(godot::D_METHOD("is_hierarchy_instancing"), &HEGoInstancerExtractor::is_hierarchy_instancing);
+	godot::ClassDB::bind_method(godot::D_METHOD("set_hierarchy_instancing", "enabled"), &HoudiniInstancerExtractor::set_hierarchy_instancing);
+	godot::ClassDB::bind_method(godot::D_METHOD("is_hierarchy_instancing"), &HoudiniInstancerExtractor::is_hierarchy_instancing);
 	godot::ClassDB::bind_method(godot::D_METHOD("extract_part_instancers", "asset_node_id", "point_attribs"),
-			&HEGoInstancerExtractor::extract_part_instancers, DEFVAL(godot::PackedStringArray()));
+			&HoudiniInstancerExtractor::extract_part_instancers, DEFVAL(godot::PackedStringArray()));
 }
 
-} // namespace HEGo
+} // namespace GodotHAPI

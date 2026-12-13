@@ -1,10 +1,10 @@
 #include "util/attrib/fetch_attribs.h"
 #include "util/geo/output.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include <godot_cpp/classes/mesh.hpp>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -88,4 +88,4 @@ godot::Dictionary build_nested_dictionary(const godot::Array &split_attribs, con
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

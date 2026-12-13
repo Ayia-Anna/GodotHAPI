@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test borrowed and owned named-pipe lifecycles against real HAPI servers.
 
-Requires rebuilt HEGo, licensed Houdini and its Python hapi module. Example:
+Requires rebuilt GodotHAPI, licensed Houdini and its Python hapi module. Example:
   /opt/hfs22.0/bin/hython scripts/test_named_pipe_sessions.py --godot /path/to/godot
 
 Creates unique, disposable servers. Never connects to the user's Session Sync.
@@ -42,11 +42,11 @@ def wait_state(directory, name, client):
 
 def run_case(godot, project, borrowed):
     label = "borrowed" if borrowed else "owned"
-    pipe = "hego_ownership_" + uuid.uuid4().hex
+    pipe = "houdini_ownership_" + uuid.uuid4().hex
     observer = None
     server_pid = None
     client = None
-    with tempfile.TemporaryDirectory(prefix="hego-session-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix="godot-hapi-session-test-") as directory:
         directory = Path(directory)
         log_path = directory / "godot.log"
         try:
@@ -62,13 +62,13 @@ def run_case(godot, project, borrowed):
             with log_path.open("w") as log:
                 client = subprocess.Popen(
                     [godot, "--headless", "--path", str(project), "--script",
-                     "tests/hego_named_pipe_session_test.gd", "--", pipe, str(directory)],
+                     "tests/houdini_named_pipe_session_test.gd", "--", pipe, str(directory)],
                     stdout=log, stderr=subprocess.STDOUT,
                 )
                 first = wait_state(directory, "connected", client)
                 assert first.get("connected") and first.get("geometry"), first
                 if observer is None:
-                    # Keep HEGo's server alive so we can verify that its cleanup
+                    # Keep GodotHAPI's server alive so we can verify that its cleanup
                     # still runs, rather than merely observing autoClose exit.
                     observer = hapi.createThriftNamedPipeSession(pipe, hapi.SessionInfo())
                 node_id = first["node_id"]
@@ -85,7 +85,7 @@ def run_case(godot, project, borrowed):
                 if borrowed:
                     assert hapi.isNodeValid(observer, sentinel, sentinel_unique_id)
                 # Reconnecting to a still-live server is an attachment, even
-                # when a previous HEGo connection originally started it.
+                # when a previous GodotHAPI connection originally started it.
                 (directory / "finish").touch()
                 assert client.wait(timeout=15) == 0
                 assert initialized(observer), "reconnected borrowed server was cleaned up"

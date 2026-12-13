@@ -6,7 +6,7 @@
 #include <vector>
 #include "util/geo/output.h"
 #include "util/geo/part_selection.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 
 #include <chrono>
@@ -17,7 +17,7 @@
 #include <godot_cpp/classes/mesh.hpp>
 #include <unordered_map>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -603,7 +603,7 @@ bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point
 	{
 		if (cache.parts_of_type(HAPI_PARTTYPE_MESH).empty())
 		{
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Requested mesh(HAPI_PARTTYPE_MESH) but no mesh part was found.");
 		}
 		return false;
 	}
@@ -612,10 +612,10 @@ bool prepare_surface_data(GeoCache &cache, const godot::PackedStringArray &point
 	return prepare_surface_data_for_part(cache, out_part, point_attribs, out_prims, out_vertex_point_indices, out_point_attrs);
 }
 
-godot::Dictionary fetch_surfaces(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook)
+godot::Dictionary fetch_surfaces(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook)
 {
-	HEGo::Util::Log::line();
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::OUTPUT, "Fetching Surface Dictionary");
+	GodotHAPI::Util::Log::line();
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::OUTPUT, "Fetching Surface Dictionary");
 	HAPI_Result session_valid = HoudiniApi::IsSessionValid(session_mgr->get_session());
 	if (session_valid != HAPI_RESULT_SUCCESS)
 	{
@@ -761,11 +761,11 @@ godot::Dictionary fetch_surfaces(HEGoSessionManager *session_mgr, HAPI_NodeId no
 		int_ids.append(i);
 	}
 
-	godot::Dictionary split_prim_dictionary = HEGo::Util::Geo::build_nested_dictionary(split_attribs, split_attribs_dict, int_ids, read_attribs_dict, 0);
+	godot::Dictionary split_prim_dictionary = GodotHAPI::Util::Geo::build_nested_dictionary(split_attribs, split_attribs_dict, int_ids, read_attribs_dict, 0);
 
 	modify_base_entries(split_prim_dictionary, vt_pt_indices, point_attrs, filtered_prims);
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::OUTPUT, "Finished fetching surfaces");
-	HEGo::Util::Log::line();
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::OUTPUT, "Finished fetching surfaces");
+	GodotHAPI::Util::Log::line();
 	return split_prim_dictionary;
 }
 
@@ -902,7 +902,7 @@ void modify_base_entries(
 			}
 			else if (vertex_count > 0)
 			{
-				HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Tangent arrays and normal array size mismatch!");
+				GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Tangent arrays and normal array size mismatch!");
 			}
 		}
 
@@ -1019,4 +1019,4 @@ godot::PackedInt32Array filter_and_update_dictionary(
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

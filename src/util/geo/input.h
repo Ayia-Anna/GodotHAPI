@@ -1,7 +1,7 @@
 #ifndef INPUT_H
 #define INPUT_H
 
-#include "hego_session_manager.h"
+#include "houdini_session_manager.h"
 
 #include <cstdint>
 #include <godot_cpp/classes/curve3d.hpp>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -26,7 +26,7 @@ namespace Geo
  * @return Packed array of input names. Returns an empty array if the session
  * manager, session, or node id is invalid, or if the node info query fails.
  */
-godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_NodeId node_id);
+godot::PackedStringArray get_input_names(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id);
 
 /**
  * Create or update a Houdini input node from a Godot MeshInstance3D.
@@ -34,7 +34,7 @@ godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_N
  * The mesh resource is converted with create_input_from_mesh() and the source
  * node's global transform is applied to the Houdini object.
  *
- * @param hego_session_manager Active session manager used to create and populate
+ * @param houdini_session_manager Active session manager used to create and populate
  * the Houdini input node.
  * @param mesh_instance_3d Source mesh instance. Its mesh resource and global
  * transform are exported to Houdini.
@@ -44,7 +44,7 @@ godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_N
  * @return The Houdini input node id on success, or -1 if the mesh instance or
  * mesh is invalid.
  */
-HAPI_NodeId create_input_from_mesh_instance_3d(HEGoSessionManager *hego_session_manager, godot::MeshInstance3D *mesh_instance_3d, HAPI_NodeId node_id,
+HAPI_NodeId create_input_from_mesh_instance_3d(HoudiniSessionManager *houdini_session_manager, godot::MeshInstance3D *mesh_instance_3d, HAPI_NodeId node_id,
 		const godot::Array &attributes = godot::Array());
 
 /**
@@ -59,7 +59,7 @@ HAPI_NodeId create_input_from_mesh_instance_3d(HEGoSessionManager *hego_session_
  * @param target_length Desired segment length used when tessellating the curve.
  * @return The Houdini input node id on success, or -1 if the path or curve is invalid.
  */
-HAPI_NodeId create_input_from_path_3d(HEGoSessionManager *session_mgr, godot::Path3D *path_3d, HAPI_NodeId node_id, float target_length);
+HAPI_NodeId create_input_from_path_3d(HoudiniSessionManager *session_mgr, godot::Path3D *path_3d, HAPI_NodeId node_id, float target_length);
 
 /**
  * Plain CPU-side snapshot of a Godot Mesh extracted once on the main thread.
@@ -94,7 +94,7 @@ MeshInputData extract_mesh_input_data(const godot::Ref<godot::Mesh> &mesh, const
  * Create or update a Houdini mesh input from an already-extracted MeshInputData snapshot.
  * Safe to run on the scheduler worker thread.
  */
-HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *hego_session_manager, const MeshInputData &data, HAPI_NodeId node_id);
+HAPI_NodeId create_input_from_mesh_data(HoudiniSessionManager *houdini_session_manager, const MeshInputData &data, HAPI_NodeId node_id);
 
 /**
  * Create or update a Houdini mesh input from a Godot Mesh resource.
@@ -104,7 +104,7 @@ HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *hego_session_manager
  * and non-indexed surfaces are supported, including meshes produced by
  * CSGShape3D::bake_static_mesh().
  *
- * @param hego_session_manager Active session manager used to create and populate
+ * @param houdini_session_manager Active session manager used to create and populate
  * the Houdini input node.
  * @param mesh Source mesh resource to translate into Houdini geometry.
  * @param node_id Existing input node id to reuse, or the parent node id used to
@@ -113,7 +113,7 @@ HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *hego_session_manager
  * @return The Houdini input node id on success.
  */
 HAPI_NodeId create_input_from_mesh(
-		HEGoSessionManager *hego_session_manager, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes = godot::Array());
+		HoudiniSessionManager *houdini_session_manager, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes = godot::Array());
 
 /**
  * Create a Houdini SOP merge node under the given parent node.
@@ -122,7 +122,7 @@ HAPI_NodeId create_input_from_mesh(
  * @param node_id Parent node id under which the merge node is created.
  * @return The created merge node id.
  */
-HAPI_NodeId create_merge_sop(HEGoSessionManager *session_mgr, HAPI_NodeId node_id);
+HAPI_NodeId create_merge_sop(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id);
 
 /**
  * Connect one output of a source node into an input slot on a target node.
@@ -133,7 +133,7 @@ HAPI_NodeId create_merge_sop(HEGoSessionManager *session_mgr, HAPI_NodeId node_i
  * @param source_node_id Node supplying the geometry.
  * @param output_index Which of the source node's outputs to take. An HDA can have several.
  */
-void connect_node_input(HEGoSessionManager *session_mgr, HAPI_NodeId target_node_id, int input_index, HAPI_NodeId source_node_id, int output_index);
+void connect_node_input(HoudiniSessionManager *session_mgr, HAPI_NodeId target_node_id, int input_index, HAPI_NodeId source_node_id, int output_index);
 
 /**
  * Disconnect every currently connected input on the target node.
@@ -141,7 +141,7 @@ void connect_node_input(HEGoSessionManager *session_mgr, HAPI_NodeId target_node
  * @param session_mgr Active session manager used to access the Houdini session.
  * @param target_node_id Node whose input slots should be disconnected.
  */
-void disconnect_node_inputs(HEGoSessionManager *session_mgr, HAPI_NodeId target_node_id);
+void disconnect_node_inputs(HoudiniSessionManager *session_mgr, HAPI_NodeId target_node_id);
 
 /**
  * Rebuild all inputs on a merge node from the provided source node ids.
@@ -153,7 +153,7 @@ void disconnect_node_inputs(HEGoSessionManager *session_mgr, HAPI_NodeId target_
  * @param merge_node_id Merge node that will receive the source connections.
  * @param sources Source node ids to connect to the merge inputs in order.
  */
-void connect_to_merge(HEGoSessionManager *session_mgr, HAPI_NodeId merge_node_id, godot::PackedInt32Array sources);
+void connect_to_merge(HoudiniSessionManager *session_mgr, HAPI_NodeId merge_node_id, godot::PackedInt32Array sources);
 
 /**
  * Populate a Houdini curve input from pre-tessellated positions.
@@ -163,23 +163,23 @@ void connect_to_merge(HEGoSessionManager *session_mgr, HAPI_NodeId merge_node_id
  * @param node_id Existing curve input node id to reuse.
  * @return The Houdini input node id.
  */
-HAPI_NodeId create_input_from_curve3d(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions, HAPI_NodeId node_id);
+HAPI_NodeId create_input_from_curve3d(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &positions, HAPI_NodeId node_id);
 
 /**
  * Populate a Houdini geometry input node with a native cubic Bezier curve
  * (control vertices, per-CV tilt attribute, and closed/periodic flag).
  */
-HAPI_NodeId create_input_from_bezier_curve(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
+HAPI_NodeId create_input_from_bezier_curve(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
 		const godot::PackedFloat32Array &tilts, bool closed, HAPI_NodeId node_id);
 
 /**
  * Populate a Houdini input node with a pure point cloud (P + typed point attributes).
  */
-HAPI_NodeId create_input_from_points(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions,
+HAPI_NodeId create_input_from_points(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &positions,
 		const godot::Dictionary &point_attrs, HAPI_NodeId node_id);
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
 #endif // INPUT_H

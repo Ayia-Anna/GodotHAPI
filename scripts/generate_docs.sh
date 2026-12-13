@@ -4,8 +4,8 @@
 # docs/index.rst points at. Read the Docs runs this before every Sphinx build, so it must
 # work with nothing but python3 and curl.
 #
-# There are two XML sources. demo/addons/hego/doc_classes is hand-written and describes the
-# C++ classes; demo/addons/hego/doc_classes_gdscript is generated from the GDScript classes'
+# There are two XML sources. demo/addons/godot_hapi/doc_classes is hand-written and describes the
+# C++ classes; demo/addons/godot_hapi/doc_classes_gdscript is generated from the GDScript classes'
 # ## comments by scripts/generate_gdscript_docs.sh, which needs Godot and is run by hand.
 set -euo pipefail
 
@@ -13,9 +13,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCS_DIR="$ROOT_DIR/docs"
 TOOLS_DIR="$DOCS_DIR/.tools"
 TOOLS_MISC_DIR="$TOOLS_DIR/misc/utility"
-XML_SRC_DIR="$ROOT_DIR/demo/addons/hego/doc_classes"
-GDSCRIPT_XML_SRC_DIR="$ROOT_DIR/demo/addons/hego/doc_classes_gdscript"
-GDSCRIPT_SRC_DIR="$ROOT_DIR/demo/addons/hego"
+XML_SRC_DIR="$ROOT_DIR/demo/addons/godot_hapi/doc_classes"
+GDSCRIPT_XML_SRC_DIR="$ROOT_DIR/demo/addons/godot_hapi/doc_classes_gdscript"
+GDSCRIPT_SRC_DIR="$ROOT_DIR/demo/addons/godot_hapi"
 RST_OUT_DIR="$DOCS_DIR/classes"
 TMP_RST_DIR="$DOCS_DIR/.tmp_rst"
 STUB_XML_DIR="$DOCS_DIR/.tmp_stub_xml"
@@ -60,7 +60,7 @@ curl -fsSL "$COLOR_PY_URL" -o "$TOOLS_MISC_DIR/color.py"
 
 # make_rst.py resolves a reference it does not recognise, such as [Dictionary] or
 # any other engine class, by looking it up in @GlobalScope. Godot's own doc build
-# always has that class; a standalone run over HEGo's classes alone does not, and
+# always has that class; a standalone run over GodotHAPI's classes alone does not, and
 # make_rst crashes with KeyError instead of just warning. A stub is enough to turn
 # that back into a warning.
 echo "Preparing @GlobalScope stub for standalone generation..."

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate src/hapi/houdini_api.h and src/hapi/houdini_api.cpp from the HAPI headers.
 
-The HAPI functions are not linked against directly - HEGo loads libHAPIL at
+The HAPI functions are not linked against directly - GodotHAPI loads libHAPIL at
 runtime and resolves every entry point by name. This script parses the HAPI
 headers that ship with a Houdini install and emits the boilerplate for that:
 a function pointer typedef, a static function pointer, and an empty stub for
@@ -288,7 +288,7 @@ def format_static_definitions(entries):
 
 def format_initializations(entries):
     return [
-        'HoudiniApi::%s = (%sFuncPtr)HEGoPlatform::get_dll_export(library_handle, "HAPI_%s");'
+        'HoudiniApi::%s = (%sFuncPtr)HoudiniPlatform::get_dll_export(library_handle, "HAPI_%s");'
         % (e["func"], e["func"], e["func"])
         for e in entries
     ]
@@ -369,7 +369,7 @@ def generate_cpp(entries):
     cpp = """
 
 #include "houdini_api.h"
-#include "hego_platform.h"
+#include "houdini_platform.h"
 
 """
     for line in format_static_definitions(entries):

@@ -10,7 +10,7 @@ extends MeshInstance3D
 		var test = g_basis.get_rotation_quaternion()
 		var rot2 = test.get_euler(EULER_ORDER_YXZ)
 		var rot = global_basis.get_euler(EULER_ORDER_ZYX)
-		HEGoAPI.get_singleton().test_godot_mesh_input(self)
+		HoudiniEngine.get_singleton().test_godot_mesh_input(self)
 
  
 # Called when the node enters the scene tree for the first time.

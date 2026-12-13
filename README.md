@@ -36,7 +36,7 @@ GodotHAPI is a C++17 GDExtension and modular GDScript plugin that brings full pr
 
 GodotHAPI's architecture and feature set are built upon and informed by three parallel reference baselines:
 
-- **[HEGo](https://github.com/peterprickarz/hego)** *(MIT License, `Copyright (c) 2025 Peter`)* — Initial C++ GDExtension & GDScript plugin baseline for Godot 4 (original MIT license and copyright notices preserved in [LICENSE](LICENSE)).
+- **[GodotHAPI](https://github.com/peterprickarz/hego)** *(MIT License, `Copyright (c) 2025 Peter`)* — Initial C++ GDExtension & GDScript plugin baseline for Godot 4 (original MIT license and copyright notices preserved in [LICENSE](LICENSE)).
 - **[Houdini Engine for Unreal v3](https://github.com/sideeffects/HoudiniEngineForUnreal/tree/Houdini22.0-Unreal5.00)** *(SideFX, H22.0 / UE5)* — Reference for decoupled Cookable lifecycle controls, deduplicated batched HAPI IPC, high-throughput C++ geometry/attribute pipelines, and subdomain separation.
 - **[Houdini Engine for Unity](https://github.com/sideeffects/HoudiniEngineForUnity/tree/Houdini22.0)** *(SideFX, H22.0)* — Reference for scene-tree workflows, Expanded HDA & Load-from-Memory support, pluggable input/material/collision pipelines, Baking, Sync, and PDG integration.
 
@@ -46,7 +46,7 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 
 ### Direct HDA & BGEO Loading + Cookable Lifecycle
 - **Multiple Loading Modes**: Load `.hda`, `.hdalc`, `.hdanc`, `.otl`, `.otllc`, `.otlnc` files, **Expanded HDA directories** (Git-friendly), **Load From Memory** (non-locking on Windows while iterating in Houdini), and multi-sub-asset libraries via `HDAResource` drag-and-drop or direct paths.
-- **Direct Geometry Files**: Load and save `.bgeo`, `.bgeo.sc`, and `.geo` files directly on `HEGoNode3D` via `Sop/file`.
+- **Direct Geometry Files**: Load and save `.bgeo`, `.bgeo.sc`, and `.geo` files directly on `HoudiniNode3D` via `Sop/file`.
 - **Lifecycle Controls**: Hot-reload HDA definitions while preserving parameter presets (`reload_asset`), global **Pause Cooking**, pending task cancellation & active cook interruption (`interrupt_cook`), transform-change debounced cooking, upstream → downstream cascading cooks, and `pre_cook` / `cooked(success)` / `reloaded` signals.
 
 ### Complete Parameter System & Native Godot UI
@@ -55,45 +55,45 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 
 ### Debug & Session Sync Tools
 - **HIP Debugging**: Save (`SaveHIPFile`) and load (`LoadHIPFile`) Houdini `.hip`/`.hiplc`/`.hipnc` debug scenes directly from Godot, plus one-click **Open Scene in Houdini**.
-- **Session Sync & Shared Memory**: One-click **Launch Houdini Session Sync** (`-hess=pipe:` / `-hess=port:` / `-hess=shared:`) with automatic attach, configurable **Shared Memory** buffer size & Ring/Fixed mode (`HAPI_ThriftServerOptions` + `HAPI_SessionInfo`), `cookUsingHoudiniTime` / `syncViewport` toggles, and timeline `get_time` / `set_time` APIs via dedicated `HEGoSessionSync` subdomain.
-- **Editor Tools Menu**: Modular `HEGoEditorMenu` (`Project -> Tools -> HEGo`) providing Save/Load HIP, Open in Houdini, Launch/Restart/Stop Session Sync, Recook All, Pause Cooking, Cancel Tasks, Bake Selected, and Session Diagnostics.
+- **Session Sync & Shared Memory**: One-click **Launch Houdini Session Sync** (`-hess=pipe:` / `-hess=port:` / `-hess=shared:`) with automatic attach, configurable **Shared Memory** buffer size & Ring/Fixed mode (`HAPI_ThriftServerOptions` + `HAPI_SessionInfo`), `cookUsingHoudiniTime` / `syncViewport` toggles, and timeline `get_time` / `set_time` APIs via dedicated `HoudiniSessionSync` subdomain.
+- **Editor Tools Menu**: Modular `HoudiniEditorMenu` (`Project -> Tools -> GodotHAPI`) providing Save/Load HIP, Open in Houdini, Launch/Restart/Stop Session Sync, Recook All, Pause Cooking, Cancel Tasks, Bake Selected, and Session Diagnostics.
 
 ### One-Click Baking & Inspector Quick Bar
-- **Stateless `HEGoBaker` Service**: Bake any cooked `Outputs` subtree to **Independent Scene Nodes** (preserving transforms & scene ownership), standalone **`PackedScene` (`.tscn`/`.scn`)** with externalized resources, or **Resources Only** (`ArrayMesh`, `MultiMesh`, `Shape3D`, `Material`, `ImageTexture`, `Curve3D`).
-- **Replace / Create New & Auto-Bake**: Supports in-place replacement (preserving references), uniquely suffixed creation, optional source `Outputs` removal, **Auto-Bake After Cook** (`Disabled` / `Once` / `Always`), and the `HEGoNode3D.baked(result)` lifecycle signal.
-- **Native Inspector Bar**: `HEGoInspectorModule` (`EditorInspectorPlugin`) adds a compact **Recook / Reload HDA / Reset Parms / Bake Scene / Bake .tscn / Bake Res** bar directly at the top of the `HEGoNode3D` Inspector.
+- **Stateless `HoudiniBaker` Service**: Bake any cooked `Outputs` subtree to **Independent Scene Nodes** (preserving transforms & scene ownership), standalone **`PackedScene` (`.tscn`/`.scn`)** with externalized resources, or **Resources Only** (`ArrayMesh`, `MultiMesh`, `Shape3D`, `Material`, `ImageTexture`, `Curve3D`).
+- **Replace / Create New & Auto-Bake**: Supports in-place replacement (preserving references), uniquely suffixed creation, optional source `Outputs` removal, **Auto-Bake After Cook** (`Disabled` / `Once` / `Always`), and the `HoudiniNode3D.baked(result)` lifecycle signal.
+- **Native Inspector Bar**: `HoudiniInspectorModule` (`EditorInspectorPlugin`) adds a compact **Recook / Reload HDA / Reset Parms / Bake Scene / Bake .tscn / Bake Res** bar directly at the top of the `HoudiniNode3D` Inspector.
 
 ### Mesh Output Quality, Colliders, Sockets & Metadata
 - **Vertex-Seam Splitting**: C++ `fetch_surfaces` detects `HAPI_ATTROWNER_VERTEX` attributes (`N`, `Cd`, `uv`, `uv2`, `tangentu`/`tangentv`) and performs deduplicated per-vertex seam splitting for sharp normals and UV islands while preserving the zero-overhead point fast path.
-- **Primitive Groups, Simple Colliders & Triggers**: `HEGoSurfaceOutput.get_prim_groups()` / `get_prim_group_membership()` drive built-in `HEGoCollisionBuilder` rules for Houdini groups (`collision_geo*`, `rendered_collision_geo*`, `collision_geo_simple_box|sphere|capsule`, `collision_geo_convex`, `trigger` -> `Area3D`).
-- **Sockets & Node Post-Processing**: `HEGoSocketOutput` spawns `Marker3D` sockets from `mesh_socket_name` / `hego_mesh_socket` / `hego_is_socket` points; `HEGoOutputPostProcessor` applies `hego_groups`, `hego_collision_layer` / `hego_collision_mask`, `hego_script`, and `hego_attr_store` / `hego_meta_*` -> `Node.set_meta()`.
+- **Primitive Groups, Simple Colliders & Triggers**: `HoudiniSurfaceOutput.get_prim_groups()` / `get_prim_group_membership()` drive built-in `HoudiniCollisionBuilder` rules for Houdini groups (`collision_geo*`, `rendered_collision_geo*`, `collision_geo_simple_box|sphere|capsule`, `collision_geo_convex`, `trigger` -> `Area3D`).
+- **Sockets & Node Post-Processing**: `HoudiniSocketOutput` spawns `Marker3D` sockets from `mesh_socket_name` / `godot_mesh_socket` / `godot_is_socket` points; `HoudiniOutputPostProcessor` applies `godot_groups`, `godot_collision_layer` / `godot_collision_mask`, `godot_script`, and `godot_attr_store` / `godot_meta_*` -> `Node.set_meta()`.
 
 ### Auto PBR Materials & COPs Textures
-- **Automatic Material Translation**: `HEGoMaterialExtractor` (C++) + `HEGoPBRMaterialResolver` auto-translate Houdini Principled Shader, OpenGL (`ogl_*`), and Houdini 22.0 Copernicus / MaterialX shaders into Godot `StandardMaterial3D` with embedded textures and per-surface `hego_material_param_*` overrides (for both `StandardMaterial3D` and `ShaderMaterial`).
-- **Bidirectional COPs Textures**: `HEGoCopOutput` (C++) + `HEGoCopTextureOutput` support extracting COP images (`PNG`, `BMP`, `TGA`, and 32-bit float `RAW_FLOAT32` RGBA) into Godot `Image`/`ImageTexture` and uploading Godot `Image`/`Texture2D` into Houdini COPs (`CreateCOPImage`).
+- **Automatic Material Translation**: `HoudiniMaterialExtractor` (C++) + `HoudiniPBRMaterialResolver` auto-translate Houdini Principled Shader, OpenGL (`ogl_*`), and Houdini 22.0 Copernicus / MaterialX shaders into Godot `StandardMaterial3D` with embedded textures and per-surface `godot_material_param_*` overrides (for both `StandardMaterial3D` and `ShaderMaterial`).
+- **Bidirectional COPs Textures**: `HoudiniCopOutput` (C++) + `HoudiniCopTextureOutput` support extracting COP images (`PNG`, `BMP`, `TGA`, and 32-bit float `RAW_FLOAT32` RGBA) into Godot `Image`/`ImageTexture` and uploading Godot `Image`/`Texture2D` into Houdini COPs (`CreateCOPImage`).
 
 ### Pluggable Inputs, Instancing & 3D Viewport Handles
-- **Extended Input Adapters**: Priority-ordered `HEGoInputNodes` adapters cover **HDA-to-HDA direct node links** (zero geometry round-trip), **native cubic Bezier curves** (`set_bezier_curve_from_path_3d`), **`MultiMeshInstance3D`** point clouds, **`TileMapLayer`** 2D tile grids, **`Area3D` BoundingVolume** auto-collection, recursive container subtrees, and reference-point inputs (`import_as_reference`).
-- **Instancing Enhancements**: Bulk `MultiMesh.buffer` uploads with `hego_custom_data` (`INSTANCE_CUSTOM`), shared-`Shape3D` per-instance colliders (`hego_multimesh_col_type`), and C++ `HEGoInstancerExtractor` + `HEGoPartInstancerOutput` for Houdini Packed Primitives / Part Instancers (`HAPI_PACKEDPRIM_INSTANCING_MODE_HIERARCHY`).
-- **3D Viewport Interactive Handles**: C++ `HEGoHandleQuery` + `HEGoHandleGizmoModule` (`EditorNode3DGizmoPlugin`) render and drag HDA Transform (`xform`) and Bound (`bound`) handles directly in Godot's 3D viewport, committing updated parameter bindings back to Houdini.
+- **Extended Input Adapters**: Priority-ordered `HoudiniInputNodes` adapters cover **HDA-to-HDA direct node links** (zero geometry round-trip), **native cubic Bezier curves** (`set_bezier_curve_from_path_3d`), **`MultiMeshInstance3D`** point clouds, **`TileMapLayer`** 2D tile grids, **`Area3D` BoundingVolume** auto-collection, recursive container subtrees, and reference-point inputs (`import_as_reference`).
+- **Instancing Enhancements**: Bulk `MultiMesh.buffer` uploads with `godot_custom_data` (`INSTANCE_CUSTOM`), shared-`Shape3D` per-instance colliders (`godot_multimesh_col_type`), and C++ `HoudiniInstancerExtractor` + `HoudiniPartInstancerOutput` for Houdini Packed Primitives / Part Instancers (`HAPI_PACKEDPRIM_INSTANCING_MODE_HIERARCHY`).
+- **3D Viewport Interactive Handles**: C++ `HoudiniHandleQuery` + `HoudiniHandleGizmoModule` (`EditorNode3DGizmoPlugin`) render and drag HDA Transform (`xform`) and Bound (`bound`) handles directly in Godot's 3D viewport, committing updated parameter bindings back to Houdini.
 
 ### Unified Sync, Data Asset Output & Shelf Tools
-- **NodeSync, GeoSync & Viewport Sync (P2.10)**: `HEGoViewportSync` (C++) + lightweight `HEGoSyncNode3D` base with `HEGoNodeSync` (direct `/obj/...` Houdini node sync without wrapping an HDA, optional bidirectional Godot input push, Live Sync cook-count polling), `HEGoGeoSync` (direct `.bgeo`/`.bgeo.sc` sync with file-timestamp watching), and the dynamic **"Sync"** dock tab (`HEGoSyncModule`: Godot ↔ Houdini viewport camera sync & live `/obj` node browser). Both `HEGoInspectorModule` and `HEGoEditorMenu` seamlessly cook/sync and bake `HEGoSyncNode3D` alongside `HEGoNode3D`.
-- **Zero-Boxing C++ Transfer (P2.12)**: `fetch_packed_by_name()` + `GeoCache::attribute_packed()` + `HEGoSurfaceOutput`/`HEGoPointOutput.load_attributes_packed()` & `get_attribute_packed()` write directly into Godot's contiguous `PackedVector3Array` / `PackedVector2Array` / `PackedColorArray` / `PackedFloat32Array` / `PackedInt32Array` / `PackedStringArray` buffers (`ptrw()`) and feed `fetch_surfaces.cpp` end-to-end with zero per-vertex `Variant` boxing.
-- **Data Asset Output & Shelf Tools (P3.15)**: `HEGoDataTable` (`Resource`, `.tres` / JSON / CSV export) + pluggable `HEGoDataOutput` pipeline handler (`hego_data_table` / `hego_data_export_path`) and the dynamic **"Shelf Tools"** dock (`HEGoShelfToolsModule` + `HEGoShelfConfig`) with recursive HDA / Expanded HDA discovery, JSON manifests, category/search filtering, and one-click Generator / Modifier application with automatic selected-node Input 0 wiring.
+- **NodeSync, GeoSync & Viewport Sync (P2.10)**: `HoudiniViewportSync` (C++) + lightweight `HoudiniSyncNode3D` base with `HoudiniNodeSync` (direct `/obj/...` Houdini node sync without wrapping an HDA, optional bidirectional Godot input push, Live Sync cook-count polling), `HoudiniGeoSync` (direct `.bgeo`/`.bgeo.sc` sync with file-timestamp watching), and the dynamic **"Sync"** dock tab (`HoudiniSyncModule`: Godot ↔ Houdini viewport camera sync & live `/obj` node browser). Both `HoudiniInspectorModule` and `HoudiniEditorMenu` seamlessly cook/sync and bake `HoudiniSyncNode3D` alongside `HoudiniNode3D`.
+- **Zero-Boxing C++ Transfer (P2.12)**: `fetch_packed_by_name()` + `GeoCache::attribute_packed()` + `HoudiniSurfaceOutput`/`HoudiniPointOutput.load_attributes_packed()` & `get_attribute_packed()` write directly into Godot's contiguous `PackedVector3Array` / `PackedVector2Array` / `PackedColorArray` / `PackedFloat32Array` / `PackedInt32Array` / `PackedStringArray` buffers (`ptrw()`) and feed `fetch_surfaces.cpp` end-to-end with zero per-vertex `Variant` boxing.
+- **Data Asset Output & Shelf Tools (P3.15)**: `HoudiniDataTable` (`Resource`, `.tres` / JSON / CSV export) + pluggable `HoudiniDataOutput` pipeline handler (`godot_data_table` / `godot_data_export_path`) and the dynamic **"Shelf Tools"** dock (`HoudiniShelfToolsModule` + `HoudiniShelfConfig`) with recursive HDA / Expanded HDA discovery, JSON manifests, category/search filtering, and one-click Generator / Modifier application with automatic selected-node Input 0 wiring.
 
 ### Godot-Native Superpowers (Beyond Official Unity / UE Plugins)
-- **Parameter Snapshots, Seed Randomizer & `AnimationPlayer` Driver**: `HEGoParmBridge` adds A/B parameter snapshot capture & toggle, one-click **Randomize Seeds** across all `*seed*` parameters, and `HEGoParmDriver` exposing promoted HDA parameters as real Godot properties (`parm_<name>`) keyframeable in `AnimationPlayer`.
-- **Custom Godot `.gdshader` Auto-Binding**: `HEGoCustomShaderResolver` adapts any user-authored `.gdshader` or `ShaderMaterial` via `hego_shader` / `hego_shader_material` / `hego_shader_param_*` / `hego_shader_tex_*` with automatic uniform introspection and semantic PBR texture/scalar alias matching without mutating disk assets.
-- **Incremental Surface Diff & Render Optimization**: `HEGoMeshOptimizer` hashes surface arrays so unchanged `MeshInstance3D` nodes survive recooks untouched (`incremental_output_diff`), and supports attribute-driven **Auto LOD** (`ImporterMesh.generate_lods`), **Lightmap UV2** (`lightmap_unwrap`), **`OccluderInstance3D`** (`ArrayOccluder3D` / `occluder_geo*`), and visibility ranges.
-- **Network Cook Profiler & Incremental Input Hashing**: `HEGoViewportSync.profile_network()` surfaces Houdini SOP cook counts and upstream dependency IDs inside the Sync tab; `HEGoInputNodes` hashes scene inputs to skip redundant uploads when unchanged.
-- **Variant Matrix Batch Baker & `MeshLibrary` Export**: `HEGoVariantBaker` expands Cartesian parameter matrices, cooks & bakes every variant to `.tscn`, and packs all variants + collision shapes straight into a Godot `MeshLibrary` for `GridMap`.
-- **Extended Godot Ecosystem Inputs**: `HEGoExtraInputAdapters` also bridges **`GridMap`** (3D voxel cells -> point cloud), **`NavigationRegion3D`** (`NavigationMesh` polygons -> mesh), **`Polygon2D`**, and **`Path2D`** (native Bezier curves).
-- **Enhanced 3D Handles, Typed Resource Codegen & Preset Shelf Tools**: `HEGoHandleGizmoModule` adds zero-lag **Ghost Preview** during drag, **Rotate (`rx/ry/rz`)** rings, **Scale (`sx/sy/sz`)** arms, and `Path3D` <-> curve `coords` sync; `HEGoDataTable.generate_typed_resource_script()` emits strongly-typed Godot 4 `Resource` `.gd` classes; `HEGoShelfConfig.save_node_as_shelf_tool()` packs HDA + parameter presets into shareable JSON shelf manifests.
+- **Parameter Snapshots, Seed Randomizer & `AnimationPlayer` Driver**: `HoudiniParmBridge` adds A/B parameter snapshot capture & toggle, one-click **Randomize Seeds** across all `*seed*` parameters, and `HoudiniParmDriver` exposing promoted HDA parameters as real Godot properties (`parm_<name>`) keyframeable in `AnimationPlayer`.
+- **Custom Godot `.gdshader` Auto-Binding**: `HoudiniCustomShaderResolver` adapts any user-authored `.gdshader` or `ShaderMaterial` via `godot_shader` / `godot_shader_material` / `godot_shader_param_*` / `godot_shader_tex_*` with automatic uniform introspection and semantic PBR texture/scalar alias matching without mutating disk assets.
+- **Incremental Surface Diff & Render Optimization**: `HoudiniMeshOptimizer` hashes surface arrays so unchanged `MeshInstance3D` nodes survive recooks untouched (`incremental_output_diff`), and supports attribute-driven **Auto LOD** (`ImporterMesh.generate_lods`), **Lightmap UV2** (`lightmap_unwrap`), **`OccluderInstance3D`** (`ArrayOccluder3D` / `occluder_geo*`), and visibility ranges.
+- **Network Cook Profiler & Incremental Input Hashing**: `HoudiniViewportSync.profile_network()` surfaces Houdini SOP cook counts and upstream dependency IDs inside the Sync tab; `HoudiniInputNodes` hashes scene inputs to skip redundant uploads when unchanged.
+- **Variant Matrix Batch Baker & `MeshLibrary` Export**: `HoudiniVariantBaker` expands Cartesian parameter matrices, cooks & bakes every variant to `.tscn`, and packs all variants + collision shapes straight into a Godot `MeshLibrary` for `GridMap`.
+- **Extended Godot Ecosystem Inputs**: `HoudiniExtraInputAdapters` also bridges **`GridMap`** (3D voxel cells -> point cloud), **`NavigationRegion3D`** (`NavigationMesh` polygons -> mesh), **`Polygon2D`**, and **`Path2D`** (native Bezier curves).
+- **Enhanced 3D Handles, Typed Resource Codegen & Preset Shelf Tools**: `HoudiniHandleGizmoModule` adds zero-lag **Ghost Preview** during drag, **Rotate (`rx/ry/rz`)** rings, **Scale (`sx/sy/sz`)** arms, and `Path3D` <-> curve `coords` sync; `HoudiniDataTable.generate_typed_resource_script()` emits strongly-typed Godot 4 `Resource` `.gd` classes; `HoudiniShelfConfig.save_node_as_shelf_tool()` packs HDA + parameter presets into shareable JSON shelf manifests.
 
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
-- **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
+- **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HoudiniInputNodes`), Outputs (`HoudiniOutputPipeline`), Materials (`HoudiniMaterialResolver`), Collisions (`HoudiniCollisionBuilder`), Node Post-Processing (`HoudiniOutputPostProcessor`), Parameter Widgets (`HoudiniParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HoudiniEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
 - **Rich Output Support**: `ArrayMesh` (with LODs, materials, collisions, and in-place resource overwrite), `MultiMeshInstance3D`, spawned scene objects, `Path3D` curves, and **[Terrain3D](https://tokisan.com/terrain3d/)** heightfield & instancer bridging.
 
 ---
@@ -111,9 +111,9 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 | **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Done |
 | **P1.8** | Instancing Enhancements (`MultiMesh` `custom_data`, Packed Primitives / Part Instancer) | Done |
 | **P1.9** | 3D Viewport Interactive Handles (`EditorNode3DGizmoPlugin`) | Done |
-| **P2.10** | Unified Sync (`HEGoNodeSync`, `HEGoGeoSync`, Viewport Camera Sync & Scene Browser) | Done |
+| **P2.10** | Unified Sync (`HoudiniNodeSync`, `HoudiniGeoSync`, Viewport Camera Sync & Scene Browser) | Done |
 | **P2.12** | C++ Zero-Boxing `Packed*Array` Attribute & Surface Transfer | Done |
-| **P3.15** | Data Asset Output (`HEGoDataTable` `.tres`/JSON/CSV) & Shelf Tools Dock | Done |
+| **P3.15** | Data Asset Output (`HoudiniDataTable` `.tres`/JSON/CSV) & Shelf Tools Dock | Done |
 | **P2.11 / P2.13** | PDG / TOPs Pipeline & Editable Nodes Viewport Brush | Planned |
 | **P3.14** | KineFX Skeleton & Animation | Planned |
 
@@ -135,9 +135,9 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
    ```bash
    git clone --recurse-submodules https://github.com/Ayia-Anna/GodotHAPI.git
    ```
-2. Copy `demo/addons/hego` into `<your-project>/addons/hego` (or open `demo/project.godot` directly to explore the demo).
+2. Copy `demo/addons/godot_hapi` into `<your-project>/addons/godot_hapi` (or open `demo/project.godot` directly to explore the demo).
 3. Enable the plugin in **Project Settings -> Plugins**.
-4. Set `hego/houdini_installation_path` in **Project Settings** (or the `HFS` environment variable) to your Houdini 22.0 installation directory.
+4. Set `godot_hapi/houdini_installation_path` in **Project Settings** (or the `HFS` environment variable) to your Houdini 22.0 installation directory.
 
 ---
 
@@ -159,7 +159,7 @@ scons platform=windows target=template_debug -j8
 scons platform=windows target=template_release -j8
 ```
 
-Built DLLs are written to `demo/addons/hego/bin/`.
+Built DLLs are written to `demo/addons/godot_hapi/bin/`.
 
 ### Linux
 
@@ -181,16 +181,16 @@ Automated headless offline and live Houdini integration tests live in `demo/test
 
 ```powershell
 $env:HFS = "C:\Program Files\Side Effects Software\Houdini 22.0.466"
-godot --headless --path demo --script res://tests/hego_lifecycle_test.gd
-godot --headless --path demo --script res://tests/hego_hda_bgeo_live_test.gd
-godot --headless --path demo --script res://tests/hego_parms_p02_test.gd
-godot --headless --path demo --script res://tests/hego_parms_p02_enhanced_test.gd
-godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
-godot --headless --path demo --script res://tests/hego_baking_p04_test.gd
-godot --headless --path demo --script res://tests/hego_p1_full_test.gd
-godot --headless --path demo --script res://tests/hego_p2_p3_test.gd
-godot --headless --path demo --script res://tests/hego_supercharged_test.gd
-godot --headless --path demo --script res://tests/hego_refactor_test.gd
+godot --headless --path demo --script res://tests/houdini_lifecycle_test.gd
+godot --headless --path demo --script res://tests/houdini_hda_bgeo_live_test.gd
+godot --headless --path demo --script res://tests/houdini_parms_p02_test.gd
+godot --headless --path demo --script res://tests/houdini_parms_p02_enhanced_test.gd
+godot --headless --path demo --script res://tests/houdini_session_sync_p03_test.gd
+godot --headless --path demo --script res://tests/houdini_baking_p04_test.gd
+godot --headless --path demo --script res://tests/houdini_p1_full_test.gd
+godot --headless --path demo --script res://tests/houdini_p2_p3_test.gd
+godot --headless --path demo --script res://tests/houdini_supercharged_test.gd
+godot --headless --path demo --script res://tests/houdini_refactor_test.gd
 ```
 
 Named-pipe session ownership tests can be run via Houdini's Python:

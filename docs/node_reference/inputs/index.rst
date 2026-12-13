@@ -1,7 +1,7 @@
 Inputs
 ======
 
-These pages describe what ``HEGoNode3D`` sends into Houdini when you connect different Godot
+These pages describe what ``HoudiniNode3D`` sends into Houdini when you connect different Godot
 node types as HDA inputs.
 
 .. toctree::

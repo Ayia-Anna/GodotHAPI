@@ -33,39 +33,39 @@ Spawn configuration is specified via point attributes:
      - Vector
      - Point
      - Non-uniform scale, multiplied by pscale
-   * - ``hego_spawn``
+   * - ``godot_spawn``
      - Int
      - Point
      - Required. Set to 1 to enable object spawning
-   * - ``hego_spawn_type``
+   * - ``houdini_spawn_type``
      - Int
      - Point
      - 0 = spawn registered class, 1 = spawn PackedScene by path
-   * - ``hego_class_name``
+   * - ``houdini_class_name``
      - String
      - Point
-     - Class name when ``hego_spawn_type`` = 0
-   * - ``hego_resource_path``
+     - Class name when ``houdini_spawn_type`` = 0
+   * - ``houdini_resource_path``
      - String
      - Point
-     - Scene resource path when ``hego_spawn_type`` = 1
-   * - ``hego_node_path``
+     - Scene resource path when ``houdini_spawn_type`` = 1
+   * - ``godot_node_path``
      - String
      - Point
-     - Spawn path under HEGoNode3D/Outputs. Make unique per point to avoid name conflicts
-   * - ``hego_custom_properties``
+     - Spawn path under HoudiniNode3D/Outputs. Make unique per point to avoid name conflicts
+   * - ``houdini_custom_properties``
      - Dictionary
      - Point
-     - Nested property assignment dictionary using ``hego_val`` entries
+     - Nested property assignment dictionary using ``houdini_val`` entries
 
 Custom Properties
 -----------------
 
-The ``hego_custom_properties`` dictionary allows you to set almost any property on spawned
+The ``houdini_custom_properties`` dictionary allows you to set almost any property on spawned
 objects in one pass. It must follow a specific format:
 
 - Each top-level key is a property name.
-- The value must be another dictionary containing at least ``hego_val``.
+- The value must be another dictionary containing at least ``houdini_val``.
 - Additional nested keys can define sub-properties for complex value types.
 
 Example Dictionary Format
@@ -75,9 +75,9 @@ Example Dictionary Format
 
    {
      "shape": {
-       "hego_val": "CapsuleShape3D",
-       "height": {"hego_val": 0.72},
-       "radius": {"hego_val": 0.5}
+       "houdini_val": "CapsuleShape3D",
+       "height": {"houdini_val": 0.72},
+       "radius": {"houdini_val": 0.5}
      }
    }
 

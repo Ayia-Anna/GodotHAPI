@@ -1,5 +1,5 @@
-#ifndef HEGO_UTIL_ATTRIB_SET_ATTRIBS_H
-#define HEGO_UTIL_ATTRIB_SET_ATTRIBS_H
+#ifndef GODOT_HAPI_UTIL_ATTRIB_SET_ATTRIBS_H
+#define GODOT_HAPI_UTIL_ATTRIB_SET_ATTRIBS_H
 
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -7,9 +7,9 @@
 
 #include <hapi/houdini_api.h> // HAPI_Session, HAPI_NodeId, HAPI_AttributeInfo, etc.
 
-#include "util/log/log.h" // Assuming this is where HEGo::Util::Log lives
+#include "util/log/log.h" // Assuming this is where GodotHAPI::Util::Log lives
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -58,6 +58,6 @@ void apply_attributes(const HAPI_Session *session, HAPI_NodeId node_id, int part
 
 } // namespace Attribs
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
-#endif // HEGO_UTIL_ATTRIB_SET_ATTRIBS_H
+#endif // GODOT_HAPI_UTIL_ATTRIB_SET_ATTRIBS_H

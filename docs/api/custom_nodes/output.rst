@@ -2,12 +2,12 @@ Building Output From a Cook
 ===========================
 
 A cook leaves its geometry in Houdini. Nothing crosses into Godot until you ask for it, and
-what you ask for is up to you: HEGo's own handlers read the ``hego_`` attributes described in
-:doc:`/node_reference/hego_node_3d`, but an HDA of your own can tag its geometry however it
+what you ask for is up to you: GodotHAPI's own handlers read the ``hego_`` attributes described in
+:doc:`/node_reference/houdini_node_3d`, but an HDA of your own can tag its geometry however it
 likes and a custom node can read exactly that.
 
 This page is about doing it yourself. The :ref:`handlers <output-handlers>` at the bottom are
-the shortcut for when your HDA follows HEGo's conventions.
+the shortcut for when your HDA follows GodotHAPI's conventions.
 
 Two doors into a cook
 ---------------------
@@ -18,9 +18,9 @@ Both are on the asset node, and both return an object that still lives in C++:
    :widths: 46 54
 
    * - ``asset.get_point_output(preload_attribs := [])``
-     - :ref:`HEGoPointOutput<class_HEGoPointOutput>` — the cook's **points**
+     - :ref:`HoudiniPointOutput<class_HoudiniPointOutput>` — the cook's **points**
    * - ``asset.get_surface_output(point_attribs := [], preload_attribs := [])``
-     - :ref:`HEGoSurfaceOutput<class_HEGoSurfaceOutput>` — the cook's **primitives**
+     - :ref:`HoudiniSurfaceOutput<class_HoudiniSurfaceOutput>` — the cook's **primitives**
 
 Use points for scattering, spawning and anything per-position; use surfaces for anything that
 becomes a mesh. Both return a :doc:`task </api/task_pattern>`, and both take attribute names
@@ -44,13 +44,13 @@ matching one value. Both are chainable, and neither copies anything.
 
 .. code-block:: gdscript
 
-    var points: HEGoPointOutput = await agent.task(asset.get_point_output())
+    var points: HoudiniPointOutput = await agent.task(asset.get_point_output())
     await agent.task(points.load_attributes(["my_kind", "my_region", "keep", "N", "up", "pscale"]))
 
     # One group per value of the HDA's own "my_kind" attribute.
     var by_kind := points.split_by("my_kind")
     for kind in by_kind:
-        var selection: HEGoPointSelection = by_kind[kind]
+        var selection: HoudiniPointSelection = by_kind[kind]
         var group := selection.get_points(["N", "up", "pscale"])
         # group == { "P": [...], "N": [...], "up": [...], "pscale": [...] }
 
@@ -64,19 +64,19 @@ Chained, which is the shape most custom nodes end up with:
     var wanted := points.filter_by("keep", 1)      # only the points the HDA flagged
     var by_region := wanted.split_by("my_region")  # then grouped by another attribute
     for region in by_region:
-        var selection: HEGoPointSelection = by_region[region]
+        var selection: HoudiniPointSelection = by_region[region]
         var group := selection.get_points(["N", "up", "pscale"])
 
         var holder := context.place(str(region), "region", Node3D.new) as Node3D
         for i in range(group["P"].size()):
             var spawned := Node3D.new()
             holder.add_child(spawned)
-            spawned.transform = HEGoPointUtil.transform_from_point(group, i, group["P"][i])
+            spawned.transform = HoudiniPointUtil.transform_from_point(group, i, group["P"][i])
             context.own(spawned)
 
-:ref:`HEGoPointUtil.transform_from_point()<class_HEGoPointUtil_method_transform_from_point>`
+:ref:`HoudiniPointUtil.transform_from_point()<class_HoudiniPointUtil_method_transform_from_point>`
 turns ``N``, ``up``, ``pscale`` and ``scale`` into the orientation every built-in handler
-uses, so your points land the same way HEGo's do.
+uses, so your points land the same way GodotHAPI's do.
 
 .. note::
 
@@ -97,13 +97,13 @@ group for a Godot surface.
 
     # point_attribs are baked into the surface arrays; preload_attribs are the primitive
     # attributes you intend to split or read by.
-    var surfaces: HEGoSurfaceOutput = await agent.task(
+    var surfaces: HoudiniSurfaceOutput = await agent.task(
         asset.get_surface_output(["N", "uv"], ["my_part"]))
 
     var mesh := ArrayMesh.new()
     var by_part := surfaces.split_by("my_part")
     for part in by_part:
-        var selection: HEGoSurfaceSelection = by_part[part]
+        var selection: HoudiniSurfaceSelection = by_part[part]
         var surface := selection.get_surface(["my_part"])
         mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface["surface_array"])
 
@@ -114,9 +114,9 @@ attributes come back one value per primitive, in the order of
 ``selection.get_indices()``, and an attribute the HDA does not have is simply absent — read
 them with ``Dictionary.get()``.
 
-:ref:`HEGoMeshOutput.fetch_surface_groups()<class_HEGoMeshOutput_method_fetch_surface_groups>`
-is fifteen lines of exactly this, split twice: by ``hego_mesh_instance``, then by
-``hego_material``. Read it as the worked example of a two-level split.
+:ref:`HoudiniMeshOutput.fetch_surface_groups()<class_HoudiniMeshOutput_method_fetch_surface_groups>`
+is fifteen lines of exactly this, split twice: by ``godot_mesh_instance``, then by
+``godot_material``. Read it as the worked example of a two-level split.
 
 Finding out what an HDA carries
 -------------------------------
@@ -132,20 +132,20 @@ instead of naming everything up front:
     if surfaces.has_attribute("my_part"):
         await agent.task(surfaces.load_attributes(["my_part"]))
 
-On the point side these take an owner — ``HEGoPointOutput.OWNER_POINT`` (the default),
+On the point side these take an owner — ``HoudiniPointOutput.OWNER_POINT`` (the default),
 ``OWNER_VERTEX``, ``OWNER_PRIM`` or ``OWNER_DETAIL``. On
-:ref:`HEGoSurfaceOutput<class_HEGoSurfaceOutput>` they are primitive attributes and take none.
+:ref:`HoudiniSurfaceOutput<class_HoudiniSurfaceOutput>` they are primitive attributes and take none.
 
-:ref:`get_output_summary()<class_HEGoAssetNode_method_get_output_summary>` answers the coarser
+:ref:`get_output_summary()<class_HoudiniAssetNode_method_get_output_summary>` answers the coarser
 question — whether the cook produced a mesh, points, curves or volumes, and which attribute
 names are on it — in one call, which is how a node skips work it has nothing to do.
 
 Putting the result in the scene
 -------------------------------
 
-``context`` below is the :ref:`HEGoOutputContext<class_HEGoOutputContext>` that
+``context`` below is the :ref:`HoudiniOutputContext<class_HoudiniOutputContext>` that
 ``agent.output_context(asset)`` returns, or
-``HEGoOutputContext.create(self, asset, summary)`` built by hand.
+``HoudiniOutputContext.create(self, asset, summary)`` built by hand.
 
 .. list-table::
    :widths: 46 54
@@ -168,36 +168,36 @@ it; if you parent a node yourself, ``own()`` is the call that keeps it. Nothing 
 
 .. _output-handlers:
 
-Shortcuts, when the HDA follows HEGo's conventions
+Shortcuts, when the HDA follows GodotHAPI's conventions
 --------------------------------------------------
 
-If your HDA tags its geometry the way :doc:`/node_reference/hego_node_3d` describes, none of
+If your HDA tags its geometry the way :doc:`/node_reference/houdini_node_3d` describes, none of
 the above is necessary — the built-in handlers read those attributes already:
 
 .. list-table::
    :widths: 46 54
 
-   * - ``HEGoMeshOutput.fetch_meshes(context)``
+   * - ``HoudiniMeshOutput.fetch_meshes(context)``
      - ``{ mesh instance name: ArrayMesh }``, with LODs and materials applied, without
        touching the scene. Usually all a single-mesh node needs
-   * - ``HEGoMeshOutput.fetch_surface_groups(context)``
-     - The surfaces behind that, grouped by ``hego_mesh_instance`` then ``hego_material``
-   * - ``HEGoMeshOutput.handle(context)``
+   * - ``HoudiniMeshOutput.fetch_surface_groups(context)``
+     - The surfaces behind that, grouped by ``godot_mesh_instance`` then ``godot_material``
+   * - ``HoudiniMeshOutput.handle(context)``
      - The whole standard mesh output: scene nodes, resource saving, collision
-   * - ``HEGoMultiMeshOutput.setup_multimesh(context, mesh, name, points)``
+   * - ``HoudiniMultiMeshOutput.setup_multimesh(context, mesh, name, points)``
      - One ``MultiMeshInstance3D`` from a point dictionary — the one you just split out
-   * - ``HEGoCurveOutput.handle(context)`` / ``HEGoObjectOutput.handle(context)``
+   * - ``HoudiniCurveOutput.handle(context)`` / ``HoudiniObjectOutput.handle(context)``
      - Curves to ``Path3D``, points to spawned nodes and packed scenes
 
 Mixing is normal: read your own attributes for the parts your HDA does its own way, and hand
 the rest to a handler. A node that wants the standard output entirely can run them all, which
-is what ``HEGoNode3D`` does::
+is what ``HoudiniNode3D`` does::
 
     var context := await agent.output_context(asset)
-    for handler in [HEGoMeshOutput, HEGoMultiMeshOutput, HEGoCurveOutput]:
+    for handler in [HoudiniMeshOutput, HoudiniMultiMeshOutput, HoudiniCurveOutput]:
         if handler.should_handle(context.summary):
             await handler.handle(context)
 
-To write a handler of your own that ``HEGoNode3D`` will run too, see
+To write a handler of your own that ``HoudiniNode3D`` will run too, see
 :doc:`/api/node3d_modules`. For more on the geometry API itself — why it is fast, what is
 cached, and porting from the deprecated fetch configs — see :doc:`/api/geo_output`.

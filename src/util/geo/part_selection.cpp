@@ -2,19 +2,19 @@
 
 #include "util/log/log.h"
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
 namespace Geo
 {
-bool get_display_geo_info(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_GeoInfo &geo_info, bool auto_cook)
+bool get_display_geo_info(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, HAPI_GeoInfo &geo_info, bool auto_cook)
 {
 	if (auto_cook)
 	{
 		if (HoudiniApi::CookNode(session_mgr->get_session(), node_id, session_mgr->get_cook_options()) != HAPI_RESULT_SUCCESS)
 		{
-			HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to cook node before geometry fetch.");
+			GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to cook node before geometry fetch.");
 			return false;
 		}
 		session_mgr->wait_for_cook(node_id);
@@ -22,7 +22,7 @@ bool get_display_geo_info(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, 
 
 	if (HoudiniApi::GetDisplayGeoInfo(session_mgr->get_session(), node_id, &geo_info) != HAPI_RESULT_SUCCESS)
 	{
-		HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Failed to query display geo info.");
+		GodotHAPI::Util::Log::error(GodotHAPI::Util::Log::Category::OUTPUT, "Failed to query display geo info.");
 		return false;
 	}
 
@@ -72,4 +72,4 @@ std::vector<HAPI_PartInfo> get_parts_by_type(const HAPI_Session *session, const 
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

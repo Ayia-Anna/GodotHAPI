@@ -1,7 +1,7 @@
 Introduction
 ============
 
-HEGo is a C++ GDExtension that integrates Houdini Engine into Godot 4, enabling procedural
+GodotHAPI is a C++ GDExtension that integrates Houdini Engine into Godot 4, enabling procedural
 content generation using Houdini Digital Assets (HDAs) with a scriptable API.
 
 Community
@@ -26,11 +26,11 @@ Where to Start
 
 If you are setting things up for the first time, see :doc:`Getting Started <getting_started>`.
 
-The easiest way to bring an HDA into Godot is :doc:`HEGoNode3D </node_reference/hego_node_3d>`.
+The easiest way to bring an HDA into Godot is :doc:`HoudiniNode3D </node_reference/houdini_node_3d>`.
 
-If you want to work with the underlying API directly, the entire ``HEGoNode3D`` workflow and
+If you want to work with the underlying API directly, the entire ``HoudiniNode3D`` workflow and
 editor bottom panel are built in GDScript on top of the core API. See the individual
-:doc:`API class pages </classes/class_hegoapi>` for details.
+:doc:`API class pages </classes/class_houdiniengine>` for details.
 
 Overview Video
 --------------

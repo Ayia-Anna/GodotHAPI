@@ -15,11 +15,11 @@ GodotHAPI 兼采 SideFX 官方 [Houdini Engine for Unity](https://www.sidefx.com
 | **1** | [快速开始、会话与坐标系](getting-started.md) | 安装配置、`HFS` 路径、Named Pipe / TCP / Shared Memory 会话、一键 SessionSync、保存/加载 `.hip`、Godot ↔ Houdini 坐标系天然对齐 |
 | **2** | [资产加载、Cook 生命周期与参数系统](assets-and-parameters.md) | `.hda`/`.otl`、Expanded HDA 目录、内存加载（防 Windows 锁文件）、`.bgeo`、生命周期信号、25+ Godot 原生参数控件、A/B 快照、Seed 随机、`AnimationPlayer` 驱动 |
 | **3** | [输入系统与可插拔输入适配器](inputs.md) | HDA 直连、Mesh/CSG、原生三次 Bezier `Path3D`、`MultiMesh`、`GridMap`、`NavigationRegion3D`、`TileMapLayer`、`Polygon2D`、`Path2D`、`Area3D`、`Terrain3D`、增量输入哈希 |
-| **4** | [输出系统：网格、碰撞、实例化与数据资产](outputs-meshes-instancing.md) | C++ 零装箱传输、Vertex 接缝拆点、增量 Diff、自动 LOD / Lightmap UV2 / 遮挡剔除体、碰撞组与 `Area3D` Trigger、`MultiMesh` `custom_data`、Part Instancer、Socket、`HEGoDataTable` 与强类型 `.gd` 生成 |
+| **4** | [输出系统：网格、碰撞、实例化与数据资产](outputs-meshes-instancing.md) | C++ 零装箱传输、Vertex 接缝拆点、增量 Diff、自动 LOD / Lightmap UV2 / 遮挡剔除体、碰撞组与 `Area3D` Trigger、`MultiMesh` `custom_data`、Part Instancer、Socket、`HoudiniDataTable` 与强类型 `.gd` 生成 |
 | **5** | [材质、自定义 Godot `.gdshader` 与 Copernicus (COPs)](materials-shaders-cops.md) | 自动 PBR（Principled / OpenGL / Copernicus MaterialX）、**适配你自己的 `.gdshader` / `ShaderMaterial`** 详解、COPs 双向纹理通道 |
-| **6** | [同步、烘焙、3D 视口手柄与工具架](sync-baking-handles-shelf.md) | `HEGoNodeSync`、`HEGoGeoSync`、视口相机同步、Houdini 节点 Cook 剖析器、`HEGoBaker`、`HEGoVariantBaker` 批量变体与 `MeshLibrary` 打包、3D Gizmo 手柄（Ghost 预览/旋转/缩放/曲线）、带预设 Shelf Tools |
-| **7** | [属性与分组速查手册](attributes-and-groups.md) | 全部 `hego_*` 属性、Primitive 碰撞/遮挡组与 Unity/Unreal 迁移对照一页查全 |
-| **8** | [脚本 API、自定义扩展与常见问题排查](scripting-and-extending.md) | 异步 `HEGoTask` 编程、`HEGoAssetAgent`、零装箱 `get_attribute_packed()`、7 大可插拔扩展缝开发指南与排错手册 |
+| **6** | [同步、烘焙、3D 视口手柄与工具架](sync-baking-handles-shelf.md) | `HoudiniNodeSync`、`HoudiniGeoSync`、视口相机同步、Houdini 节点 Cook 剖析器、`HoudiniBaker`、`HoudiniVariantBaker` 批量变体与 `MeshLibrary` 打包、3D Gizmo 手柄（Ghost 预览/旋转/缩放/曲线）、带预设 Shelf Tools |
+| **7** | [属性与分组速查手册](attributes-and-groups.md) | 全部 `godot_*` 属性、Primitive 碰撞/遮挡组与 Unity/Unreal 迁移对照一页查全 |
+| **8** | [脚本 API、自定义扩展与常见问题排查](scripting-and-extending.md) | 异步 `HoudiniTask` 编程、`HoudiniAssetAgent`、零装箱 `get_attribute_packed()`、7 大可插拔扩展缝开发指南与排错手册 |
 
 ---
 
@@ -27,16 +27,16 @@ GodotHAPI 兼采 SideFX 官方 [Houdini Engine for Unity](https://www.sidefx.com
 
 | Houdini Engine for Unity | Houdini Engine for Unreal | GodotHAPI (Godot 4.8+) |
 | :--- | :--- | :--- |
-| `HEU_HoudiniAssetRoot` | `AHoudiniAssetActor` / `UHoudiniCookable` | `HEGoNode3D` + `HEGoAssetAgent` |
-| `HEU_NodeSync` / `HEU_GeoSync` | `UHoudiniNodeSyncComponent` | `HEGoNodeSync` / `HEGoGeoSync`（`HEGoSyncNode3D`） |
-| Bake to Prefab / GameObject | Bake to Blueprint / Actors / StaticMesh | `HEGoBaker`（场景节点 / `.tscn` `PackedScene` / 资源）+ `HEGoVariantBaker`（`MeshLibrary`） |
-| `HEU_InputInterface*` | `UHoudiniInput` | `HEGoInputNodes` 可插拔输入注册表 |
-| `Material` 自动生成 | `MaterialInstance` 覆写 | `HEGoPBRMaterialResolver` + `HEGoCustomShaderResolver`（原生 `.gdshader`） |
-| `HEU_OutputAttributesStore` | `unreal_uproperty_*` | `HEGoOutputPostProcessor`（`hego_meta_*`、`hego_groups`、`hego_script`、`hego_collision_layer/mask`） |
-| `HEU_ShelfTools` | `HoudiniTools` 面板 | `HEGoShelfToolsModule`（带参数预设的 JSON 工具架） |
+| `HEU_HoudiniAssetRoot` | `AHoudiniAssetActor` / `UHoudiniCookable` | `HoudiniNode3D` + `HoudiniAssetAgent` |
+| `HEU_NodeSync` / `HEU_GeoSync` | `UHoudiniNodeSyncComponent` | `HoudiniNodeSync` / `HoudiniGeoSync`（`HoudiniSyncNode3D`） |
+| Bake to Prefab / GameObject | Bake to Blueprint / Actors / StaticMesh | `HoudiniBaker`（场景节点 / `.tscn` `PackedScene` / 资源）+ `HoudiniVariantBaker`（`MeshLibrary`） |
+| `HEU_InputInterface*` | `UHoudiniInput` | `HoudiniInputNodes` 可插拔输入注册表 |
+| `Material` 自动生成 | `MaterialInstance` 覆写 | `HoudiniPBRMaterialResolver` + `HoudiniCustomShaderResolver`（原生 `.gdshader`） |
+| `HEU_OutputAttributesStore` | `unreal_uproperty_*` | `HoudiniOutputPostProcessor`（`godot_meta_*`、`godot_groups`、`godot_script`、`godot_collision_layer/mask`） |
+| `HEU_ShelfTools` | `HoudiniTools` 面板 | `HoudiniShelfToolsModule`（带参数预设的 JSON 工具架） |
 | Unity `Terrain` | Unreal `Landscape` | `Terrain3D` 高度场与植被实例化桥接 |
 | Unity `Tilemap` | — | `TileMapLayer`（2D 瓦片）+ `GridMap`（3D 体素格） |
-| — | Unreal `DataTable` / `DataAsset` | `HEGoDataTable`（`.tres` / JSON / CSV）+ 强类型 `.gd` `Resource` 代码生成 |
+| — | Unreal `DataTable` / `DataAsset` | `HoudiniDataTable`（`.tres` / JSON / CSV）+ 强类型 `.gd` `Resource` 代码生成 |
 
 ---
 

@@ -1,6 +1,6 @@
 # HAPI binding generator
 
-HEGo doesn't link against HAPI directly - it loads `libHAPIL` at runtime and resolves every
+GodotHAPI doesn't link against HAPI directly - it loads `libHAPIL` at runtime and resolves every
 entry point by name. `generate_houdini_api.py` writes the boilerplate for that: it parses the
 HAPI headers of a Houdini install and generates `src/hapi/houdini_api.h` and
 `src/hapi/houdini_api.cpp` in place.

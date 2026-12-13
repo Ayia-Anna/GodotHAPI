@@ -1,5 +1,5 @@
 #include "hapi/houdini_api.h"
-#include "hego_session_manager.h"
+#include "houdini_session_manager.h"
 #include "util/geo/geo_cache.h"
 
 #include <godot_cpp/classes/resource.hpp>
@@ -8,17 +8,17 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
 namespace Geo
 {
 godot::Dictionary fetch_surfaces(
-		HEGoSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook = true);
+		HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, godot::Ref<godot::Resource> fetch_surfaces_config, bool auto_cook = true);
 
 // Everything a surface build needs from Houdini for a specific mesh part.
-bool prepare_surface_data_for_part(HEGo::Util::Geo::GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs,
+bool prepare_surface_data_for_part(GodotHAPI::Util::Geo::GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs,
 		godot::Array &out_prims, godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs);
 
 // Everything a surface build needs from Houdini for the display mesh part: the
@@ -26,7 +26,7 @@ bool prepare_surface_data_for_part(HEGo::Util::Geo::GeoCache &cache, const HAPI_
 // and the point attributes.
 // point_attribs names which of N, Cd, uv, uv2 and tangents to include; P is always
 // read. Returns false when the geo has no mesh part with faces.
-bool prepare_surface_data(HEGo::Util::Geo::GeoCache &cache, const godot::PackedStringArray &point_attribs, HAPI_PartInfo &out_part, godot::Array &out_prims,
+bool prepare_surface_data(GodotHAPI::Util::Geo::GeoCache &cache, const godot::PackedStringArray &point_attribs, HAPI_PartInfo &out_part, godot::Array &out_prims,
 		godot::Array &out_vertex_point_indices, godot::Dictionary &out_point_attrs);
 
 // Compacts point_attrs down to the points id_arr's primitives use, and returns the
@@ -37,4 +37,4 @@ void modify_base_entries(
 		godot::Dictionary &nested_dict, const godot::Array &vertex_point_indices, const godot::Dictionary &point_attrs, const godot::Array &filtered_prims);
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

@@ -1,7 +1,7 @@
 Terrain3D Output
 ================
 
-HEGo supports two different Terrain3D output modes: terrain generation and instancing on terrain.
+GodotHAPI supports two different Terrain3D output modes: terrain generation and instancing on terrain.
 You can use either mode independently or together in the same HDA.
 
 If you are new to Terrain3D, read
@@ -19,15 +19,15 @@ Required Setup
 
 - Terrain3D addon must be installed
 - Height layer must exist
-- Height layer attribute ``hegot3d_spawn_terrain`` must be 1
-- Height layer attribute ``hegot3d_data_directory`` must be a non-empty path
+- Height layer attribute ``godot_t3d_spawn_terrain`` must be 1
+- Height layer attribute ``godot_t3d_data_directory`` must be a non-empty path
 
 The smallest thing that works, in a primitive wrangle on the ``height`` volume:
 
 .. code-block:: c
 
-   i@hegot3d_spawn_terrain = 1;
-   s@hegot3d_data_directory = "res://terrain_data";
+   i@godot_t3d_spawn_terrain = 1;
+   s@godot_t3d_data_directory = "res://terrain_data";
 
 Everything below is optional refinement on top of that.
 
@@ -42,19 +42,19 @@ Height Layer Attributes
      - Attribute Type
      - Attribute Owner
      - Description
-   * - ``hegot3d_spawn_terrain``
+   * - ``godot_t3d_spawn_terrain``
      - Int
      - Prim (height layer)
      - Required trigger. 1 enables Terrain3D generation
-   * - ``hegot3d_data_directory``
+   * - ``godot_t3d_data_directory``
      - String
      - Prim (height layer)
      - Required Terrain3D data directory. *NOTE: OUTPUT WILL OVERWRITE EXISTING DATA*
-   * - ``hegot3d_node_path``
+   * - ``godot_t3d_node_path``
      - String
      - Prim (height layer)
      - Optional node path. Default is ``Terrain3D``
-   * - ``hegot3d_region_size``
+   * - ``godot_t3d_region_size``
      - Int
      - Prim (height layer)
      - Optional region size. Must be power-of-two between 64 and 2048. Default is 256
@@ -70,15 +70,15 @@ Optional layers that control terrain behavior:
 
    * - Layer Name
      - Description
-   * - ``hegot3d_region_map``
+   * - ``godot_t3d_region_map``
      - Optional region mask. Regions with values < .5 will be skipped when creating Terrain3D regions
-   * - ``hegot3d_hole``
+   * - ``godot_t3d_hole``
      - Optional hole mask used when building Terrain3D control map bits
 
 Texture Paint Layers
 ~~~~~~~~~~~~~~~~~~~~
 
-Create layers named ``hegot3d_texture_layer_X`` where X is slot 0–31.
+Create layers named ``godot_t3d_texture_layer_X`` where X is slot 0–31.
 See the `Terrain3D documentation on texture assets <https://terrain3d.readthedocs.io/en/stable/api/class_terrain3dtextureasset.html#class-terrain3dtextureasset>`_
 for details.
 
@@ -93,52 +93,52 @@ Each texture layer can contain the following attributes:
      - Attribute Owner
      - Required
      - Description
-   * - ``hegot3d_albedo_texture``
+   * - ``godot_t3d_albedo_texture``
      - String
      - Prim (texture layer)
      - Yes
      - Path to the albedo texture resource used for this Terrain3D texture slot
-   * - ``hegot3d_normal_texture``
+   * - ``godot_t3d_normal_texture``
      - String
      - Prim (texture layer)
      - Yes
      - Path to the normal texture resource used for this Terrain3D texture slot
-   * - ``hegot3d_ao_strength``
+   * - ``godot_t3d_ao_strength``
      - Float
      - Prim (texture layer)
      - No
      - AO strength value passed to the Terrain3D texture asset
-   * - ``hegot3d_detiling_rotation``
+   * - ``godot_t3d_detiling_rotation``
      - Float
      - Prim (texture layer)
      - No
      - Detiling rotation value passed to the Terrain3D texture asset
-   * - ``hegot3d_detiling_shift``
+   * - ``godot_t3d_detiling_shift``
      - Float
      - Prim (texture layer)
      - No
      - Detiling shift value passed to the Terrain3D texture asset
-   * - ``hegot3d_id``
+   * - ``godot_t3d_id``
      - Int
      - Prim (texture layer)
      - No
      - Texture id value passed to the Terrain3D texture asset
-   * - ``hegot3d_name``
+   * - ``godot_t3d_name``
      - String
      - Prim (texture layer)
      - No
      - Display name value passed to the Terrain3D texture asset
-   * - ``hegot3d_normal_depth``
+   * - ``godot_t3d_normal_depth``
      - Float
      - Prim (texture layer)
      - No
      - Normal depth value passed to the Terrain3D texture asset
-   * - ``hegot3d_roughness``
+   * - ``godot_t3d_roughness``
      - Float
      - Prim (texture layer)
      - No
      - Roughness value passed to the Terrain3D texture asset
-   * - ``hegot3d_uv_scale``
+   * - ``godot_t3d_uv_scale``
      - Float
      - Prim (texture layer)
      - No
@@ -162,13 +162,13 @@ Optional layers for storing color and roughness data:
 
    * - Layer Name
      - Description
-   * - ``hegot3d_color_map_r``
+   * - ``godot_t3d_color_map_r``
      - Red channel
-   * - ``hegot3d_color_map_g``
+   * - ``godot_t3d_color_map_g``
      - Green channel
-   * - ``hegot3d_color_map_b``
+   * - ``godot_t3d_color_map_b``
      - Blue channel
-   * - ``hegot3d_color_map_roughness``
+   * - ``godot_t3d_color_map_roughness``
      - Roughness channel (alpha)
 
 Terrain Instancing
@@ -189,15 +189,15 @@ Required Point Attributes
      - Attribute Type
      - Attribute Owner
      - Description
-   * - ``hegot3d_use_terrain3d_instancer``
+   * - ``godot_t3d_use_terrain3d_instancer``
      - Int
      - Point
      - Required trigger. Set to 1
-   * - ``hegot3d_terrain3d_node_path``
+   * - ``godot_t3d_terrain3d_node_path``
      - String
      - Point
-     - Required. Target Terrain3D node path. Can be relative to the HEGoNode3D or to the scene
-   * - ``hegot3d_scene_resource_path``
+     - Required. Target Terrain3D node path. Can be relative to the HoudiniNode3D or to the scene
+   * - ``godot_t3d_scene_resource_path``
      - String
      - Point
      - Required. PackedScene path to instance
@@ -252,31 +252,31 @@ for details on each setting.
 
    * - Attribute Name
      - Description
-   * - ``hegot3d_lod0_range``
+   * - ``godot_t3d_lod0_range``
      - LOD 0 distance range
-   * - ``hegot3d_lod1_range``
+   * - ``godot_t3d_lod1_range``
      - LOD 1 distance range
-   * - ``hegot3d_lod2_range``
+   * - ``godot_t3d_lod2_range``
      - LOD 2 distance range
-   * - ``hegot3d_lod3_range``
+   * - ``godot_t3d_lod3_range``
      - LOD 3 distance range
-   * - ``hegot3d_lod4_range``
+   * - ``godot_t3d_lod4_range``
      - LOD 4 distance range
-   * - ``hegot3d_lod5_range``
+   * - ``godot_t3d_lod5_range``
      - LOD 5 distance range
-   * - ``hegot3d_lod6_range``
+   * - ``godot_t3d_lod6_range``
      - LOD 6 distance range
-   * - ``hegot3d_lod7_range``
+   * - ``godot_t3d_lod7_range``
      - LOD 7 distance range
-   * - ``hegot3d_lod8_range``
+   * - ``godot_t3d_lod8_range``
      - LOD 8 distance range
-   * - ``hegot3d_lod9_range``
+   * - ``godot_t3d_lod9_range``
      - LOD 9 distance range
-   * - ``hegot3d_shadow_impostor``
+   * - ``godot_t3d_shadow_impostor``
      - Shadow impostor behavior
-   * - ``hegot3d_last_lod``
+   * - ``godot_t3d_last_lod``
      - Last visible LOD
-   * - ``hegot3d_last_shadow_lod``
+   * - ``godot_t3d_last_shadow_lod``
      - Last shadow LOD
-   * - ``hegot3d_fade_margin``
+   * - ``godot_t3d_fade_margin``
      - LOD fade margin

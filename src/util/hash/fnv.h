@@ -1,5 +1,5 @@
-#ifndef HEGO_UTIL_HASH_FNV_H
-#define HEGO_UTIL_HASH_FNV_H
+#ifndef GODOT_HAPI_UTIL_HASH_FNV_H
+#define GODOT_HAPI_UTIL_HASH_FNV_H
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,7 @@
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
-namespace HEGo::Util::Hash
+namespace GodotHAPI::Util::Hash
 {
 
 constexpr uint64_t FNV_OFFSET = 14695981039346656037ULL;
@@ -226,6 +226,6 @@ inline uint64_t hash_array(const godot::Array &arr, uint64_t hash)
 	return hash;
 }
 
-} // namespace HEGo::Util::Hash
+} // namespace GodotHAPI::Util::Hash
 
-#endif // HEGO_UTIL_HASH_FNV_H
+#endif // GODOT_HAPI_UTIL_HASH_FNV_H

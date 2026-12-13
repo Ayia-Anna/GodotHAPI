@@ -1,8 +1,8 @@
 Supported HDA Parameter Types
 =============================
 
-This page documents what parameter types are currently supported by the HEGo bottom panel
-for ``HEGoNode3D`` HDAs.
+This page documents what parameter types are currently supported by the GodotHAPI bottom panel
+for ``HoudiniNode3D`` HDAs.
 
 The following parameter families are supported in the bottom panel:
 

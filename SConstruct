@@ -34,7 +34,7 @@ HB = os.path.join(HFS, "bin")
 # SCons keeps a single .sconsign.dblite for the whole build, and the Linux and Windows
 # builds of this repo share the directory. Alternating them invalidated each other's
 # godot-cpp entries: a rebuild with nothing changed recompiled every one of godot-cpp's
-# ~970 sources while correctly skipping all of HEGo's. Two consecutive builds of the same
+# ~970 sources while correctly skipping all of GodotHAPI's. Two consecutive builds of the same
 # platform were already incremental, which is what narrows it to the sharing.
 #
 # Must be set before godot-cpp's SConstruct runs, since that is where its targets are
@@ -43,11 +43,11 @@ HB = os.path.join(HFS, "bin")
 # ───────────────────────────────────────────────
 _host_platform = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}.get(sys_name, sys_name.lower())
 _target_platform = ARGUMENTS.get("platform", ARGUMENTS.get("p", _host_platform))
-# HEGo ships Linux x86_64 and Windows x86_64 only. macOS is not supported: there is no
-# macOS build, no macOS library in hego.gdextension and no macOS package.
+# GodotHAPI ships Linux x86_64 and Windows x86_64 only. macOS is not supported: there is no
+# macOS build, no macOS library in godot_hapi.gdextension and no macOS package.
 if _target_platform not in ("linux", "windows"):
     raise RuntimeError(
-        f"HEGo builds for Linux and Windows only, got platform={_target_platform!r}. "
+        f"GodotHAPI builds for Linux and Windows only, got platform={_target_platform!r}. "
         "macOS is not supported."
     )
 SConsignFile(f".sconsign-{_target_platform}.dblite")
@@ -108,7 +108,7 @@ houdini_include = os.path.join(HFS, "toolkit", "include")
 env.Append(CPPPATH=[houdini_include])
 
 if env["platform"] == "windows":
-    # Ensure Windows DLL names stay as hego.*.dll even when cross-compiling from Linux.
+    # Ensure Windows DLL names stay as godot_hapi.*.dll even when cross-compiling from Linux.
     env["SHLIBPREFIX"] = ""
     env["IMPLIBPREFIX"] = ""
 
@@ -167,14 +167,14 @@ VariantDir(build_dir, src_dir, duplicate=0)
 cpp_sources = (
     Glob(f"{build_dir}/*.cpp") +
     Glob(f"{build_dir}/hapi/*.cpp") +
-    Glob(f"{build_dir}/hego_nodes/*.cpp") +
+    Glob(f"{build_dir}/houdini_nodes/*.cpp") +
     Glob(f"{build_dir}/util/**/*.cpp") +
     Glob(f"{build_dir}/util/*.cpp")
 )
 
 # Include class reference docs in editor/debug builds so they are available from the extension binary.
 if env["target"] in ["editor", "template_debug"]:
-    doc_xml = Glob("demo/addons/hego/doc_classes/*.xml")
+    doc_xml = Glob("demo/addons/godot_hapi/doc_classes/*.xml")
     if doc_xml:
         doc_data = env.GodotCPPDocData(f"{build_dir}/gen/doc_data.gen.cpp", source=doc_xml)
         cpp_sources.append(doc_data)
@@ -185,7 +185,7 @@ env.Append(CPPPATH=[src_dir])
 # Output library
 # ───────────────────────────────────────────────
 library = env.SharedLibrary(
-    f"demo/addons/hego/bin/hego{env['suffix']}{env['SHLIBSUFFIX']}",
+    f"demo/addons/godot_hapi/bin/godot_hapi{env['suffix']}{env['SHLIBSUFFIX']}",
     source=cpp_sources,
 )
 

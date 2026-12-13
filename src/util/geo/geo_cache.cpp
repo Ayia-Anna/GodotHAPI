@@ -2,12 +2,12 @@
 
 #include "util/attrib/fetch_attribs.h"
 #include "util/geo/part_selection.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 
 #include <mutex>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -21,7 +21,7 @@ std::map<HAPI_NodeId, std::shared_ptr<GeoCache>> registry;
 /// Total cook count of a node and everything under it. Any cook bumps it, which is
 /// what tells a cache it is stale. Returns -1 when it cannot be read, which keeps
 /// caches from being reused on a session that is going wrong.
-int read_cook_count(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+int read_cook_count(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	int count = -1;
 	if (HoudiniApi::GetTotalCookCount(session_mgr->get_session(), node_id, HAPI_NODETYPE_ANY, HAPI_NODEFLAGS_ANY, true, &count) != HAPI_RESULT_SUCCESS)
@@ -49,7 +49,7 @@ const char *owner_name(HAPI_AttributeOwner owner)
 }
 } // namespace
 
-std::shared_ptr<GeoCache> GeoCache::acquire(HEGoSessionManager *session_mgr, HAPI_NodeId node_id, bool auto_cook)
+std::shared_ptr<GeoCache> GeoCache::acquire(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id, bool auto_cook)
 {
 	if (session_mgr == nullptr || node_id < 0)
 	{
@@ -63,7 +63,7 @@ std::shared_ptr<GeoCache> GeoCache::acquire(HEGoSessionManager *session_mgr, HAP
 		auto existing = registry.find(node_id);
 		if (existing != registry.end() && cook_count >= 0 && existing->second->my_cook_count == cook_count)
 		{
-			HEGO_LOG_TRACE(HEGo::Util::Log::Category::OUTPUT,
+			GHAPI_LOG_TRACE(GodotHAPI::Util::Log::Category::OUTPUT,
 					godot::String("Reusing cached geo for node ") + godot::String::num_int64(static_cast<int64_t>(node_id)) + " (" +
 							godot::String::num_int64(existing->second->hits()) + " attribute reads served from cache, " +
 							godot::String::num_int64(existing->second->misses()) + " fetched)");
@@ -85,13 +85,13 @@ std::shared_ptr<GeoCache> GeoCache::acquire(HEGoSessionManager *session_mgr, HAP
 		HAPI_PartInfo part;
 		if (HoudiniApi::GetPartInfo(session_mgr->get_session(), cache->my_geo_info.nodeId, part_index, &part) != HAPI_RESULT_SUCCESS)
 		{
-			HEGo::Util::Log::warning(
-					HEGo::Util::Log::Category::OUTPUT, "Failed to read part info at index " + godot::String::num_int64(static_cast<int64_t>(part_index)));
+			GodotHAPI::Util::Log::warning(
+					GodotHAPI::Util::Log::Category::OUTPUT, "Failed to read part info at index " + godot::String::num_int64(static_cast<int64_t>(part_index)));
 			continue;
 		}
 		cache->my_parts.push_back(part);
 
-		HEGO_LOG_DEBUG(HEGo::Util::Log::Category::OUTPUT,
+		GODOT_HAPI_LOG_DEBUG(GodotHAPI::Util::Log::Category::OUTPUT,
 				godot::String("part[") + godot::String::num_int64(static_cast<int64_t>(part_index)) +
 						"] type=" + godot::String::num_int64(static_cast<int64_t>(part.type)) + " id=" + godot::String::num_int64(static_cast<int64_t>(part.id)) +
 						" points=" + godot::String::num_int64(static_cast<int64_t>(part.pointCount)) +
@@ -108,7 +108,7 @@ std::shared_ptr<GeoCache> GeoCache::acquire(HEGoSessionManager *session_mgr, HAP
 		registry[node_id] = cache;
 	}
 
-	HEGO_LOG_DEBUG(HEGo::Util::Log::Category::OUTPUT,
+	GODOT_HAPI_LOG_DEBUG(GodotHAPI::Util::Log::Category::OUTPUT,
 			godot::String("Cached geo for node ") + godot::String::num_int64(static_cast<int64_t>(node_id)) + ": " +
 					godot::String::num_int64(static_cast<int64_t>(cache->my_parts.size())) + " part(s), cook count " +
 					godot::String::num_int64(static_cast<int64_t>(cache->my_cook_count)));
@@ -196,24 +196,24 @@ godot::Array GeoCache::attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner 
 	godot::Array values;
 	if (packed_it != my_packed_attributes.end())
 	{
-		values = HEGo::Util::Attribs::unpack_variant_to_array(packed_it->second);
+		values = GodotHAPI::Util::Attribs::unpack_variant_to_array(packed_it->second);
 	}
 	else
 	{
-		godot::Variant packed = HEGo::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+		godot::Variant packed = GodotHAPI::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
 		if (packed.get_type() != godot::Variant::NIL)
 		{
 			my_packed_attributes[key] = packed;
-			values = HEGo::Util::Attribs::unpack_variant_to_array(packed);
+			values = GodotHAPI::Util::Attribs::unpack_variant_to_array(packed);
 		}
 		else
 		{
-			values = HEGo::Util::Attribs::fetch_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+			values = GodotHAPI::Util::Attribs::fetch_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
 		}
 	}
 	my_attributes[key] = values;
 
-	HEGO_LOG_TRACE(HEGo::Util::Log::Category::ATTRIB,
+	GHAPI_LOG_TRACE(GodotHAPI::Util::Log::Category::ATTRIB,
 			godot::String("Fetched ") + owner_name(owner) + " attribute '" + name + "' (" + godot::String::num_int64(static_cast<int64_t>(values.size())) +
 					" values)");
 
@@ -233,7 +233,7 @@ godot::Variant GeoCache::attribute_packed(const HAPI_PartInfo &part, HAPI_Attrib
 	}
 
 	my_misses++;
-	godot::Variant packed = HEGo::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+	godot::Variant packed = GodotHAPI::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
 	my_packed_attributes[key] = packed;
 	return packed;
 }
@@ -267,7 +267,7 @@ godot::Array GeoCache::cached_attribute(const HAPI_PartInfo &part, HAPI_Attribut
 		// Array is shared by reference. Keep callers from editing the cache.
 		return cached->second.duplicate();
 	}
-	HEGo::Util::Log::warning(HEGo::Util::Log::Category::ATTRIB,
+	GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::ATTRIB,
 			godot::String("Attribute '") + name + "' was not loaded. Await load_attributes() before reading it.");
 	return godot::Array();
 }
@@ -281,7 +281,7 @@ godot::Array GeoCache::cached_attribute_readonly(const HAPI_PartInfo &part, HAPI
 		my_hits++;
 		return cached->second;
 	}
-	HEGo::Util::Log::warning(HEGo::Util::Log::Category::ATTRIB,
+	GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::ATTRIB,
 			godot::String("Attribute '") + name + "' was not loaded. Await load_attributes() before reading it.");
 	return godot::Array();
 }
@@ -332,11 +332,11 @@ godot::PackedStringArray GeoCache::attribute_names(const HAPI_PartInfo &part, HA
 		std::vector<HAPI_StringHandle> handles(count);
 		if (HoudiniApi::GetAttributeNames(my_session_mgr->get_session(), my_geo_info.nodeId, part.id, owner, handles.data(), count) == HAPI_RESULT_SUCCESS)
 		{
-			names = HEGo::Util::Hapi::get_strings_batch_packed(my_session_mgr->get_session(), handles.data(), count);
+			names = GodotHAPI::Util::Hapi::get_strings_batch_packed(my_session_mgr->get_session(), handles.data(), count);
 		}
 		else
 		{
-			HEGo::Util::Log::warning(HEGo::Util::Log::Category::ATTRIB, godot::String("Failed to list ") + owner_name(owner) + " attributes.");
+			GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::ATTRIB, godot::String("Failed to list ") + owner_name(owner) + " attributes.");
 		}
 	}
 
@@ -346,4 +346,4 @@ godot::PackedStringArray GeoCache::attribute_names(const HAPI_PartInfo &part, HA
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

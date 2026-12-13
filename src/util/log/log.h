@@ -7,7 +7,7 @@
 
 #include <string>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
@@ -22,13 +22,13 @@ namespace Log
 enum Level
 {
 	LEVEL_TRACE = 0, ///< Per-element detail. Off unless the store level is lowered.
-	LEVEL_DEBUG = 1, ///< What HEGo is doing during a cook. Panel only by default.
+	LEVEL_DEBUG = 1, ///< What GodotHAPI is doing during a cook. Panel only by default.
 	LEVEL_INFO = 2, ///< Milestones a user cares about: session started, cook finished.
 	LEVEL_WARNING = 3, ///< Something was skipped or guessed, the operation continues.
 	LEVEL_ERROR = 4, ///< The operation failed.
 };
 
-/// Categories used across HEGo, so the panel can filter by subsystem.
+/// Categories used across GodotHAPI, so the panel can filter by subsystem.
 /// Free-form strings are allowed; these are the ones the code uses.
 namespace Category
 {
@@ -44,7 +44,7 @@ constexpr const char *PLATFORM = "platform";
 } // namespace Category
 
 /// Whether anything would keep an entry of this level. Cheap enough to guard
-/// string building with, which is what the HEGO_LOG_* macros do.
+/// string building with, which is what the GODOT_HAPI_LOG_* macros do.
 bool is_enabled(Level level);
 
 /// Records one entry. Safe to call from any thread: worker threads only append to
@@ -73,31 +73,31 @@ void line();
 /// by the editor plugin so worker thread entries surface promptly.
 void flush_to_output();
 
-/// The in-memory log, exposed to GDScript as `HEGoLog`.
+/// The in-memory log, exposed to GDScript as `HoudiniLog`.
 ///
 /// GDScript logs through the same functions the C++ side uses, so the session
 /// panel, the Godot output and the log file all see one stream:
 /// [codeblock]
-/// HEGoLog.get_singleton().info("cook", "Cooking %s" % asset_name)
+/// HoudiniLog.get_singleton().info("cook", "Cooking %s" % asset_name)
 /// [/codeblock]
-class HEGoLog : public godot::Object
+class HoudiniLog : public godot::Object
 {
-	GDCLASS(HEGoLog, godot::Object)
+	GDCLASS(HoudiniLog, godot::Object)
 
 private:
-	static HEGoLog *singleton;
+	static HoudiniLog *singleton;
 
 protected:
 	static void _bind_methods();
 
 public:
-	HEGoLog();
-	~HEGoLog();
+	HoudiniLog();
+	~HoudiniLog();
 
-	static HEGoLog *get_singleton();
+	static HoudiniLog *get_singleton();
 
 	/// Reads the project settings and (re)opens the log file. Call after changing
-	/// any hego/logging/* setting.
+	/// any godot_hapi/logging/* setting.
 	void configure();
 
 	// Logging, for GDScript.
@@ -128,7 +128,7 @@ public:
 	/// Drains pending entries to the Godot output and the log file. Main thread only.
 	void flush();
 
-	// Configuration, mirroring the hego/logging/* project settings.
+	// Configuration, mirroring the godot_hapi/logging/* project settings.
 	void set_store_level(int level);
 	int get_store_level() const;
 	void set_output_level(int level);
@@ -144,24 +144,24 @@ public:
 
 } // namespace Log
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI
 
-VARIANT_ENUM_CAST(HEGo::Util::Log::Level);
+VARIANT_ENUM_CAST(GodotHAPI::Util::Log::Level);
 
 /// Guarded logging: the message expression is only built when something would keep
 /// it. Use these on paths that run per element or per attribute.
-#define HEGO_LOG_TRACE(category, message_expr)                                                                                                                 \
+#define GHAPI_LOG_TRACE(category, message_expr)                                                                                                                 \
 	do                                                                                                                                                         \
 	{                                                                                                                                                          \
-		if (HEGo::Util::Log::is_enabled(HEGo::Util::Log::LEVEL_TRACE))                                                                                          \
-			HEGo::Util::Log::trace(category, message_expr);                                                                                                     \
+		if (GodotHAPI::Util::Log::is_enabled(GodotHAPI::Util::Log::LEVEL_TRACE))                                                                                          \
+			GodotHAPI::Util::Log::trace(category, message_expr);                                                                                                     \
 	} while (0)
 
-#define HEGO_LOG_DEBUG(category, message_expr)                                                                                                                 \
+#define GODOT_HAPI_LOG_DEBUG(category, message_expr)                                                                                                                 \
 	do                                                                                                                                                         \
 	{                                                                                                                                                          \
-		if (HEGo::Util::Log::is_enabled(HEGo::Util::Log::LEVEL_DEBUG))                                                                                          \
-			HEGo::Util::Log::debug(category, message_expr);                                                                                                     \
+		if (GodotHAPI::Util::Log::is_enabled(GodotHAPI::Util::Log::LEVEL_DEBUG))                                                                                          \
+			GodotHAPI::Util::Log::debug(category, message_expr);                                                                                                     \
 	} while (0)
 
 #endif // LOG_H

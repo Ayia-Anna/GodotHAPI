@@ -1,14 +1,14 @@
 The Asset Agent
 ===============
 
-:ref:`HEGoAssetAgent<class_HEGoAssetAgent>` holds the Houdini-side objects belonging to one
+:ref:`HoudiniAssetAgent<class_HoudiniAssetAgent>` holds the Houdini-side objects belonging to one
 Godot node and does the fiddly parts of driving them. One per node, constructed with the
 node itself::
 
-    var agent := HEGoAssetAgent.new(self)
+    var agent := HoudiniAssetAgent.new(self)
 
 It is optional. Every method below is a short sequence of ordinary
-:ref:`HEGoAssetNode<class_HEGoAssetNode>` calls, and each is written out here as the code you
+:ref:`HoudiniAssetNode<class_HoudiniAssetNode>` calls, and each is written out here as the code you
 would write instead. Two of those sequences are easy to get silently wrong, which is the
 honest reason the agent exists; the rest are just repetitive.
 
@@ -18,7 +18,7 @@ What it holds, and why that matters
 The part you cannot skip by not using an agent is the *keeping*. Three things have to survive
 from one cook to the next:
 
-- **The asset nodes**, keyed by label. A :ref:`HEGoAssetNode<class_HEGoAssetNode>` carries
+- **The asset nodes**, keyed by label. A :ref:`HoudiniAssetNode<class_HoudiniAssetNode>` carries
   the Houdini node id, so building a new one each cook abandons the Houdini node along with
   its parameters and makes a second one beside it.
 - **The merge node** behind each HDA input, for the same reason.
@@ -26,7 +26,7 @@ from one cook to the next:
   to Houdini again.
 
 Without an agent these are members of your script. With one they are
-:ref:`agent.assets<class_HEGoAssetAgent_property_assets>` and its private input table. Either
+:ref:`agent.assets<class_HoudiniAssetAgent_property_assets>` and its private input table. Either
 way, a local variable is the wrong place for them.
 
 .. list-table::
@@ -36,10 +36,10 @@ way, a local variable is the wrong place for them.
    * - Method
      - What it does
    * - ``agent.task(task)``
-     - Awaits a :ref:`HEGoTask<class_HEGoTask>` and returns its result, or ``null`` if it
+     - Awaits a :ref:`HoudiniTask<class_HoudiniTask>` and returns its result, or ``null`` if it
        failed
    * - ``agent.asset(operator_name, label := "")``
-     - The :ref:`HEGoAssetNode<class_HEGoAssetNode>` for an operator, created on first use
+     - The :ref:`HoudiniAssetNode<class_HoudiniAssetNode>` for an operator, created on first use
        and reused afterwards
    * - ``agent.instantiate(asset, stashed_parameters := PackedByteArray())``
      - Makes the HDA exist in Houdini, pushes this node's transform, and restores the
@@ -68,20 +68,20 @@ Waits for a task and returns its result, or ``null`` if it failed.
 .. code-block:: gdscript
 
     # Identical, as a static call, with no agent involved:
-    var result = await HEGoNodeUtil.await_task(self, some_task)
+    var result = await HoudiniNodeUtil.await_task(self, some_task)
 
     # Or in full, which is all either of them is:
-    func _wait(task: HEGoTask) -> Variant:
-        while task.get_status() < HEGoTask.COMPLETED:
+    func _wait(task: HoudiniTask) -> Variant:
+        while task.get_status() < HoudiniTask.COMPLETED:
             await get_tree().process_frame
-        if task.get_status() == HEGoTask.FAILED:
+        if task.get_status() == HoudiniTask.FAILED:
             push_error(task.get_error_message())
             return null
         return task.get_result()
 
 ``await agent.task(...) == null`` is **not** a general failure check. A task that legitimately
-did nothing also completes with ``null`` — that is what HEGo returns for work it could skip.
-It *is* a failure check after :ref:`cook()<class_HEGoAssetNode_method_cook>`, because a
+did nothing also completes with ``null`` — that is what GodotHAPI returns for work it could skip.
+It *is* a failure check after :ref:`cook()<class_HoudiniAssetNode_method_cook>`, because a
 successful cook returns ``0`` and a cook Houdini rejects fails its task.
 
 ``agent.asset(operator_name, label)``
@@ -94,17 +94,17 @@ table, so ``"Sop/my_fence"`` is labelled ``my_fence``.
 .. code-block:: gdscript
 
     # By hand: a member, so the Houdini node id survives the cook.
-    var _fence: HEGoAssetNode
+    var _fence: HoudiniAssetNode
 
-    func _asset() -> HEGoAssetNode:
+    func _asset() -> HoudiniAssetNode:
         if _fence == null:
-            _fence = HEGoAssetNode.new()
+            _fence = HoudiniAssetNode.new()
             _fence.op_name = "Sop/my_fence"   # the agent prefixes "Sop/" if you leave it off
         return _fence
 
 The agent does one thing more, which only matters if your node can change its HDA: when a
 label is asked for with a different operator than last time, it calls
-:ref:`reset_node_id()<class_HEGoBaseNode_method_reset_node_id>` before changing ``op_name``.
+:ref:`reset_node_id()<class_HoudiniBaseNode_method_reset_node_id>` before changing ``op_name``.
 Without that the node keeps cooking the old HDA.
 
 ``agent.instantiate(asset, stashed_parameters)``
@@ -157,12 +157,12 @@ combine several Godot nodes:
 .. code-block:: gdscript
 
     # By hand, for HDA input 0:
-    var _merge: HEGoMergeNode
+    var _merge: HoudiniMergeNode
     var _input_nodes: Array = []
 
     func _sync_input_0(paths: Array, settings := {}) -> void:
         if _merge == null:
-            _merge = HEGoMergeNode.new()
+            _merge = HoudiniMergeNode.new()
         await _wait(_merge.instantiate())
 
         # Resizing first drops the input nodes whose source is gone and pads with nulls;
@@ -170,12 +170,12 @@ combine several Godot nodes:
         # re-sending geometry that has not changed.
         _input_nodes.resize(paths.size())
         for i in range(paths.size()):
-            _input_nodes[i] = await HEGoInputNodes.sync(self, _input_nodes[i], paths[i], settings)
+            _input_nodes[i] = await HoudiniInputNodes.sync(self, _input_nodes[i], paths[i], settings)
 
         await _wait(_merge.connect_inputs(_input_nodes))
         await _wait(_fence.connect_input(_merge, 0))
 
-:ref:`HEGoInputNodes.sync()<class_HEGoInputNodes_method_sync>` is what turns a Godot node
+:ref:`HoudiniInputNodes.sync()<class_HoudiniInputNodes_method_sync>` is what turns a Godot node
 into the input node its type needs — ``Path3D`` into a curve input, ``MeshInstance3D`` or
 ``CSGShape3D`` into a mesh input, ``Terrain3D`` into a heightfield input — and it is worth
 calling whether or not you use an agent.
@@ -197,13 +197,13 @@ The other one worth reading closely, for one line of it.
     input_stash = [{"inputs": [str(path)], "settings": {}}]
 
 The paths must be **relative to the edited scene root**, which is the form the panel's Inputs
-pane writes and the form HEGo resolves them in. ``get_path_to(node)`` from your own node
+pane writes and the form GodotHAPI resolves them in. ``get_path_to(node)`` from your own node
 gives a path that resolves in the editor and not at runtime, and nothing reports it.
 
 .. warning::
 
    ``agent.set_input()`` and ``agent.sync_inputs()`` reach the stash **through your node**,
-   using :doc:`hego_get_input_stash() and hego_set_input_stash() <bottom_panel>`. A node that
+   using :doc:`houdini_get_input_stash() and houdini_set_input_stash() <bottom_panel>`. A node that
    does not implement both gets no error: ``set_input()`` discards the row it built,
    ``sync_inputs()`` finds no rows, and the HDA cooks with its inputs unconnected.
 
@@ -219,6 +219,6 @@ gives a path that resolves in the editor and not at runtime, and nothing reports
 
     # By hand:
     var summary = await _wait(_fence.get_output_summary())
-    var context := HEGoOutputContext.create(self, _fence, summary)
+    var context := HoudiniOutputContext.create(self, _fence, summary)
 
 See :doc:`output` for what to do with it.

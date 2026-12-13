@@ -4,7 +4,7 @@
 #include "util/attrib/set_attribs.h"
 #include "util/geo/transform.h"
 #include "util/hash/fnv.h"
-#include "util/hego_util.h"
+#include "util/houdini_util.h"
 #include "util/log/log.h"
 #include "util/node/create_nodes.h"
 
@@ -14,13 +14,13 @@
 #include <godot_cpp/variant/quaternion.hpp>
 #include <vector>
 
-namespace HEGo
+namespace GodotHAPI
 {
 namespace Util
 {
 namespace Geo
 {
-godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+godot::PackedStringArray get_input_names(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
 	godot::PackedStringArray result;
 	// Validate inputs
@@ -56,25 +56,25 @@ godot::PackedStringArray get_input_names(HEGoSessionManager *session_mgr, HAPI_N
 
 	if (!handles.empty())
 	{
-		result = HEGo::Util::Hapi::get_strings_batch_packed(session, handles.data(), static_cast<int>(handles.size()));
+		result = GodotHAPI::Util::Hapi::get_strings_batch_packed(session, handles.data(), static_cast<int>(handles.size()));
 	}
 
 	return result;
 }
 
 HAPI_NodeId create_input_from_mesh_instance_3d(
-		HEGoSessionManager *session_mgr, godot::MeshInstance3D *mesh_instance_3d, HAPI_NodeId node_id, const godot::Array &attributes)
+		HoudiniSessionManager *session_mgr, godot::MeshInstance3D *mesh_instance_3d, HAPI_NodeId node_id, const godot::Array &attributes)
 {
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Creating Input node");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Creating Input node");
 	if (mesh_instance_3d == nullptr)
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::INPUT, "Mesh instance 3D is null, can't send to Houdini!");
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::INPUT, "Mesh instance 3D is null, can't send to Houdini!");
 		return -1;
 	}
 	godot::Ref<godot::Mesh> mesh = mesh_instance_3d->get_mesh();
 	if (mesh.is_null() || !mesh.is_valid())
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::INPUT, "Mesh is null or invalid, can't send to Houdini!");
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::INPUT, "Mesh is null or invalid, can't send to Houdini!");
 		return -1;
 	}
 
@@ -87,18 +87,18 @@ HAPI_NodeId create_input_from_mesh_instance_3d(
 	return node_id;
 }
 
-HAPI_NodeId create_input_from_path_3d(HEGoSessionManager *session_mgr, godot::Path3D *path_3d, HAPI_NodeId node_id, float target_length)
+HAPI_NodeId create_input_from_path_3d(HoudiniSessionManager *session_mgr, godot::Path3D *path_3d, HAPI_NodeId node_id, float target_length)
 {
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Setting input curve");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Setting input curve");
 	if (path_3d == nullptr)
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::INPUT, "Path3D is null, can't send to Houdini!");
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::INPUT, "Path3D is null, can't send to Houdini!");
 		return -1;
 	}
 	godot::Ref<godot::Curve3D> curve3d = path_3d->get_curve();
 	if (curve3d.is_null() || !curve3d.is_valid())
 	{
-		HEGo::Util::Log::warning(HEGo::Util::Log::Category::INPUT, "Curve3D is null or invalid, can't send to Houdini!");
+		GodotHAPI::Util::Log::warning(GodotHAPI::Util::Log::Category::INPUT, "Curve3D is null or invalid, can't send to Houdini!");
 		return -1;
 	}
 
@@ -113,35 +113,35 @@ HAPI_NodeId create_input_from_path_3d(HEGoSessionManager *session_mgr, godot::Pa
 	return node_id;
 }
 
-HAPI_NodeId create_merge_sop(HEGoSessionManager *session_mgr, HAPI_NodeId node_id)
+HAPI_NodeId create_merge_sop(HoudiniSessionManager *session_mgr, HAPI_NodeId node_id)
 {
-	return HEGo::Util::Node::instantiate_hda_from_name(session_mgr, "Sop/merge", node_id);
+	return GodotHAPI::Util::Node::instantiate_hda_from_name(session_mgr, "Sop/merge", node_id);
 }
 
-void connect_node_input(HEGoSessionManager *session_mgr, HAPI_NodeId target_node_id, int input_index, HAPI_NodeId source_node_id, int output_index)
+void connect_node_input(HoudiniSessionManager *session_mgr, HAPI_NodeId target_node_id, int input_index, HAPI_NodeId source_node_id, int output_index)
 {
 	HOUDINI_CHECK_ERROR(HoudiniApi::ConnectNodeInput(session_mgr->get_session(), target_node_id, input_index, source_node_id, output_index));
 }
 
-void disconnect_node_inputs(HEGoSessionManager *session_mgr, HAPI_NodeId target_node_id)
+void disconnect_node_inputs(HoudiniSessionManager *session_mgr, HAPI_NodeId target_node_id)
 {
 	HAPI_NodeInfo node_info = HoudiniApi::NodeInfo_Create();
 	HOUDINI_CHECK_ERROR(HoudiniApi::GetNodeInfo(session_mgr->get_session(), target_node_id, &node_info));
 	for (int i = 0; i < node_info.inputCount; i++)
 	{
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Disconnecting node slot " + godot::String::num(i));
+		GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Disconnecting node slot " + godot::String::num(i));
 		HAPI_NodeId input_id = -1;
 		HOUDINI_CHECK_ERROR(HoudiniApi::QueryNodeInput(session_mgr->get_session(), target_node_id, i, &input_id));
 		if (input_id == -1)
 		{
 			break;
 		}
-		HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "disconnecting node id " + godot::String::num(input_id));
+		GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "disconnecting node id " + godot::String::num(input_id));
 		HOUDINI_CHECK_ERROR(HoudiniApi::DisconnectNodeInput(session_mgr->get_session(), target_node_id, i));
 	}
 }
 
-void connect_to_merge(HEGoSessionManager *session_mgr, HAPI_NodeId merge_node_id, godot::PackedInt32Array sources)
+void connect_to_merge(HoudiniSessionManager *session_mgr, HAPI_NodeId merge_node_id, godot::PackedInt32Array sources)
 {
 	disconnect_node_inputs(session_mgr, merge_node_id);
 	for (int i = 0; i < sources.size(); i++)
@@ -150,7 +150,7 @@ void connect_to_merge(HEGoSessionManager *session_mgr, HAPI_NodeId merge_node_id
 	}
 }
 
-HAPI_NodeId create_input_from_curve3d(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions, HAPI_NodeId node_id)
+HAPI_NodeId create_input_from_curve3d(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &positions, HAPI_NodeId node_id)
 {
 	const HAPI_Session *session = session_mgr->get_session();
 
@@ -172,7 +172,7 @@ HAPI_NodeId create_input_from_curve3d(HEGoSessionManager *session_mgr, const god
 
 MeshInputData extract_mesh_input_data(const godot::Ref<godot::Mesh> &mesh, const godot::Array &attributes)
 {
-	using namespace HEGo::Util::Hash;
+	using namespace GodotHAPI::Util::Hash;
 	MeshInputData data;
 	data.attributes = attributes;
 	uint64_t hash = FNV_OFFSET;
@@ -296,13 +296,13 @@ MeshInputData extract_mesh_input_data(const godot::Ref<godot::Mesh> &mesh, const
 	return data;
 }
 
-HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *session_mgr, const MeshInputData &data, HAPI_NodeId node_id)
+HAPI_NodeId create_input_from_mesh_data(HoudiniSessionManager *session_mgr, const MeshInputData &data, HAPI_NodeId node_id)
 {
 	const HAPI_Session *session = session_mgr->get_session();
 
-	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, data.name, node_id);
+	node_id = GodotHAPI::Util::Node::create_and_cook_input_node(session_mgr, data.name, node_id);
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Setting mesh");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Setting mesh");
 
 	HAPI_PartInfo node_part = HoudiniApi::PartInfo_Create();
 	node_part.type = HAPI_PARTTYPE_MESH;
@@ -335,15 +335,15 @@ HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *session_mgr, const M
 
 	if (data.face_count > 0)
 	{
-		HAPI_AttributeInfo node_prim_info_hego_surface_id = HoudiniApi::AttributeInfo_Create();
-		node_prim_info_hego_surface_id.count = data.face_count;
-		node_prim_info_hego_surface_id.tupleSize = 1;
-		node_prim_info_hego_surface_id.exists = true;
-		node_prim_info_hego_surface_id.storage = HAPI_STORAGETYPE_INT;
-		node_prim_info_hego_surface_id.owner = HAPI_ATTROWNER_PRIM;
-		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id));
+		HAPI_AttributeInfo node_prim_info_godot_surface_id = HoudiniApi::AttributeInfo_Create();
+		node_prim_info_godot_surface_id.count = data.face_count;
+		node_prim_info_godot_surface_id.tupleSize = 1;
+		node_prim_info_godot_surface_id.exists = true;
+		node_prim_info_godot_surface_id.storage = HAPI_STORAGETYPE_INT;
+		node_prim_info_godot_surface_id.owner = HAPI_ATTROWNER_PRIM;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_godot_surface_id", &node_prim_info_godot_surface_id));
 		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeIntData(
-				session, node_id, 0, "_hego_surface_id", &node_prim_info_hego_surface_id, data.prim_surface_ids.data(), 0, data.face_count));
+				session, node_id, 0, "_godot_surface_id", &node_prim_info_godot_surface_id, data.prim_surface_ids.data(), 0, data.face_count));
 
 		std::vector<const char *> material_pointers;
 		material_pointers.reserve(data.prim_material_indices.size());
@@ -352,18 +352,18 @@ HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *session_mgr, const M
 			material_pointers.push_back(data.materials[static_cast<size_t>(mat_idx)].c_str());
 		}
 
-		HAPI_AttributeInfo node_prim_info_hego_material = HoudiniApi::AttributeInfo_Create();
-		node_prim_info_hego_material.count = data.face_count;
-		node_prim_info_hego_material.tupleSize = 1;
-		node_prim_info_hego_material.exists = true;
-		node_prim_info_hego_material.storage = HAPI_STORAGETYPE_STRING;
-		node_prim_info_hego_material.owner = HAPI_ATTROWNER_PRIM;
-		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material));
+		HAPI_AttributeInfo node_prim_info_godot_material = HoudiniApi::AttributeInfo_Create();
+		node_prim_info_godot_material.count = data.face_count;
+		node_prim_info_godot_material.tupleSize = 1;
+		node_prim_info_godot_material.exists = true;
+		node_prim_info_godot_material.storage = HAPI_STORAGETYPE_STRING;
+		node_prim_info_godot_material.owner = HAPI_ATTROWNER_PRIM;
+		HOUDINI_CHECK_ERROR(HoudiniApi::AddAttribute(session, node_id, 0, "_godot_surface_material", &node_prim_info_godot_material));
 		HOUDINI_CHECK_ERROR(HoudiniApi::SetAttributeStringData(
-				session, node_id, 0, "_hego_surface_material", &node_prim_info_hego_material, material_pointers.data(), 0, data.face_count));
+				session, node_id, 0, "_godot_surface_material", &node_prim_info_godot_material, material_pointers.data(), 0, data.face_count));
 	}
 
-	HEGo::Util::Attribs::apply_attributes(session, node_id, 0, data.attributes, data.vertex_count, data.face_count);
+	GodotHAPI::Util::Attribs::apply_attributes(session, node_id, 0, data.attributes, data.vertex_count, data.face_count);
 
 	if (data.vertex_count > 0)
 	{
@@ -376,23 +376,23 @@ HAPI_NodeId create_input_from_mesh_data(HEGoSessionManager *session_mgr, const M
 
 	HOUDINI_CHECK_ERROR(HoudiniApi::CommitGeo(session, node_id));
 
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Finished creating input node");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Finished creating input node");
 
 	return node_id;
 }
 
-HAPI_NodeId create_input_from_mesh(HEGoSessionManager *session_mgr, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes)
+HAPI_NodeId create_input_from_mesh(HoudiniSessionManager *session_mgr, godot::Ref<godot::Mesh> mesh, HAPI_NodeId node_id, const godot::Array &attributes)
 {
-	HEGo::Util::Log::debug(HEGo::Util::Log::Category::INPUT, "Loading Godot mesh arrays into vectors");
+	GodotHAPI::Util::Log::debug(GodotHAPI::Util::Log::Category::INPUT, "Loading Godot mesh arrays into vectors");
 	const MeshInputData data = extract_mesh_input_data(mesh, attributes);
 	return create_input_from_mesh_data(session_mgr, data, node_id);
 }
 
-HAPI_NodeId create_input_from_bezier_curve(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
+HAPI_NodeId create_input_from_bezier_curve(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &control_points,
 		const godot::PackedFloat32Array &tilts, bool closed, HAPI_NodeId node_id)
 {
 	const HAPI_Session *session = session_mgr->get_session();
-	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, "BezierCurve", node_id);
+	node_id = GodotHAPI::Util::Node::create_and_cook_input_node(session_mgr, "BezierCurve", node_id);
 
 	const int cv_count = static_cast<int>(control_points.size());
 	if (cv_count < 2)
@@ -458,11 +458,11 @@ HAPI_NodeId create_input_from_bezier_curve(HEGoSessionManager *session_mgr, cons
 	return node_id;
 }
 
-HAPI_NodeId create_input_from_points(HEGoSessionManager *session_mgr, const godot::PackedVector3Array &positions,
+HAPI_NodeId create_input_from_points(HoudiniSessionManager *session_mgr, const godot::PackedVector3Array &positions,
 		const godot::Dictionary &point_attrs, HAPI_NodeId node_id)
 {
 	const HAPI_Session *session = session_mgr->get_session();
-	node_id = HEGo::Util::Node::create_and_cook_input_node(session_mgr, "PointCloud", node_id);
+	node_id = GodotHAPI::Util::Node::create_and_cook_input_node(session_mgr, "PointCloud", node_id);
 
 	const int count = static_cast<int>(positions.size());
 	HAPI_PartInfo part = HoudiniApi::PartInfo_Create();
@@ -677,4 +677,4 @@ HAPI_NodeId create_input_from_points(HEGoSessionManager *session_mgr, const godo
 
 } // namespace Geo
 } // namespace Util
-} // namespace HEGo
+} // namespace GodotHAPI

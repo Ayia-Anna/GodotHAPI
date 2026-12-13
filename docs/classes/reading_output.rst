@@ -9,20 +9,20 @@ Points and surfaces as they sit in C++, filtered and split without being copied 
 
    * - Class
      - Description
-   * - :ref:`HEGoPointOutput<class_HEGoPointOutput>`
+   * - :ref:`HoudiniPointOutput<class_HoudiniPointOutput>`
      - A cooked node's output, read and split from code.
-   * - :ref:`HEGoPointSelection<class_HEGoPointSelection>`
-     - A set of points of a :ref:`HEGoPointOutput<class_HEGoPointOutput>`.
-   * - :ref:`HEGoSurfaceOutput<class_HEGoSurfaceOutput>`
+   * - :ref:`HoudiniPointSelection<class_HoudiniPointSelection>`
+     - A set of points of a :ref:`HoudiniPointOutput<class_HoudiniPointOutput>`.
+   * - :ref:`HoudiniSurfaceOutput<class_HoudiniSurfaceOutput>`
      - A cooked node's surfaces, read and split from code.
-   * - :ref:`HEGoSurfaceSelection<class_HEGoSurfaceSelection>`
-     - A set of primitives of a :ref:`HEGoSurfaceOutput<class_HEGoSurfaceOutput>`.
+   * - :ref:`HoudiniSurfaceSelection<class_HoudiniSurfaceSelection>`
+     - A set of primitives of a :ref:`HoudiniSurfaceOutput<class_HoudiniSurfaceOutput>`.
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   class_hegopointoutput
-   class_hegopointselection
-   class_hegosurfaceoutput
-   class_hegosurfaceselection
+   class_houdinipointoutput
+   class_houdinipointselection
+   class_houdinisurfaceoutput
+   class_houdinisurfaceselection
