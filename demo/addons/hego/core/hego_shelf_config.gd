@@ -6,6 +6,7 @@ extends RefCounted
 
 const SETTING_SHELF_FOLDERS := "hego/shelf/folders"
 const DEFAULT_SHELF_FOLDERS := ["res://hdas"]
+const USER_MANIFEST_PATH := "user://hego_shelf.json"
 const MANIFEST_FILENAME := "hego_shelf.json"
 const HDA_EXTENSIONS := ["hda", "hdalc", "hdanc", "otl", "otllc", "otlnc"]
 
@@ -28,12 +29,20 @@ static func discover_tools(folders: PackedStringArray = PackedStringArray()) -> 
 		var manifest_path := folder.path_join(MANIFEST_FILENAME)
 		if FileAccess.file_exists(manifest_path):
 			for entry in load_manifest(manifest_path):
-				var p := str(entry.get("hda_path", ""))
-				if not p.is_empty() and not seen_paths.has(p):
-					seen_paths[p] = true
+				var key := _entry_key(entry)
+				if not key.is_empty() and not seen_paths.has(key):
+					seen_paths[key] = true
 					tools.append(entry)
 
 		_scan_dir_recursive(folder, tools, seen_paths, 0)
+
+	# Also include user-saved preset shelf tools from user://hego_shelf.json (#8).
+	if FileAccess.file_exists(USER_MANIFEST_PATH):
+		for entry in load_manifest(USER_MANIFEST_PATH):
+			var key := _entry_key(entry)
+			if not key.is_empty() and not seen_paths.has(key):
+				seen_paths[key] = true
+				tools.append(entry)
 
 	tools.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a.get("name", "")).naturalnocasecmp_to(str(b.get("name", ""))) < 0
@@ -148,5 +157,43 @@ static func _normalize_entry(raw: Dictionary) -> Dictionary:
 		"mode": mode,
 		"hda_path": hda_path,
 		"asset_name": str(raw.get("asset_name", "")),
+		"preset_b64": str(raw.get("preset_b64", "")),
+		"icon_path": str(raw.get("icon_path", "")),
 		"tooltip": str(raw.get("tooltip", tname)),
 	}
+
+
+static func _entry_key(entry: Dictionary) -> String:
+	var p := str(entry.get("hda_path", ""))
+	var a := str(entry.get("asset_name", ""))
+	var n := str(entry.get("name", ""))
+	return (p if not p.is_empty() else a) + "::" + n
+
+
+## Saves a configured [HEGoNode3D] (HDA + current parameter preset) as a reusable Shelf Tool (#8).
+static func save_node_as_shelf_tool(node: HEGoNode3D, tool_name: String = "", category: String = "Custom", manifest_path: String = USER_MANIFEST_PATH) -> Dictionary:
+	if node == null:
+		return {}
+	var display := tool_name.strip_edges() if not tool_name.strip_edges().is_empty() else str(node.name)
+	var preset_b64 := Marshalls.raw_to_base64(node.parm_stash) if not node.parm_stash.is_empty() else ""
+	var mode := MODE_MODIFIER if not node.input_stash.is_empty() else MODE_GENERATOR
+	var entry := _normalize_entry({
+		"name": display,
+		"category": category,
+		"mode": mode,
+		"hda_path": node.hda_file_path,
+		"asset_name": node.asset_name,
+		"preset_b64": preset_b64,
+		"tooltip": "Preset tool '%s' (%s)" % [display, node.hda_file_path if not node.hda_file_path.is_empty() else node.asset_name],
+	})
+	var existing := load_manifest(manifest_path)
+	var replaced := false
+	for i in range(existing.size()):
+		if str(existing[i].get("name", "")) == display:
+			existing[i] = entry
+			replaced = true
+			break
+	if not replaced:
+		existing.append(entry)
+	save_manifest(manifest_path, existing)
+	return entry

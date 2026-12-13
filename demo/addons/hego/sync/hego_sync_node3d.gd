@@ -15,6 +15,8 @@ signal baked(result: Dictionary)
 @export var live_sync: bool = false
 ## Polling interval in seconds when [member live_sync] is enabled.
 @export_range(0.1, 10.0, 0.1) var live_sync_interval_sec: float = 0.5
+## Preserve unchanged output nodes across syncs via content hashing (#3).
+@export var incremental_output_diff: bool = true
 
 @export_group("Baking")
 ## Destination folder for baked PackedScenes and externalized resources.
@@ -68,13 +70,16 @@ func sync_now() -> bool:
 	var ok := false
 	if await _prepare_sync_node():
 		if _sync_asset != null and _sync_asset.get_id() >= 0:
-			var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
-			if outputs_node:
-				outputs_node.free()
+			if not incremental_output_diff:
+				var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+				if outputs_node:
+					outputs_node.free()
 			var summary = await HEGoNodeUtil.await_task(self, _sync_asset.get_output_summary())
 			var summary_dict: Dictionary = summary if summary is Dictionary else {}
 			var context := HEGoOutputContext.create(self, _sync_asset, summary_dict)
 			await HEGoOutputPipeline.run(context)
+			if incremental_output_diff:
+				context.prune_untouched()
 			ok = true
 
 	_is_syncing = false

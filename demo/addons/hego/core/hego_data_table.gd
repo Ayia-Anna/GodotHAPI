@@ -137,6 +137,94 @@ func save_auto(path: String) -> Error:
 			return save_tres(path)
 
 
+## Generates a strongly-typed Godot 4 [Resource] GDScript class matching this table's columns (#8),
+## giving full GDScript autocompletion and Inspector editing without manual boilerplate.
+func generate_typed_resource_script(p_class_name: String, save_path: String = "") -> String:
+	var safe_class := p_class_name.strip_edges().replace(" ", "_")
+	if safe_class.is_empty():
+		safe_class = "HEGoRowResource"
+
+	var lines := PackedStringArray([
+		"@tool",
+		"class_name %s" % safe_class,
+		"extends Resource",
+		"",
+		"## Auto-generated typed Resource from HEGoDataTable '%s'." % table_name,
+		"",
+	])
+
+	var col_types: Dictionary = {}
+	for col in columns:
+		var ident := _safe_gd_ident(col)
+		var inferred := _infer_column_type(col)
+		col_types[col] = {"ident": ident, "type": inferred["type"], "default": inferred["default"]}
+		lines.append("@export var %s: %s = %s" % [ident, inferred["type"], inferred["default"]])
+
+	lines.append("")
+	lines.append("static func from_dict(row: Dictionary) -> %s:" % safe_class)
+	lines.append("\tvar inst := %s.new()" % safe_class)
+	for col in columns:
+		var info: Dictionary = col_types[col]
+		lines.append("\tif row.has(\"%s\") and row[\"%s\"] != null:" % [col, col])
+		lines.append("\t\tinst.%s = row[\"%s\"]" % [info["ident"], col])
+	lines.append("\treturn inst")
+	lines.append("")
+	lines.append("static func from_table(table: HEGoDataTable) -> Array[%s]:" % safe_class)
+	lines.append("\tvar out: Array[%s] = []" % safe_class)
+	lines.append("\tif table == null:")
+	lines.append("\t\treturn out")
+	lines.append("\tfor r in table.rows:")
+	lines.append("\t\tout.append(from_dict(r))")
+	lines.append("\treturn out")
+
+	var source := "\n".join(lines) + "\n"
+	if not save_path.is_empty():
+		_ensure_parent_dir(save_path)
+		var f := FileAccess.open(save_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(source)
+			f.close()
+	return source
+
+
+func _infer_column_type(col: String) -> Dictionary:
+	for row in rows:
+		var v = row.get(col)
+		if v == null:
+			continue
+		if v is bool:
+			return {"type": "bool", "default": "false"}
+		if v is int:
+			return {"type": "int", "default": "0"}
+		if v is float:
+			return {"type": "float", "default": "0.0"}
+		if v is Vector2:
+			return {"type": "Vector2", "default": "Vector2.ZERO"}
+		if v is Vector3:
+			return {"type": "Vector3", "default": "Vector3.ZERO"}
+		if v is Vector4:
+			return {"type": "Vector4", "default": "Vector4.ZERO"}
+		if v is Color:
+			return {"type": "Color", "default": "Color.WHITE"}
+		if v is String:
+			return {"type": "String", "default": "\"\""}
+	return {"type": "Variant", "default": "null"}
+
+
+static func _safe_gd_ident(raw: String) -> String:
+	var s := raw.strip_edges()
+	var out := ""
+	for i in range(s.length()):
+		var ch := s[i]
+		if (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9") or ch == "_":
+			out += ch
+		else:
+			out += "_"
+	if out.is_empty() or (out[0] >= "0" and out[0] <= "9"):
+		out = "col_" + out
+	return out
+
+
 static func _ensure_parent_dir(path: String) -> void:
 	var dir_path := path.get_base_dir()
 	if not dir_path.is_empty():

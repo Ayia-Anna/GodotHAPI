@@ -93,7 +93,7 @@ godot::Ref<HEGoTask> HEGoCurveInputNode::set_bezier_curve_from_path_3d(godot::Pa
 		return make_failed("Curve3D must contain at least 2 points", "Set Bezier curve from Path3D");
 	}
 
-	const godot::Transform3D xform = path3d->get_global_transform();
+	const godot::Transform3D xform = path3d->is_inside_tree() ? path3d->get_global_transform() : path3d->get_transform();
 	const int pt_count = curve->get_point_count();
 	const bool closed = curve->is_closed();
 

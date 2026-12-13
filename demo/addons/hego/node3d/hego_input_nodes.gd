@@ -29,6 +29,64 @@ const CURVE_SAMPLE_LENGTH := 1.0
 #    "syncer": Callable(host, existing_node, input, input_node_path, attrs, settings) -> Variant }]
 static var _adapters: Array[Dictionary] = []
 static var _builtins_registered: bool = false
+# Incremental input hashing cache (#4): existing_node_instance_id -> last synced content hash
+static var _sync_hash_cache: Dictionary = {}
+
+
+static func clear_input_hash_cache() -> void:
+	_sync_hash_cache.clear()
+
+
+## Computes a fast content + transform signature for [param input] so unchanged inputs
+## skip redundant HAPI uploads during recooks and Live Sync (#4).
+static func compute_input_signature(input: Node, settings: Dictionary = {}) -> String:
+	if input == null:
+		return ""
+	var parts := PackedStringArray([
+		input.get_class(),
+		str(input.get_instance_id()),
+		str(settings),
+	])
+	if input is Node3D:
+		parts.append(str((input as Node3D).global_transform))
+	elif input is Node2D:
+		parts.append(str((input as Node2D).global_transform))
+
+	if input is MeshInstance3D and (input as MeshInstance3D).mesh != null:
+		var m := (input as MeshInstance3D).mesh
+		parts.append(str(m.get_instance_id()) + ":" + str(m.get_surface_count()) + ":" + str(m.get_aabb()))
+	elif input is Path3D and (input as Path3D).curve != null:
+		var c := (input as Path3D).curve
+		parts.append(str(c.point_count) + ":" + str(c.closed) + ":" + str(c.get_baked_length()))
+		for i in range(c.point_count):
+			parts.append(str(c.get_point_position(i)) + "|" + str(c.get_point_in(i)) + "|" + str(c.get_point_out(i)) + "|" + str(c.get_point_tilt(i)))
+	elif input is MultiMeshInstance3D and (input as MultiMeshInstance3D).multimesh != null:
+		var mm := (input as MultiMeshInstance3D).multimesh
+		parts.append(str(mm.instance_count) + ":" + str(mm.visible_instance_count) + ":" + str(mm.buffer.size()))
+		if not mm.buffer.is_empty():
+			parts.append(str(mm.buffer[0]) + ":" + str(mm.buffer[mm.buffer.size() - 1]))
+	elif input.is_class("TileMapLayer"):
+		var cells: Array = input.call("get_used_cells")
+		parts.append("tile:" + str(cells.size()) + ":" + str(cells.hash()))
+	elif input.is_class("GridMap"):
+		var cells: Array = input.call("get_used_cells")
+		parts.append("grid:" + str(cells.size()) + ":" + str(cells.hash()))
+	elif input is NavigationRegion3D and (input as NavigationRegion3D).navigation_mesh != null:
+		var nm := (input as NavigationRegion3D).navigation_mesh
+		parts.append("nav:" + str(nm.get_vertices().size()) + ":" + str(nm.get_polygon_count()))
+	elif input is Polygon2D:
+		parts.append("poly2d:" + str((input as Polygon2D).polygon.size()) + ":" + str(hash((input as Polygon2D).polygon)))
+	elif input is Path2D and (input as Path2D).curve != null:
+		var c2 := (input as Path2D).curve
+		parts.append("path2d:" + str(c2.point_count) + ":" + str(c2.get_baked_length()))
+	elif input is CSGShape3D:
+		var csg_meshes: Array = (input as CSGShape3D).get_meshes()
+		parts.append("csg:" + str(csg_meshes.size()) + ":" + (str((csg_meshes[1] as Mesh).get_aabb()) if csg_meshes.size() >= 2 and csg_meshes[1] is Mesh else ""))
+	elif input is HEGoNode3D:
+		var a := (input as HEGoNode3D).hego_get_asset_node()
+		parts.append("hda:" + str(a.get_id() if a != null else -1))
+
+	return "|".join(parts).sha256_text()
 
 
 ## Ensures built-in adapters are registered once before lookup or inspection.
@@ -101,12 +159,23 @@ static func sync(host: Node, existing_node: Variant, input_node_path: Variant, s
 		"value": str(input_node_path),
 	}]
 
+	var use_hash := bool(settings.get("incremental_hash", true)) and not (input is HEGoNode3D) and not (input is Area3D)
+	var input_sig := compute_input_signature(input, settings) if use_hash else ""
+	if use_hash and existing_node is HEGoBaseNode and (existing_node as HEGoBaseNode).get_id() >= 0:
+		var cache_key: int = (existing_node as HEGoBaseNode).get_instance_id()
+		if _sync_hash_cache.get(cache_key, "") == input_sig:
+			HEGoLog.get_singleton().debug(LOG_CATEGORY, "Input '%s' unchanged (hash hit), skipping upload." % input.name)
+			return existing_node
+
 	for adapter in _adapters:
 		var matcher: Callable = adapter["matcher"]
 		if matcher.is_valid() and matcher.call(input):
 			var syncer: Callable = adapter["syncer"]
 			if syncer.is_valid():
-				return await syncer.call(host, existing_node, input, input_node_path, attrs, settings)
+				var result = await syncer.call(host, existing_node, input, input_node_path, attrs, settings)
+				if use_hash and result is HEGoBaseNode and (result as HEGoBaseNode).get_id() >= 0:
+					_sync_hash_cache[result.get_instance_id()] = input_sig
+				return result
 
 	HEGoLog.get_singleton().warning(LOG_CATEGORY, "No input adapter matched %s (%s)." % [str(input_node_path), input.get_class()])
 	return existing_node

@@ -65,8 +65,13 @@ func attach(plugin: EditorPlugin, bottom_panel: Control) -> void:
 	_path_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var refresh_btn := Button.new()
-	refresh_btn.text = "Refresh Houdini Nodes"
+	refresh_btn.text = "Refresh Nodes"
 	refresh_btn.pressed.connect(_refresh_houdini_nodes)
+
+	var profile_btn := Button.new()
+	profile_btn.text = "Profile Cook"
+	profile_btn.tooltip_text = "Profile Houdini node cook counts & upstream dependencies"
+	profile_btn.pressed.connect(_profile_houdini_network)
 
 	var create_node_sync_btn := Button.new()
 	create_node_sync_btn.text = "+ NodeSync"
@@ -78,16 +83,19 @@ func attach(plugin: EditorPlugin, bottom_panel: Control) -> void:
 
 	node_row.add_child(_path_filter)
 	node_row.add_child(refresh_btn)
+	node_row.add_child(profile_btn)
 	node_row.add_child(create_node_sync_btn)
 	node_row.add_child(create_geo_sync_btn)
 	_tab_root.add_child(node_row)
 
-	# Row 3: Houdini Scene Node Tree
+	# Row 3: Houdini Scene Node Tree & Profiler View
 	_node_tree = Tree.new()
-	_node_tree.columns = 3
+	_node_tree.columns = 5
 	_node_tree.set_column_title(0, "Node")
 	_node_tree.set_column_title(1, "Type")
-	_node_tree.set_column_title(2, "Path")
+	_node_tree.set_column_title(2, "Cooks")
+	_node_tree.set_column_title(3, "Inputs")
+	_node_tree.set_column_title(4, "Path")
 	_node_tree.column_titles_visible = true
 	_node_tree.hide_root = true
 	_node_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -233,11 +241,51 @@ func _refresh_houdini_nodes() -> void:
 			var item := _node_tree.create_item(tree_root)
 			item.set_text(0, str(e.get("name", "")))
 			item.set_text(1, str(e.get("type", "")))
-			item.set_text(2, str(e.get("path", "")))
+			item.set_text(2, "-")
+			item.set_text(3, "-")
+			item.set_text(4, str(e.get("path", "")))
 			item.set_metadata(0, str(e.get("path", "")))
 		_set_status("Found %d Houdini node(s) under %s." % [entries.size(), root_path])
 	else:
 		_set_status("No nodes found under %s." % root_path)
+
+
+func _profile_houdini_network() -> void:
+	if _node_tree == null:
+		return
+	var api := HEGoAPI.get_singleton()
+	if api == null or not api.is_session_active():
+		_set_status("Start a Houdini session first to profile nodes.")
+		return
+	var root_path := _path_filter.text.strip_edges()
+	if root_path.is_empty():
+		root_path = "/obj"
+	var entries = await HEGoNodeUtil.await_task(_tab_root, _vp_sync.profile_network(root_path, true))
+	_node_tree.clear()
+	var tree_root := _node_tree.create_item()
+	if entries is Array:
+		var sorted: Array = (entries as Array).duplicate()
+		sorted.sort_custom(func(a, b) -> bool:
+			return int(a.get("cook_count", 0)) > int(b.get("cook_count", 0))
+		)
+		var max_cooks := 1
+		for e in sorted:
+			max_cooks = maxi(max_cooks, int(e.get("cook_count", 0)))
+		for e in sorted:
+			var cc := int(e.get("cook_count", 0))
+			var ups: PackedInt32Array = e.get("upstream_ids", PackedInt32Array())
+			var bar_len := clampi(int(round(float(cc) / float(max_cooks) * 10.0)), 0, 10)
+			var bar := "#".repeat(bar_len)
+			var item := _node_tree.create_item(tree_root)
+			item.set_text(0, str(e.get("name", "")))
+			item.set_text(1, str(e.get("type", "")))
+			item.set_text(2, "%d %s" % [cc, bar])
+			item.set_text(3, str(ups))
+			item.set_text(4, str(e.get("path", "")))
+			item.set_metadata(0, str(e.get("path", "")))
+		_set_status("Profiled %d node(s) under %s (max cooks: %d)." % [sorted.size(), root_path, max_cooks])
+	else:
+		_set_status("No profile data under %s." % root_path)
 
 
 func _create_node_sync_from_selection() -> void:

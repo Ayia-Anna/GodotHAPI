@@ -125,6 +125,36 @@ func place(node_path: String, default_name: String, factory: Callable, unique :=
 	return created
 
 
+## Prunes any stale nodes under [code]Outputs/[/code] that were NOT touched during this cook,
+## preserving unchanged nodes in place for incremental output diffing (#3).
+func prune_untouched() -> int:
+	var root_out := host.get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+	if root_out == null:
+		return 0
+	var keep: Dictionary = {root_out: true}
+	for n in created_nodes:
+		var cur: Node = n
+		while cur != null and cur != host:
+			keep[cur] = true
+			cur = cur.get_parent()
+	return _prune_recursive(root_out, keep)
+
+
+func _prune_recursive(node: Node, keep: Dictionary) -> int:
+	var removed := 0
+	var children := node.get_children()
+	for child in children:
+		if not keep.has(child):
+			node.remove_child(child)
+			child.free()
+			removed += 1
+		else:
+			# Preserve children owned by kept leaf outputs (e.g. CollisionBody3D, Occluder3D).
+			if not created_nodes.has(child):
+				removed += _prune_recursive(child, keep)
+	return removed
+
+
 ## Fetches this cook's points, loads [param attribs], and returns the ones whose
 ## [param filter_attrib] is 1.
 ##

@@ -65,6 +65,8 @@ signal baked(result: Dictionary)
 @export var cook_on_upstream_cook: bool = true
 ## Downstream [HEGoNode3D] nodes to recook automatically after this node finishes a successful cook.
 @export var downstream_nodes: Array[NodePath] = []
+## Preserve unchanged output nodes (MeshInstance3Ds) across recooks via surface content hashing (#3).
+@export var incremental_output_diff: bool = true
 
 @export_group("Baking")
 ## Destination folder for baked PackedScenes and externalized resources.
@@ -197,10 +199,12 @@ func cook() -> void:
 		cooked.emit(false)
 		return
 
-	# Cleared only now the cook has succeeded, so a failure leaves the last result visible.
-	var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
-	if outputs_node:
-		outputs_node.free()
+	# When incremental_output_diff is disabled, clear Outputs/ up front; otherwise
+	# unchanged MeshInstance3Ds are preserved in place and only stale nodes are pruned after the run.
+	if not incremental_output_diff:
+		var outputs_node := get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+		if outputs_node:
+			outputs_node.free()
 
 	# One look at what the cook produced, so a handler with nothing to do is skipped rather
 	# than asking Houdini for attributes that are not there. An unreadable summary means they
@@ -210,6 +214,8 @@ func cook() -> void:
 	timings.end_phase("output_summary")
 
 	var skipped := await HEGoOutputPipeline.run(context, output_handlers(), timings)
+	if incremental_output_diff:
+		context.prune_untouched()
 
 	if not skipped.is_empty():
 		HEGoLog.get_singleton().debug(LOG_CATEGORY, "Nothing to do for: " + ", ".join(skipped))

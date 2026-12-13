@@ -204,6 +204,14 @@ func _build_lifecycle_controls() -> void:
 	settings_vbox.add_child(action_row)
 	settings_vbox.move_child(action_row, recook_button.get_index() + 1)
 
+	var superpowers_row := HEGoParmBridge.build_quick_toolbar(
+		func() -> Node: return hego_tool_node,
+		func() -> HEGoAssetNode: return hego_asset_node,
+		func() -> void: update_ui()
+	)
+	settings_vbox.add_child(superpowers_row)
+	settings_vbox.move_child(superpowers_row, action_row.get_index() + 1)
+
 
 func _on_pause_cooking_toggled(paused: bool) -> void:
 	var api := HEGoAPI.get_singleton()

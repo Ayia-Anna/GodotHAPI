@@ -20,9 +20,13 @@ static func output_phase() -> String:
 
 
 static func should_handle(summary: Dictionary) -> bool:
-	return HEGoNodeUtil.output_has_attribute(summary, "point_attributes", DATA_TABLE_ATTRIB) \
-		or HEGoNodeUtil.output_has_attribute(summary, "prim_attributes", DATA_TABLE_ATTRIB) \
-		or HEGoNodeUtil.output_has_attribute(summary, "detail_attributes", DATA_TABLE_ATTRIB)
+	if HEGoNodeUtil.output_has(summary, "has_points") and HEGoNodeUtil.output_has_attribute(summary, "point_attributes", DATA_TABLE_ATTRIB):
+		return true
+	if HEGoNodeUtil.output_has(summary, "has_mesh") and HEGoNodeUtil.output_has_attribute(summary, "prim_attributes", DATA_TABLE_ATTRIB):
+		return true
+	if summary.has("detail_attributes") and HEGoNodeUtil.output_has_attribute(summary, "detail_attributes", DATA_TABLE_ATTRIB):
+		return true
+	return false
 
 
 static func handle(context: HEGoOutputContext) -> void:

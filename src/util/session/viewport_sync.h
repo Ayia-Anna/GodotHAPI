@@ -34,6 +34,8 @@ public:
 	godot::Ref<HEGoTask> list_scene_nodes(godot::String parent_path = "/obj", bool recursive = true);
 	godot::Ref<HEGoTask> get_node_cook_count(int node_id);
 	godot::Ref<HEGoTask> get_display_geo_node_id(int node_id);
+	// Profiles a Houdini network (cook counts, types, and upstream input dependencies) for Sync diagnostics (#4).
+	godot::Ref<HEGoTask> profile_network(godot::String parent_path = "/obj", bool recursive = true);
 
 	static void _bind_methods();
 };

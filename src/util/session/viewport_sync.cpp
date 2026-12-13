@@ -227,6 +227,92 @@ godot::Ref<HEGoTask> HEGoViewportSync::get_display_geo_node_id(int node_id)
 			});
 }
 
+godot::Ref<HEGoTask> HEGoViewportSync::profile_network(godot::String parent_path, bool recursive)
+{
+	return HEGo::Util::Task::submit("Profile Houdini network", -1,
+			[parent_path, recursive](HEGoSessionManager *mgr) -> godot::Variant
+			{
+				godot::Array result;
+				const HAPI_Session *session = mgr->get_session();
+
+				HAPI_NodeId parent_id = -1;
+				const godot::String effective_path = parent_path.is_empty() ? godot::String("/obj") : parent_path;
+				const godot::CharString path_cs = effective_path.utf8();
+				if (HoudiniApi::GetNodeFromPath(session, -1, path_cs.get_data(), &parent_id) != HAPI_RESULT_SUCCESS || parent_id < 0)
+				{
+					return result;
+				}
+
+				int count = 0;
+				const HAPI_NodeTypeBits type_filter = HAPI_NODETYPE_OBJ | HAPI_NODETYPE_SOP | HAPI_NODETYPE_COP | HAPI_NODETYPE_COP2 | HAPI_NODETYPE_TOP;
+				if (HoudiniApi::ComposeChildNodeList(session, parent_id, type_filter, HAPI_NODEFLAGS_ANY, recursive, &count) != HAPI_RESULT_SUCCESS || count <= 0)
+				{
+					return result;
+				}
+
+				std::vector<HAPI_NodeId> child_ids(static_cast<size_t>(count));
+				if (HoudiniApi::GetComposedChildNodeList(session, parent_id, child_ids.data(), count) != HAPI_RESULT_SUCCESS)
+				{
+					return result;
+				}
+
+				std::vector<HAPI_NodeInfo> infos(static_cast<size_t>(count));
+				std::vector<HAPI_StringHandle> name_handles(static_cast<size_t>(count), -1);
+				std::vector<HAPI_StringHandle> path_handles(static_cast<size_t>(count), -1);
+				std::vector<int> cook_counts(static_cast<size_t>(count), 0);
+				std::vector<bool> valid(static_cast<size_t>(count), false);
+
+				for (int i = 0; i < count; ++i)
+				{
+					const HAPI_NodeId nid = child_ids[static_cast<size_t>(i)];
+					if (HoudiniApi::GetNodeInfo(session, nid, &infos[static_cast<size_t>(i)]) == HAPI_RESULT_SUCCESS)
+					{
+						valid[static_cast<size_t>(i)] = true;
+						name_handles[static_cast<size_t>(i)] = infos[static_cast<size_t>(i)].nameSH;
+						HoudiniApi::GetNodePath(session, nid, -1, &path_handles[static_cast<size_t>(i)]);
+						int cc = infos[static_cast<size_t>(i)].totalCookCount;
+						HoudiniApi::GetTotalCookCount(session, nid, HAPI_NODETYPE_ANY, HAPI_NODEFLAGS_ANY, false, &cc);
+						cook_counts[static_cast<size_t>(i)] = cc;
+					}
+				}
+
+				const std::vector<godot::String> names = HEGo::Util::Hapi::get_strings_batch(session, name_handles.data(), count);
+				const std::vector<godot::String> paths = HEGo::Util::Hapi::get_strings_batch(session, path_handles.data(), count);
+
+				for (int i = 0; i < count; ++i)
+				{
+					if (!valid[static_cast<size_t>(i)])
+					{
+						continue;
+					}
+					const HAPI_NodeInfo &ni = infos[static_cast<size_t>(i)];
+					godot::PackedInt32Array upstream_ids;
+					const int max_inputs = ni.inputCount < 16 ? ni.inputCount : 16;
+					for (int inp = 0; inp < max_inputs; ++inp)
+					{
+						HAPI_NodeId in_id = -1;
+						if (HoudiniApi::QueryNodeInput(session, ni.id, inp, &in_id) == HAPI_RESULT_SUCCESS && in_id >= 0)
+						{
+							upstream_ids.append(static_cast<int32_t>(in_id));
+						}
+					}
+
+					godot::Dictionary entry;
+					entry["id"] = static_cast<int>(ni.id);
+					entry["parent_id"] = static_cast<int>(ni.parentId);
+					entry["name"] = names[static_cast<size_t>(i)];
+					entry["path"] = paths[static_cast<size_t>(i)];
+					entry["type"] = godot::String(node_type_label(ni.type));
+					entry["cook_count"] = cook_counts[static_cast<size_t>(i)];
+					entry["input_count"] = ni.inputCount;
+					entry["upstream_ids"] = upstream_ids;
+					entry["is_valid"] = static_cast<bool>(ni.isValid);
+					result.append(entry);
+				}
+				return result;
+			});
+}
+
 void HEGoViewportSync::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("get_houdini_viewport"), &HEGoViewportSync::get_houdini_viewport);
@@ -238,6 +324,7 @@ void HEGoViewportSync::_bind_methods()
 			DEFVAL(true));
 	godot::ClassDB::bind_method(godot::D_METHOD("get_node_cook_count", "node_id"), &HEGoViewportSync::get_node_cook_count);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_display_geo_node_id", "node_id"), &HEGoViewportSync::get_display_geo_node_id);
+	godot::ClassDB::bind_method(godot::D_METHOD("profile_network", "parent_path", "recursive"), &HEGoViewportSync::profile_network, DEFVAL("/obj"), DEFVAL(true));
 }
 
 } // namespace HEGo

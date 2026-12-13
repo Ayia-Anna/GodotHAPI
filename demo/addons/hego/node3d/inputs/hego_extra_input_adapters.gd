@@ -18,7 +18,11 @@ static func ensure_registered() -> void:
 	_registered = true
 	HEGoInputNodes.register_adapter("hda_direct_link", 110, func(n: Node) -> bool: return n is HEGoNode3D, _sync_hda_direct_link)
 	HEGoInputNodes.register_adapter("multimesh_instance_3d", 85, func(n: Node) -> bool: return n is MultiMeshInstance3D, _sync_multimesh)
+	HEGoInputNodes.register_adapter("grid_map", 82, func(n: Node) -> bool: return n.is_class("GridMap"), _sync_grid_map)
+	HEGoInputNodes.register_adapter("navigation_region_3d", 78, func(n: Node) -> bool: return n is NavigationRegion3D, _sync_navigation_region)
 	HEGoInputNodes.register_adapter("tile_map_layer", 75, func(n: Node) -> bool: return n.is_class("TileMapLayer"), _sync_tile_map_layer)
+	HEGoInputNodes.register_adapter("polygon_2d", 72, func(n: Node) -> bool: return n is Polygon2D, _sync_polygon_2d)
+	HEGoInputNodes.register_adapter("path_2d", 70, func(n: Node) -> bool: return n is Path2D, _sync_path_2d)
 	HEGoInputNodes.register_adapter("area_3d_bounding_volume", 65, func(n: Node) -> bool: return n is Area3D, _sync_bounding_volume)
 	HEGoInputNodes.register_adapter("recursive_container", 50, _match_recursive_container, _sync_recursive_container)
 
@@ -253,3 +257,157 @@ static func _merge_meshes_world(meshes: Array[MeshInstance3D]) -> ArrayMesh:
 		for s in range(mi.mesh.get_surface_count()):
 			st.append_from(mi.mesh, s, mi.global_transform)
 	return st.commit()
+
+
+# ─────────────────────────────────────────────
+# Godot-Native Ecosystem Input Adapters (#6)
+# ─────────────────────────────────────────────
+
+## GridMap 3D voxel cells -> Houdini point cloud with P, orient, cell_item, cell_orientation,
+## cell_coord, and item_name from its MeshLibrary.
+static func _sync_grid_map(host: Node, existing_node: Variant, grid_map: Node, _path: Variant, _attrs: Array, settings: Dictionary) -> Variant:
+	var cells: Array = grid_map.call("get_used_cells")
+	if cells.is_empty():
+		return existing_node
+
+	var keep_world := bool(settings.get("keep_world_transform", true))
+	var base_xf: Transform3D = (grid_map as Node3D).global_transform if (keep_world and grid_map is Node3D) else Transform3D.IDENTITY
+	var mesh_lib: MeshLibrary = grid_map.get("mesh_library") as MeshLibrary
+
+	var count := cells.size()
+	var positions := PackedVector3Array()
+	var orients: Array = []
+	var items := PackedInt32Array()
+	var ori_indices := PackedInt32Array()
+	var coords := PackedVector3Array()
+	var item_names := PackedStringArray()
+	positions.resize(count)
+	orients.resize(count)
+	items.resize(count)
+	ori_indices.resize(count)
+	coords.resize(count)
+	item_names.resize(count)
+
+	for i in range(count):
+		var cell: Vector3i = cells[i]
+		var local_pos: Vector3 = grid_map.call("map_to_local", cell)
+		positions[i] = base_xf * local_pos
+		var item_id := int(grid_map.call("get_cell_item", cell))
+		var ori_idx := int(grid_map.call("get_cell_item_orientation", cell))
+		var cell_basis: Basis = grid_map.call("get_basis_with_orthogonal_index", ori_idx)
+		orients[i] = (base_xf.basis * cell_basis).orthonormalized().get_rotation_quaternion()
+		items[i] = item_id
+		ori_indices[i] = ori_idx
+		coords[i] = Vector3(cell.x, cell.y, cell.z)
+		item_names[i] = mesh_lib.get_item_name(item_id) if (mesh_lib != null and item_id >= 0) else ""
+
+	var pattrs: Dictionary = {
+		"orient": orients,
+		"cell_item": items,
+		"cell_orientation": ori_indices,
+		"cell_coord": coords,
+		"item_name": item_names,
+	}
+	var pt_node: HEGoInputNode = existing_node if existing_node is HEGoInputNode else HEGoInputNode.new()
+	await HEGoNodeUtil.await_task(host, pt_node.instantiate())
+	await HEGoNodeUtil.await_task(host, pt_node.set_geo_from_points(positions, pattrs, true))
+	return pt_node
+
+
+## NavigationRegion3D -> converts its NavigationMesh walkable polygons into a Houdini mesh input.
+static func build_mesh_from_navigation_mesh(nav_mesh: NavigationMesh) -> ArrayMesh:
+	if nav_mesh == null:
+		return null
+	var verts := nav_mesh.get_vertices()
+	var poly_count := nav_mesh.get_polygon_count()
+	if verts.is_empty() or poly_count <= 0:
+		return null
+
+	var tri_indices := PackedInt32Array()
+	for p in range(poly_count):
+		var poly := nav_mesh.get_polygon(p)
+		if poly.size() < 3:
+			continue
+		for k in range(1, poly.size() - 1):
+			tri_indices.append(poly[0])
+			tri_indices.append(poly[k])
+			tri_indices.append(poly[k + 1])
+
+	if tri_indices.is_empty():
+		return null
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_INDEX] = tri_indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _sync_navigation_region(host: Node, existing_node: Variant, nav_region: NavigationRegion3D, _path: Variant, attrs: Array, settings: Dictionary) -> Variant:
+	var nav_mesh := build_mesh_from_navigation_mesh(nav_region.navigation_mesh)
+	if nav_mesh == null:
+		return existing_node
+	var keep_world := bool(settings.get("keep_world_transform", true))
+	var mesh_node: HEGoInputNode = existing_node if existing_node is HEGoInputNode else HEGoInputNode.new()
+	await HEGoNodeUtil.await_task(host, mesh_node.instantiate())
+	await HEGoNodeUtil.await_task(host, mesh_node.set_geo_from_mesh(nav_mesh, attrs, true))
+	if keep_world:
+		await HEGoNodeUtil.await_task(host, mesh_node.set_transform(nav_region.global_transform))
+	return mesh_node
+
+
+## Polygon2D -> closed 3D curve on XZ (default) or XY plane.
+static func _sync_polygon_2d(host: Node, existing_node: Variant, poly_node: Polygon2D, _path: Variant, _attrs: Array, settings: Dictionary) -> Variant:
+	var pts := poly_node.polygon
+	if pts.size() < 2:
+		return existing_node
+
+	var scale_2d := float(settings.get("scale_2d", 0.01))
+	var plane := str(settings.get("plane", "xz")).to_lower()
+	var xf2d := poly_node.global_transform
+
+	var tmp_path := Path3D.new()
+	var curve := Curve3D.new()
+	for pt in pts:
+		var w2 := xf2d * pt * scale_2d
+		var p3 := Vector3(w2.x, -w2.y, 0.0) if plane == "xy" else Vector3(w2.x, 0.0, w2.y)
+		curve.add_point(p3)
+	curve.closed = true
+	tmp_path.curve = curve
+
+	var curve_node: HEGoCurveInputNode = existing_node if existing_node is HEGoCurveInputNode else HEGoCurveInputNode.new()
+	await HEGoNodeUtil.await_task(host, curve_node.instantiate())
+	await HEGoNodeUtil.await_task(host, curve_node.set_bezier_curve_from_path_3d(tmp_path))
+	tmp_path.free()
+	return curve_node
+
+
+## Path2D -> native cubic Bezier Houdini curve preserving Curve2D in/out tangents.
+static func _sync_path_2d(host: Node, existing_node: Variant, path_2d: Path2D, _path: Variant, _attrs: Array, settings: Dictionary) -> Variant:
+	var c2 := path_2d.curve
+	if c2 == null or c2.point_count < 2:
+		return existing_node
+
+	var scale_2d := float(settings.get("scale_2d", 0.01))
+	var plane := str(settings.get("plane", "xz")).to_lower()
+	var xf2d := path_2d.global_transform
+
+	var tmp_path := Path3D.new()
+	var curve := Curve3D.new()
+	for i in range(c2.point_count):
+		var p2 := xf2d * c2.get_point_position(i) * scale_2d
+		var in2 := xf2d.basis_xform(c2.get_point_in(i)) * scale_2d
+		var out2 := xf2d.basis_xform(c2.get_point_out(i)) * scale_2d
+		var p3 := Vector3(p2.x, -p2.y, 0.0) if plane == "xy" else Vector3(p2.x, 0.0, p2.y)
+		var in3 := Vector3(in2.x, -in2.y, 0.0) if plane == "xy" else Vector3(in2.x, 0.0, in2.y)
+		var out3 := Vector3(out2.x, -out2.y, 0.0) if plane == "xy" else Vector3(out2.x, 0.0, out2.y)
+		curve.add_point(p3, in3, out3)
+	tmp_path.curve = curve
+
+	var curve_node: HEGoCurveInputNode = existing_node if existing_node is HEGoCurveInputNode else HEGoCurveInputNode.new()
+	await HEGoNodeUtil.await_task(host, curve_node.instantiate())
+	await HEGoNodeUtil.await_task(host, curve_node.set_bezier_curve_from_path_3d(tmp_path))
+	tmp_path.free()
+	return curve_node

@@ -65,6 +65,15 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 - **Zero-Boxing C++ Transfer (P2.12)**: `fetch_packed_by_name()` + `GeoCache::attribute_packed()` + `HEGoSurfaceOutput`/`HEGoPointOutput.load_attributes_packed()` & `get_attribute_packed()` write directly into Godot's contiguous `PackedVector3Array` / `PackedVector2Array` / `PackedColorArray` / `PackedFloat32Array` / `PackedInt32Array` / `PackedStringArray` buffers (`ptrw()`) and feed `fetch_surfaces.cpp` end-to-end with zero per-vertex `Variant` boxing.
 - **Data Asset Output & Shelf Tools (P3.15)**: `HEGoDataTable` (`Resource`, `.tres` / JSON / CSV export) + pluggable `HEGoDataOutput` pipeline handler (`hego_data_table` / `hego_data_export_path`) and the dynamic **"Shelf Tools"** dock (`HEGoShelfToolsModule` + `HEGoShelfConfig`) with recursive HDA / Expanded HDA discovery, JSON manifests, category/search filtering, and one-click Generator / Modifier application with automatic selected-node Input 0 wiring.
 
+### Godot-Native Superpowers (Beyond Official Unity / UE Plugins)
+- **Parameter Snapshots, Seed Randomizer & `AnimationPlayer` Driver**: `HEGoParmBridge` adds A/B parameter snapshot capture & toggle, one-click **Randomize Seeds** across all `*seed*` parameters, and `HEGoParmDriver` exposing promoted HDA parameters as real Godot properties (`parm_<name>`) keyframeable in `AnimationPlayer`.
+- **Custom Godot `.gdshader` Auto-Binding**: `HEGoCustomShaderResolver` adapts any user-authored `.gdshader` or `ShaderMaterial` via `hego_shader` / `hego_shader_material` / `hego_shader_param_*` / `hego_shader_tex_*` with automatic uniform introspection and semantic PBR texture/scalar alias matching without mutating disk assets.
+- **Incremental Surface Diff & Render Optimization**: `HEGoMeshOptimizer` hashes surface arrays so unchanged `MeshInstance3D` nodes survive recooks untouched (`incremental_output_diff`), and supports attribute-driven **Auto LOD** (`ImporterMesh.generate_lods`), **Lightmap UV2** (`lightmap_unwrap`), **`OccluderInstance3D`** (`ArrayOccluder3D` / `occluder_geo*`), and visibility ranges.
+- **Network Cook Profiler & Incremental Input Hashing**: `HEGoViewportSync.profile_network()` surfaces Houdini SOP cook counts and upstream dependency IDs inside the Sync tab; `HEGoInputNodes` hashes scene inputs to skip redundant uploads when unchanged.
+- **Variant Matrix Batch Baker & `MeshLibrary` Export**: `HEGoVariantBaker` expands Cartesian parameter matrices, cooks & bakes every variant to `.tscn`, and packs all variants + collision shapes straight into a Godot `MeshLibrary` for `GridMap`.
+- **Extended Godot Ecosystem Inputs**: `HEGoExtraInputAdapters` also bridges **`GridMap`** (3D voxel cells -> point cloud), **`NavigationRegion3D`** (`NavigationMesh` polygons -> mesh), **`Polygon2D`**, and **`Path2D`** (native Bezier curves).
+- **Enhanced 3D Handles, Typed Resource Codegen & Preset Shelf Tools**: `HEGoHandleGizmoModule` adds zero-lag **Ghost Preview** during drag, **Rotate (`rx/ry/rz`)** rings, **Scale (`sx/sy/sz`)** arms, and `Path3D` <-> curve `coords` sync; `HEGoDataTable.generate_typed_resource_script()` emits strongly-typed Godot 4 `Resource` `.gd` classes; `HEGoShelfConfig.save_node_as_shelf_tool()` packs HDA + parameter presets into shareable JSON shelf manifests.
+
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
 - **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
@@ -163,6 +172,7 @@ godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
 godot --headless --path demo --script res://tests/hego_baking_p04_test.gd
 godot --headless --path demo --script res://tests/hego_p1_full_test.gd
 godot --headless --path demo --script res://tests/hego_p2_p3_test.gd
+godot --headless --path demo --script res://tests/hego_supercharged_test.gd
 godot --headless --path demo --script res://tests/hego_refactor_test.gd
 ```
 

@@ -53,6 +53,11 @@ func attach(plugin: EditorPlugin, bottom_panel: Control) -> void:
 	apply_btn.text = "Apply Tool"
 	apply_btn.pressed.connect(_apply_selected_tool)
 
+	var save_sel_btn := Button.new()
+	save_sel_btn.text = "Save Selected"
+	save_sel_btn.tooltip_text = "Save currently selected HEGoNode3D + parameter preset as a Shelf Tool"
+	save_sel_btn.pressed.connect(_save_selected_as_tool)
+
 	var refresh_btn := Button.new()
 	refresh_btn.text = "Refresh"
 	refresh_btn.pressed.connect(refresh_catalog)
@@ -61,6 +66,7 @@ func attach(plugin: EditorPlugin, bottom_panel: Control) -> void:
 	toolbar.add_child(_category_opt)
 	toolbar.add_child(_wire_sel_check)
 	toolbar.add_child(apply_btn)
+	toolbar.add_child(save_sel_btn)
 	toolbar.add_child(refresh_btn)
 	_tab_root.add_child(toolbar)
 
@@ -133,6 +139,22 @@ func _rebuild_list() -> void:
 		_status_label.text = "%d tool(s) shown (%d total)." % [_visible_tools.size(), _all_tools.size()]
 
 
+func _save_selected_as_tool() -> void:
+	if _plugin == null:
+		return
+	var selected: Array = _plugin.get_editor_interface().get_selection().get_selected_nodes()
+	for n in selected:
+		if n is HEGoNode3D:
+			var saved := HEGoShelfConfig.save_node_as_shelf_tool(n as HEGoNode3D)
+			if not saved.is_empty():
+				refresh_catalog()
+				if _status_label != null:
+					_status_label.text = "Saved '%s' (+ preset) to Shelf Tools." % str(saved.get("name", ""))
+				return
+	if _status_label != null:
+		_status_label.text = "Select a HEGoNode3D first to save it as a Shelf Tool."
+
+
 func _apply_selected_tool() -> void:
 	if _plugin == null or _tool_list == null:
 		return
@@ -175,6 +197,11 @@ static func apply_tool(tool_entry: Dictionary, scene_root: Node, selected_nodes:
 		node.hda_file_path = hda_path
 	elif not asset_name.is_empty():
 		node.asset_name = asset_name
+
+	# Restore preset-packed parameters if saved in this shelf tool (#8).
+	var preset_b64 := str(tool_entry.get("preset_b64", ""))
+	if not preset_b64.is_empty():
+		node.parm_stash = Marshalls.base64_to_raw(preset_b64)
 
 	scene_root.add_child(node)
 	if scene_root.owner != null:

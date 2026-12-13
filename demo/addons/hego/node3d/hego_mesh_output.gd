@@ -26,6 +26,10 @@ const SURFACE_ATTRIBS := [
 	"hego_storage_mode", "hego_resource_save_path",
 	"hego_groups", "hego_collision_layer", "hego_collision_mask",
 	"hego_script", "hego_attr_store",
+	"hego_shader", "hego_shader_material",
+	"hego_auto_lod", "hego_lod_merge_angle", "hego_lod_split_angle",
+	"hego_generate_uv2", "hego_uv2_texel_size", "hego_generate_occluder",
+	"hego_visibility_range_begin", "hego_visibility_range_end",
 ]
 
 ## Node name used when an HDA does not name its mesh output.
@@ -71,9 +75,9 @@ static func fetch_surface_groups(context: HEGoOutputContext) -> Dictionary:
 	if output == null or not output.is_valid():
 		return {}
 
-	# Also load dynamic P1.5/P1.6 prefixed primitive attributes (hego_meta_*, hego_material_param_*).
+	# Also load dynamic prefixed primitive attributes (hego_meta_*, hego_material_param_*, hego_shader_param_*, hego_shader_tex_*).
 	var dynamic_attrs := PackedStringArray()
-	for pref in ["hego_meta_", "hego_material_param_"]:
+	for pref in ["hego_meta_", "hego_material_param_", "hego_shader_param_", "hego_shader_tex_"]:
 		for attr_name in output.get_attribute_names_with_prefix(pref):
 			dynamic_attrs.append(attr_name)
 	if not dynamic_attrs.is_empty():
@@ -148,18 +152,25 @@ static func handle(context: HEGoOutputContext) -> void:
 	var processing_start_usec := Time.get_ticks_usec()
 	for mesh_instance_key in groups:
 		var surfaces: Dictionary = groups[mesh_instance_key]
+		var first_surface: Dictionary = surfaces[surfaces.keys()[0]]
+		var storage_mode := int(_first_or_default(first_surface, "hego_storage_mode", STORAGE_MODE_INSTANCE))
+		var resource_save_path: Variant = _first_or_default(first_surface, "hego_resource_save_path", null)
+
+		# Incremental surface diff (#3): reuse existing unchanged MeshInstance3D in place.
+		var surf_sig := HEGoMeshOptimizer.compute_surfaces_signature(surfaces)
+		if storage_mode == STORAGE_MODE_INSTANCE:
+			var existing_mi := _find_existing_mesh_instance(context, mesh_instance_key)
+			if existing_mi != null and existing_mi.mesh != null and str(existing_mi.get_meta(HEGoMeshOptimizer.SURFACE_HASH_META, "")) == surf_sig:
+				context.created_nodes.append(existing_mi)
+				mesh_instance_count += 1
+				surface_count += existing_mi.mesh.get_surface_count()
+				continue
 
 		var array_mesh := build_array_mesh(surfaces, context.materials, context)
 		if array_mesh == null:
 			continue
 		mesh_instance_count += 1
 		surface_count += array_mesh.get_surface_count()
-
-		# The output-wide settings are detail attributes, so they are identical on
-		# every surface of this mesh; read them off the first one.
-		var first_surface: Dictionary = surfaces[surfaces.keys()[0]]
-		var storage_mode := int(_first_or_default(first_surface, "hego_storage_mode", STORAGE_MODE_INSTANCE))
-		var resource_save_path: Variant = _first_or_default(first_surface, "hego_resource_save_path", null)
 
 		if resource_save_path == null and storage_mode > STORAGE_MODE_INSTANCE:
 			HEGoLog.get_singleton().error(LOG_CATEGORY, "Save mode set to resource, but no resource save path specified.")
@@ -181,6 +192,13 @@ static func handle(context: HEGoOutputContext) -> void:
 			continue
 
 		var mesh_instance := _spawn_mesh_instance(context, mesh_instance_key, array_mesh, storage_mode, resource_save_path)
+		mesh_instance.set_meta(HEGoMeshOptimizer.SURFACE_HASH_META, surf_sig)
+		# Clear stale generated colliders/occluders when rebuilding an existing reused MeshInstance3D.
+		for old_child in mesh_instance.get_children():
+			if old_child.name in ["CollisionBody3D", "TriggerArea3D", HEGoMeshOptimizer.OCCLUDER_NODE_NAME]:
+				mesh_instance.remove_child(old_child)
+				old_child.free()
+		HEGoMeshOptimizer.apply_optimizations(mesh_instance, first_surface, context)
 		if HEGoCollisionBuilder.build(mesh_instance, first_surface, context):
 			collision_generation_count += 1
 		context.post_process(mesh_instance, first_surface)
@@ -255,7 +273,7 @@ static func build_array_mesh(surfaces: Dictionary, material_resolver: HEGoMateri
 		if array_mesh.get_surface_count() != surface_id + 1:
 			return _invalid_surface(material_key, "Godot rejected the surface arrays")
 
-		if material_key != null:
+		if material_key != null or surface.has("hego_shader") or surface.has("hego_shader_material"):
 			var material := resolver.resolve(material_key, surface, context)
 			if material != null:
 				array_mesh.surface_set_material(surface_id, material)
@@ -444,3 +462,21 @@ static func load_mesh_resource_fresh(save_path: String) -> Mesh:
 	if save_path.is_empty() or not ResourceLoader.exists(save_path):
 		return null
 	return ResourceLoader.load(save_path, "Mesh", ResourceLoader.CACHE_MODE_REPLACE) as Mesh
+
+
+static func _find_existing_mesh_instance(context: HEGoOutputContext, mesh_instance_key: Variant) -> MeshInstance3D:
+	if context == null or context.host == null:
+		return null
+	var root_out := context.host.get_node_or_null(HEGoNodeUtil.OUTPUTS_ROOT_NAME)
+	if root_out == null:
+		return null
+	var node_path := DEFAULT_MESH_NODE_NAME if mesh_instance_key == null else str(mesh_instance_key)
+	var parts := node_path.split("/", false)
+	if parts.is_empty():
+		parts = PackedStringArray([DEFAULT_MESH_NODE_NAME])
+	var cur: Node = root_out
+	for p in parts:
+		cur = cur.get_node_or_null(NodePath(p))
+		if cur == null:
+			return null
+	return cur as MeshInstance3D
