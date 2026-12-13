@@ -36,7 +36,7 @@ GodotHAPI is a C++17 GDExtension and modular GDScript plugin that brings full pr
 
 GodotHAPI's architecture and feature set are built upon and informed by three parallel reference baselines:
 
-- **[GodotHAPI](https://github.com/peterprickarz/hego)** *(MIT License, `Copyright (c) 2025 Peter`)* — Initial C++ GDExtension & GDScript plugin baseline for Godot 4 (original MIT license and copyright notices preserved in [LICENSE](LICENSE)).
+- **[HEGo](https://github.com/peterprickarz/hego)** *(MIT License, `Copyright (c) 2025 Peter`)* — Initial C++ GDExtension & GDScript plugin baseline for Godot 4 (original MIT license and copyright notices preserved in [LICENSE](LICENSE)).
 - **[Houdini Engine for Unreal v3](https://github.com/sideeffects/HoudiniEngineForUnreal/tree/Houdini22.0-Unreal5.00)** *(SideFX, H22.0 / UE5)* — Reference for decoupled Cookable lifecycle controls, deduplicated batched HAPI IPC, high-throughput C++ geometry/attribute pipelines, and subdomain separation.
 - **[Houdini Engine for Unity](https://github.com/sideeffects/HoudiniEngineForUnity/tree/Houdini22.0)** *(SideFX, H22.0)* — Reference for scene-tree workflows, Expanded HDA & Load-from-Memory support, pluggable input/material/collision pipelines, Baking, Sync, and PDG integration.
 
