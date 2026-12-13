@@ -44,6 +44,12 @@ godot::Variant fetch_string(const HAPI_Session *session, const HAPI_GeoInfo &mes
 godot::Variant fetch_by_name(const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner,
 		const char *attrib_name);
 
+// P2.12 zero-boxing Packed*Array fast-path fetchers: write directly into Godot's contiguous
+// Packed*Array buffers (ptrw()) without Variant boxing per element.
+godot::Variant fetch_packed_by_name(const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info,
+		HAPI_AttributeOwner owner, const char *attrib_name);
+godot::Array unpack_variant_to_array(const godot::Variant &packed_or_array);
+
 godot::Array read_attrib_pairs(const HAPI_Session *session, const HAPI_GeoInfo &geo_info, const HAPI_PartInfo &part_info, HAPI_AttributeOwner owner,
 		const godot::PackedStringArray &read_attribs);
 } // namespace Attribs

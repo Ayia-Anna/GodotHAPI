@@ -151,11 +151,12 @@ To prevent god-classes from creeping back as roadmap features land:
 | **P1.7** | Pluggable Inputs (`TileMapLayer`, HDA, Bezier, etc.) *(Done)* | `util/geo/input.*` (Bezier curves, point clouds), `util/cop/cop_output.*` | `node3d/inputs/hego_extra_input_adapters.gd` | `HEGoInputNodes.register_adapter` |
 | **P1.8** | Instancing (`CustomData` / Part Instancer) *(Done)* | `util/geo/fetch_instancers.*` (`HEGoInstancerExtractor`) | `node3d/hego_multimesh_output.gd`, `node3d/hego_part_instancer_output.gd` | `HEGoOutputPipeline`, `HEGoCollisionBuilder` |
 | **P1.9** | 3D Viewport Handles *(Done)* | `util/handle/handle_query.*` (`HEGoHandleQuery`) | `editor/hego_handle_gizmo_plugin.gd` | `HEGoEditorModule` |
-| **P2.10** | NodeSync / GeoSync / Viewport Sync | `util/session/viewport_sync.*` | `sync/hego_sync_node3d.gd`, `hego_node_sync.gd`, `hego_geo_sync.gd` | `HEGoOutputPipeline`, `hego_control.register_tab` |
+| **P2.10** | NodeSync / GeoSync / Viewport Sync *(Done)* | `util/session/viewport_sync.*` (`HEGoViewportSync`) | `sync/hego_sync_node3d.gd`, `hego_node_sync.gd`, `hego_geo_sync.gd`, `hego_sync_module.gd` | `HEGoOutputPipeline`, `HEGoBaker`, `hego_control.register_tab` |
 | **P2.11** | PDG / TOPs Pipeline | `util/pdg/pdg_session.*` | `pdg/hego_pdg_link.gd`, `editor/hego_pdg_tab.gd` | `HEGoEditorModule`, `hego_control.register_tab`, `HEGoBaker` |
+| **P2.12** | C++ Zero-Boxing `Packed*Array` Transfer *(Done)* | `util/attrib/fetch_attribs.*`, `util/geo/geo_cache.*`, `fetch_surfaces.cpp`, `geo_output.*` | `load_attributes_packed` / `get_attribute_packed` | Core C++ Fast Path |
 | **P2.13** | Editable Nodes Viewport Brush | `util/attrib/set_attribs.*` | `editor/hego_brush_tool.gd` | `HEGoEditorModule.forward_3d_gui_input` |
 | **P3.14** | KineFX Skeleton & Animation | `util/kinefx/kinefx_translator.*` | `node3d/hego_skeleton_output.gd` | `HEGoOutputPipeline` |
-| **P3.15** | Data Assets & Shelf Tools | *(Uses `HEGoPointOutput` / `HEGoSurfaceOutput`)* | `node3d/hego_data_output.gd`, `editor/hego_shelf_tools.gd` | `HEGoOutputPipeline`, `HEGoEditorModule` |
+| **P3.15** | Data Assets & Shelf Tools *(Done)* | *(Uses P2.12 `get_attribute_packed`)* | `core/hego_data_table.gd`, `node3d/hego_data_output.gd`, `core/hego_shelf_config.gd`, `editor/hego_shelf_tools_module.gd` | `HEGoOutputPipeline`, `HEGoEditorModule`, `hego_control.register_tab` |
 
 ---
 

@@ -154,6 +154,28 @@ godot::Ref<HEGoTask> HEGoPointOutput::load_attributes(const godot::PackedStringA
 			});
 }
 
+godot::Ref<HEGoTask> HEGoPointOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
+{
+	if (!is_valid())
+	{
+		return HEGo::Util::Task::make_noop("load_attributes_packed (no points)", my_node_id);
+	}
+
+	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	const HAPI_PartInfo part = *my_cache->points_part();
+	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
+
+	return HEGo::Util::Task::submit("load_attributes_packed", my_node_id,
+			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+			{
+				for (int i = 0; i < names.size(); ++i)
+				{
+					cache->attribute_packed(part, hapi_owner, names[i]);
+				}
+				return godot::Variant();
+			});
+}
+
 void HEGoPointOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
 {
 	if (!is_valid())
@@ -180,6 +202,15 @@ godot::Array HEGoPointOutput::get_attribute(const godot::String &name, int owner
 	}
 
 	return my_cache->cached_attribute(*my_cache->points_part(), to_hapi_owner(owner), name);
+}
+
+godot::Variant HEGoPointOutput::get_attribute_packed(const godot::String &name, int owner) const
+{
+	if (!is_valid() || !has_attribute(name, owner))
+	{
+		return godot::Variant();
+	}
+	return my_cache->cached_attribute_packed(*my_cache->points_part(), to_hapi_owner(owner), name);
 }
 
 godot::Array HEGoPointOutput::get_attribute_readonly(const godot::String &name, int owner) const
@@ -220,7 +251,9 @@ void HEGoPointOutput::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HEGoPointOutput::get_attribute_names_with_prefix,
 			DEFVAL(OWNER_POINT));
 	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HEGoPointOutput::load_attributes, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HEGoPointOutput::load_attributes_packed, DEFVAL(OWNER_POINT));
 	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HEGoPointOutput::get_attribute, DEFVAL(OWNER_POINT));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HEGoPointOutput::get_attribute_packed, DEFVAL(OWNER_POINT));
 	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoPointOutput::select_all);
 	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoPointOutput::filter_by);
 	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoPointOutput::split_by);
@@ -512,6 +545,28 @@ godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes(const godot::PackedStrin
 			});
 }
 
+godot::Ref<HEGoTask> HEGoSurfaceOutput::load_attributes_packed(const godot::PackedStringArray &names, int owner)
+{
+	if (!my_valid)
+	{
+		return HEGo::Util::Task::make_noop("load_attributes_packed (no surfaces)", my_node_id);
+	}
+
+	std::shared_ptr<HEGo::Util::Geo::GeoCache> cache = my_cache;
+	const HAPI_PartInfo part = my_part;
+	const HAPI_AttributeOwner hapi_owner = to_hapi_owner(owner);
+
+	return HEGo::Util::Task::submit("load_attributes_packed", my_node_id,
+			[cache, part, names, hapi_owner](HEGoSessionManager *) -> godot::Variant
+			{
+				for (int i = 0; i < names.size(); ++i)
+				{
+					cache->attribute_packed(part, hapi_owner, names[i]);
+				}
+				return godot::Variant();
+			});
+}
+
 void HEGoSurfaceOutput::load_attributes_now(const godot::PackedStringArray &names, int owner)
 {
 	if (!my_valid)
@@ -532,6 +587,15 @@ godot::Array HEGoSurfaceOutput::get_attribute(const godot::String &name, int own
 		return godot::Array();
 	}
 	return my_cache->cached_attribute(my_part, to_hapi_owner(owner), name);
+}
+
+godot::Variant HEGoSurfaceOutput::get_attribute_packed(const godot::String &name, int owner) const
+{
+	if (!my_valid || !has_attribute(name, owner))
+	{
+		return godot::Variant();
+	}
+	return my_cache->cached_attribute_packed(my_part, to_hapi_owner(owner), name);
 }
 
 godot::Array HEGoSurfaceOutput::get_attribute_readonly(const godot::String &name, int owner) const
@@ -578,7 +642,9 @@ void HEGoSurfaceOutput::_bind_methods()
 	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_names_with_prefix", "prefix", "owner"), &HEGoSurfaceOutput::get_attribute_names_with_prefix,
 			DEFVAL(OWNER_PRIM));
 	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes", "names", "owner"), &HEGoSurfaceOutput::load_attributes, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("load_attributes_packed", "names", "owner"), &HEGoSurfaceOutput::load_attributes_packed, DEFVAL(OWNER_PRIM));
 	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute", "name", "owner"), &HEGoSurfaceOutput::get_attribute, DEFVAL(OWNER_PRIM));
+	godot::ClassDB::bind_method(godot::D_METHOD("get_attribute_packed", "name", "owner"), &HEGoSurfaceOutput::get_attribute_packed, DEFVAL(OWNER_PRIM));
 	godot::ClassDB::bind_method(godot::D_METHOD("select_all"), &HEGoSurfaceOutput::select_all);
 	godot::ClassDB::bind_method(godot::D_METHOD("filter_by", "name", "value"), &HEGoSurfaceOutput::filter_by);
 	godot::ClassDB::bind_method(godot::D_METHOD("split_by", "name"), &HEGoSurfaceOutput::split_by);

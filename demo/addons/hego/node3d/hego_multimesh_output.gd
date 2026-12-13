@@ -93,50 +93,23 @@ static func setup_multimesh(context: HEGoOutputContext, mesh_resource: Mesh, mul
 	var custom_data_arr: Array = point_dict.get(CUSTOM_DATA_ATTRIB, [])
 	var use_custom_data := not custom_data_arr.is_empty()
 
-	multimesh.use_colors = use_colors
-	multimesh.use_custom_data = use_custom_data
-	multimesh.instance_count = point_count
-
-	var stride := 12 + (4 if use_colors else 0) + (4 if use_custom_data else 0)
-	var buf := PackedFloat32Array()
-	buf.resize(point_count * stride)
-
 	var instance_xforms: Array[Transform3D] = []
 	instance_xforms.resize(point_count)
+	var colors := PackedColorArray()
+	if use_colors:
+		colors.resize(point_count)
+	var custom_colors := PackedColorArray()
+	if use_custom_data:
+		custom_colors.resize(point_count)
 
 	for i in range(point_count):
-		var xf := HEGoPointUtil.transform_from_point(point_dict, i, positions[i] - center)
-		instance_xforms[i] = xf
-		var o := i * stride
-		buf[o + 0] = xf.basis.x.x
-		buf[o + 1] = xf.basis.y.x
-		buf[o + 2] = xf.basis.z.x
-		buf[o + 3] = xf.origin.x
-		buf[o + 4] = xf.basis.x.y
-		buf[o + 5] = xf.basis.y.y
-		buf[o + 6] = xf.basis.z.y
-		buf[o + 7] = xf.origin.y
-		buf[o + 8] = xf.basis.x.z
-		buf[o + 9] = xf.basis.y.z
-		buf[o + 10] = xf.basis.z.z
-		buf[o + 11] = xf.origin.z
-		var cursor := o + 12
-
+		instance_xforms[i] = HEGoPointUtil.transform_from_point(point_dict, i, positions[i] - center)
 		if use_colors:
-			var col := HEGoPointUtil.read_color(point_dict, i)
-			buf[cursor + 0] = col.r
-			buf[cursor + 1] = col.g
-			buf[cursor + 2] = col.b
-			buf[cursor + 3] = col.a
-			cursor += 4
+			colors[i] = HEGoPointUtil.read_color(point_dict, i)
 		if use_custom_data:
-			var cd := _to_custom_color(custom_data_arr[i]) if i < custom_data_arr.size() else Color.BLACK
-			buf[cursor + 0] = cd.r
-			buf[cursor + 1] = cd.g
-			buf[cursor + 2] = cd.b
-			buf[cursor + 3] = cd.a
+			custom_colors[i] = _to_custom_color(custom_data_arr[i]) if i < custom_data_arr.size() else Color.BLACK
 
-	multimesh.buffer = buf
+	populate_multimesh_buffer(multimesh, instance_xforms, colors, custom_colors)
 	multimesh_instance.multimesh = multimesh
 
 	# Optional shared-Shape3D instance colliders
@@ -196,6 +169,53 @@ static func _build_multimesh_colliders(
 		col.transform = xforms[i] * Transform3D(Basis.IDENTITY, shape_offset)
 		body.add_child(col)
 		context.own(col)
+
+
+## Packs transforms + optional per-instance colors & custom_data into a single bulk
+## [member MultiMesh.buffer] upload (shared by [HEGoMultiMeshOutput] and [HEGoPartInstancerOutput]).
+static func populate_multimesh_buffer(multimesh: MultiMesh, xforms: Array, colors: PackedColorArray = PackedColorArray(), custom_data: PackedColorArray = PackedColorArray()) -> void:
+	var count := xforms.size()
+	var use_colors := colors.size() == count and count > 0
+	var use_custom := custom_data.size() == count and count > 0
+	multimesh.use_colors = use_colors
+	multimesh.use_custom_data = use_custom
+	multimesh.instance_count = count
+	if count <= 0:
+		return
+
+	var stride := 12 + (4 if use_colors else 0) + (4 if use_custom else 0)
+	var buf := PackedFloat32Array()
+	buf.resize(count * stride)
+	for i in range(count):
+		var xf: Transform3D = xforms[i]
+		var o := i * stride
+		buf[o + 0] = xf.basis.x.x
+		buf[o + 1] = xf.basis.y.x
+		buf[o + 2] = xf.basis.z.x
+		buf[o + 3] = xf.origin.x
+		buf[o + 4] = xf.basis.x.y
+		buf[o + 5] = xf.basis.y.y
+		buf[o + 6] = xf.basis.z.y
+		buf[o + 7] = xf.origin.y
+		buf[o + 8] = xf.basis.x.z
+		buf[o + 9] = xf.basis.y.z
+		buf[o + 10] = xf.basis.z.z
+		buf[o + 11] = xf.origin.z
+		var cursor := o + 12
+		if use_colors:
+			var col := colors[i]
+			buf[cursor + 0] = col.r
+			buf[cursor + 1] = col.g
+			buf[cursor + 2] = col.b
+			buf[cursor + 3] = col.a
+			cursor += 4
+		if use_custom:
+			var cd := custom_data[i]
+			buf[cursor + 0] = cd.r
+			buf[cursor + 1] = cd.g
+			buf[cursor + 2] = cd.b
+			buf[cursor + 3] = cd.a
+	multimesh.buffer = buf
 
 
 static func _to_custom_color(val: Variant) -> Color:

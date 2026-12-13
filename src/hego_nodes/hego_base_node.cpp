@@ -18,6 +18,19 @@ HEGoBaseNode::~HEGoBaseNode() {}
 
 HAPI_NodeId HEGoBaseNode::get_id() const { return node_id; }
 
+void HEGoBaseNode::attach_node_id(int id)
+{
+	node_id = static_cast<HAPI_NodeId>(id);
+	if (node_id >= 0)
+	{
+		HEGoSessionManager *mgr = get_session_manager();
+		if (mgr != nullptr)
+		{
+			mgr->register_node(this);
+		}
+	}
+}
+
 void HEGoBaseNode::reset_node_id() { node_id = -1; }
 
 HEGoSessionManager *HEGoBaseNode::get_session_manager() { return HEGo::HEGoAPI::get_singleton()->get_session_manager(); }
@@ -35,6 +48,7 @@ godot::Ref<HEGoTask> HEGoBaseNode::instantiate()
 void HEGoBaseNode::_bind_methods()
 {
 	godot::ClassDB::bind_method(godot::D_METHOD("get_id"), &HEGoBaseNode::get_id);
+	godot::ClassDB::bind_method(godot::D_METHOD("attach_node_id", "id"), &HEGoBaseNode::attach_node_id);
 	godot::ClassDB::bind_method(godot::D_METHOD("reset_node_id"), &HEGoBaseNode::reset_node_id);
 	godot::ClassDB::bind_method(godot::D_METHOD("instantiate"), &HEGoBaseNode::instantiate);
 }

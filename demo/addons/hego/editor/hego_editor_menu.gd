@@ -136,11 +136,11 @@ func _on_menu_item_pressed(id: int) -> void:
 		MenuId.CANCEL_TASKS:
 			cancel_tasks()
 		MenuId.BAKE_SELECTED_SCENE:
-			if is_instance_valid(_selected_node) and _selected_node is HEGoNode3D:
+			if is_instance_valid(_selected_node) and (_selected_node is HEGoNode3D or _selected_node is HEGoSyncNode3D):
 				var res_dir: String = _selected_node.bake_folder.path_join(HEGoBaker._safe_file_stem(_selected_node.name) + "_resources")
 				HEGoBaker.bake_to_scene_nodes(_selected_node, null, _selected_node.bake_replace_mode, res_dir, false)
 		MenuId.BAKE_SELECTED_PACKED:
-			if is_instance_valid(_selected_node) and _selected_node is HEGoNode3D:
+			if is_instance_valid(_selected_node) and (_selected_node is HEGoNode3D or _selected_node is HEGoSyncNode3D):
 				var scene_path: String = _selected_node.bake_folder.path_join(HEGoBaker._safe_file_stem(_selected_node.name) + ".tscn")
 				HEGoBaker.bake_to_packed_scene(_selected_node, scene_path, _selected_node.bake_replace_mode, true)
 		MenuId.SESSION_INFO:
@@ -263,9 +263,13 @@ func recook_all_in_tree(root: Node) -> int:
 	_collect_hego_nodes(root, targets)
 	var cooked := 0
 	for n in targets:
-		if is_instance_valid(n) and n.has_method("cook"):
-			await n.cook()
-			cooked += 1
+		if is_instance_valid(n):
+			if n.has_method("cook"):
+				await n.cook()
+				cooked += 1
+			elif n.has_method("sync_now"):
+				await n.sync_now()
+				cooked += 1
 	HEGoLog.get_singleton().info("session", "Recooked %d HEGo node(s)." % cooked)
 	return cooked
 
@@ -389,7 +393,7 @@ func _resolve_connection_params(session_type: int, connection_data: String) -> D
 func _collect_hego_nodes(node: Node, out: Array[Node]) -> void:
 	if node == null:
 		return
-	if node is HEGoNode3D:
+	if node is HEGoNode3D or node is HEGoSyncNode3D:
 		out.append(node)
 	for child in node.get_children():
 		_collect_hego_nodes(child, out)

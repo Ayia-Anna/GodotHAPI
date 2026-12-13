@@ -30,6 +30,9 @@ public:
 
 	HAPI_NodeId get_id() const;
 
+	// Attaches this handle to an externally-owned Houdini node (e.g. HEGoNodeSync targeting /obj/geo1/OUT).
+	void attach_node_id(int id);
+
 	void reset_node_id() override;
 
 	virtual godot::Ref<HEGoTask> instantiate();

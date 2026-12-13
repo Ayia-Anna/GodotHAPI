@@ -76,6 +76,9 @@ public:
 	/// Attributes already read by this cook are served from the cache.
 	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_POINT);
 
+	/// P2.12 zero-boxing preload: loads attributes directly as contiguous Packed*Array buffers.
+	godot::Ref<HEGoTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_POINT);
+
 	/// Loads attributes right here instead of through a task. Only safe on the
 	/// worker thread, which is where the fetch functions already run; GDScript wants
 	/// load_attributes() instead.
@@ -84,6 +87,10 @@ public:
 	/// The values of a loaded attribute, or an empty array with a warning if it was
 	/// never loaded. Synchronous: this only reads what is already in memory.
 	godot::Array get_attribute(const godot::String &name, int owner = OWNER_POINT) const;
+
+	/// P2.12 zero-boxing reader returning native Packed*Array (PackedVector3Array,
+	/// PackedFloat32Array, PackedInt32Array, PackedStringArray, etc.) when loaded.
+	godot::Variant get_attribute_packed(const godot::String &name, int owner = OWNER_POINT) const;
 
 	/// Every point, as a selection to filter and split further.
 	godot::Ref<HEGoPointSelection> select_all();
@@ -216,11 +223,17 @@ public:
 	/// Reads attributes of [param owner] so filtering, splitting and get_surface() can use them.
 	godot::Ref<HEGoTask> load_attributes(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
+	/// P2.12 zero-boxing preload: loads attributes directly as contiguous Packed*Array buffers.
+	godot::Ref<HEGoTask> load_attributes_packed(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
+
 	/// Synchronous worker-only preload, for use inside an existing task.
 	void load_attributes_now(const godot::PackedStringArray &names, int owner = OWNER_PRIM);
 
 	/// The values of a loaded attribute of [param owner].
 	godot::Array get_attribute(const godot::String &name, int owner = OWNER_PRIM) const;
+
+	/// P2.12 zero-boxing reader returning native Packed*Array when loaded.
+	godot::Variant get_attribute_packed(const godot::String &name, int owner = OWNER_PRIM) const;
 
 	/// Every primitive, as a selection to filter and split further.
 	godot::Ref<HEGoSurfaceSelection> select_all();

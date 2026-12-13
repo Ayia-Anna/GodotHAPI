@@ -444,6 +444,299 @@ godot::Variant fetch_by_name(
 	return values;
 }
 
+template <typename T>
+godot::Variant pack_int_to_variant(const std::vector<T> &raw, int count, int tuple_size)
+{
+	if (tuple_size == 1)
+	{
+		godot::PackedInt32Array out;
+		out.resize(count);
+		int32_t *dst = out.ptrw();
+		for (int i = 0; i < count; ++i)
+		{
+			dst[i] = static_cast<int32_t>(raw[static_cast<size_t>(i)]);
+		}
+		return out;
+	}
+	godot::Array out;
+	pack_int_tuples(raw, count, tuple_size, out);
+	return out;
+}
+
+template <typename T>
+godot::Variant pack_float_to_variant(const std::vector<T> &raw, int count, int tuple_size)
+{
+	if (tuple_size == 1)
+	{
+		godot::PackedFloat32Array out;
+		out.resize(count);
+		float *dst = out.ptrw();
+		for (int i = 0; i < count; ++i)
+		{
+			dst[i] = static_cast<float>(raw[static_cast<size_t>(i)]);
+		}
+		return out;
+	}
+	if (tuple_size == 2)
+	{
+		godot::PackedVector2Array out;
+		out.resize(count);
+		godot::Vector2 *dst = out.ptrw();
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 2;
+			dst[i] = godot::Vector2(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]));
+		}
+		return out;
+	}
+	if (tuple_size == 3)
+	{
+		godot::PackedVector3Array out;
+		out.resize(count);
+		godot::Vector3 *dst = out.ptrw();
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 3;
+			dst[i] = godot::Vector3(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]), static_cast<float>(raw[base + 2]));
+		}
+		return out;
+	}
+	if (tuple_size == 4)
+	{
+		godot::PackedColorArray out;
+		out.resize(count);
+		godot::Color *dst = out.ptrw();
+		for (int i = 0; i < count; ++i)
+		{
+			const size_t base = static_cast<size_t>(i) * 4;
+			dst[i] = godot::Color(static_cast<float>(raw[base]), static_cast<float>(raw[base + 1]), static_cast<float>(raw[base + 2]),
+					static_cast<float>(raw[base + 3]));
+		}
+		return out;
+	}
+	godot::Array out;
+	pack_float_tuples(raw, count, tuple_size, out);
+	return out;
+}
+
+godot::Variant fetch_packed_by_name(
+		const HAPI_Session *session, const HAPI_GeoInfo &mesh_geo_info, const HAPI_PartInfo &mesh_part_info, HAPI_AttributeOwner owner, const char *attrib_name)
+{
+	HAPI_AttributeInfo attrib_info;
+	HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInfo(session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, owner, &attrib_info));
+
+	if (!attrib_info.exists || attrib_info.count <= 0)
+	{
+		return godot::Variant();
+	}
+
+	const size_t total_elems = static_cast<size_t>(attrib_info.count) * static_cast<size_t>(attrib_info.tupleSize);
+
+	switch (attrib_info.storage)
+	{
+		case HAPI_STORAGETYPE_INT:
+		{
+			if (attrib_info.tupleSize == 1)
+			{
+				godot::PackedInt32Array out;
+				out.resize(attrib_info.count);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, out.ptrw(), 0, attrib_info.count));
+				return out;
+			}
+			if (attrib_info.tupleSize >= 2 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<int> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeIntData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_int_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT64:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int64> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt64Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_int_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_UINT8:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_UInt8> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeUInt8Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_int_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT8:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int8> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt8Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_int_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_INT16:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<HAPI_Int16> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeInt16Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_int_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_FLOAT:
+		{
+			if (attrib_info.tupleSize == 1)
+			{
+				godot::PackedFloat32Array out;
+				out.resize(attrib_info.count);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, out.ptrw(), 0, attrib_info.count));
+				return out;
+			}
+			if (attrib_info.tupleSize >= 2 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<float> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloatData(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_float_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_FLOAT64:
+		{
+			if (attrib_info.tupleSize >= 1 && attrib_info.tupleSize <= 4)
+			{
+				std::vector<double> temp_data(total_elems);
+				HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeFloat64Data(
+						session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, -1, temp_data.data(), 0, attrib_info.count));
+				return pack_float_to_variant(temp_data, attrib_info.count, attrib_info.tupleSize);
+			}
+			break;
+		}
+		case HAPI_STORAGETYPE_STRING:
+		{
+			std::vector<HAPI_StringHandle> string_handles(static_cast<size_t>(attrib_info.count));
+			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeStringData(
+					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, string_handles.data(), 0, attrib_info.count));
+			return HEGo::Util::Hapi::get_strings_batch_packed(session, string_handles.data(), attrib_info.count);
+		}
+		case HAPI_STORAGETYPE_DICTIONARY:
+		{
+			const int total = attrib_info.count * attrib_info.tupleSize;
+			std::vector<HAPI_StringHandle> temp_data(static_cast<size_t>(total));
+			HOUDINI_CHECK_ERROR(HoudiniApi::GetAttributeDictionaryData(
+					session, mesh_geo_info.nodeId, mesh_part_info.id, attrib_name, &attrib_info, temp_data.data(), 0, attrib_info.count));
+			return parse_dictionary_handles(session, temp_data.data(), total, attrib_name, false);
+		}
+		default:
+			break;
+	}
+
+	return godot::Variant();
+}
+
+godot::Array unpack_variant_to_array(const godot::Variant &packed_or_array)
+{
+	switch (packed_or_array.get_type())
+	{
+		case godot::Variant::ARRAY:
+			return packed_or_array;
+		case godot::Variant::PACKED_INT32_ARRAY:
+		{
+			const godot::PackedInt32Array p = packed_or_array;
+			const int n = p.size();
+			const int32_t *src = p.ptr();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = static_cast<int64_t>(src[i]);
+			}
+			return out;
+		}
+		case godot::Variant::PACKED_FLOAT32_ARRAY:
+		{
+			const godot::PackedFloat32Array p = packed_or_array;
+			const int n = p.size();
+			const float *src = p.ptr();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = static_cast<double>(src[i]);
+			}
+			return out;
+		}
+		case godot::Variant::PACKED_VECTOR2_ARRAY:
+		{
+			const godot::PackedVector2Array p = packed_or_array;
+			const int n = p.size();
+			const godot::Vector2 *src = p.ptr();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = src[i];
+			}
+			return out;
+		}
+		case godot::Variant::PACKED_VECTOR3_ARRAY:
+		{
+			const godot::PackedVector3Array p = packed_or_array;
+			const int n = p.size();
+			const godot::Vector3 *src = p.ptr();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = src[i];
+			}
+			return out;
+		}
+		case godot::Variant::PACKED_COLOR_ARRAY:
+		{
+			const godot::PackedColorArray p = packed_or_array;
+			const int n = p.size();
+			const godot::Color *src = p.ptr();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = godot::Vector4(src[i].r, src[i].g, src[i].b, src[i].a);
+			}
+			return out;
+		}
+		case godot::Variant::PACKED_STRING_ARRAY:
+		{
+			const godot::PackedStringArray p = packed_or_array;
+			const int n = p.size();
+			godot::Array out;
+			out.resize(n);
+			for (int i = 0; i < n; ++i)
+			{
+				out[i] = p[i];
+			}
+			return out;
+		}
+		default:
+			return godot::Array();
+	}
+}
+
 godot::Array read_attrib_pairs(
 		const HAPI_Session *session, const HAPI_GeoInfo &geo_info, const HAPI_PartInfo &part_info, HAPI_AttributeOwner owner, const godot::PackedStringArray &read_attribs)
 {

@@ -39,51 +39,6 @@ godot::Array convert_face_counts_to_array(const std::vector<int> &face_counts)
 	return prims;
 }
 
-godot::Array flip_uv_v_axis(const godot::Array &uv_values)
-{
-	// Houdini UV origin is bottom-left; Godot UV origin is top-left.
-	// Flip V so textures map correctly in Godot. Supports both Vector3 (uvw) and Vector2 (uv).
-	godot::Array flipped;
-	const int n = uv_values.size();
-	flipped.resize(n);
-
-	for (int i = 0; i < n; ++i)
-	{
-		const godot::Variant &val = uv_values[i];
-		if (val.get_type() == godot::Variant::VECTOR2)
-		{
-			godot::Vector2 uv = val;
-			uv.y = 1.0f - uv.y;
-			flipped[i] = uv;
-		}
-		else if (val.get_type() == godot::Variant::VECTOR3)
-		{
-			godot::Vector3 uv = val;
-			flipped[i] = godot::Vector2(uv.x, 1.0f - uv.y);
-		}
-		else
-		{
-			flipped[i] = godot::Vector2();
-		}
-	}
-
-	return flipped;
-}
-
-godot::Array invert_vector3_array(const godot::Array &values)
-{
-	godot::Array inverted;
-	inverted.resize(values.size());
-
-	for (int i = 0; i < values.size(); ++i)
-	{
-		godot::Vector3 v = values[i];
-		inverted[i] = -v;
-	}
-
-	return inverted;
-}
-
 namespace
 {
 inline uint32_t float_bits_clean(float f)
@@ -95,6 +50,228 @@ inline uint32_t float_bits_clean(float f)
 	uint32_t bits = 0;
 	std::memcpy(&bits, &f, sizeof(bits));
 	return bits;
+}
+
+int variant_collection_size(const godot::Variant &v)
+{
+	switch (v.get_type())
+	{
+		case godot::Variant::PACKED_VECTOR3_ARRAY:
+			return static_cast<int>(godot::PackedVector3Array(v).size());
+		case godot::Variant::PACKED_VECTOR2_ARRAY:
+			return static_cast<int>(godot::PackedVector2Array(v).size());
+		case godot::Variant::PACKED_COLOR_ARRAY:
+			return static_cast<int>(godot::PackedColorArray(v).size());
+		case godot::Variant::PACKED_FLOAT32_ARRAY:
+			return static_cast<int>(godot::PackedFloat32Array(v).size());
+		case godot::Variant::PACKED_INT32_ARRAY:
+			return static_cast<int>(godot::PackedInt32Array(v).size());
+		case godot::Variant::PACKED_STRING_ARRAY:
+			return static_cast<int>(godot::PackedStringArray(v).size());
+		case godot::Variant::ARRAY:
+			return static_cast<int>(godot::Array(v).size());
+		default:
+			return 0;
+	}
+}
+
+godot::PackedVector2Array to_flipped_uv_packed(const godot::Variant &raw)
+{
+	godot::PackedVector2Array out;
+	if (raw.get_type() == godot::Variant::PACKED_VECTOR2_ARRAY)
+	{
+		const godot::PackedVector2Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		const godot::Vector2 *r = src.ptr();
+		godot::Vector2 *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			w[i] = godot::Vector2(r[i].x, 1.0f - r[i].y);
+		}
+	}
+	else if (raw.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY)
+	{
+		const godot::PackedVector3Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		const godot::Vector3 *r = src.ptr();
+		godot::Vector2 *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			w[i] = godot::Vector2(r[i].x, 1.0f - r[i].y);
+		}
+	}
+	else if (raw.get_type() == godot::Variant::ARRAY)
+	{
+		const godot::Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		godot::Vector2 *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			const godot::Variant &val = src[i];
+			if (val.get_type() == godot::Variant::VECTOR2)
+			{
+				const godot::Vector2 v = val;
+				w[i] = godot::Vector2(v.x, 1.0f - v.y);
+			}
+			else if (val.get_type() == godot::Variant::VECTOR3)
+			{
+				const godot::Vector3 v = val;
+				w[i] = godot::Vector2(v.x, 1.0f - v.y);
+			}
+			else
+			{
+				w[i] = godot::Vector2();
+			}
+		}
+	}
+	return out;
+}
+
+godot::PackedVector3Array invert_vector3_packed(const godot::Variant &raw)
+{
+	godot::PackedVector3Array out;
+	if (raw.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY)
+	{
+		const godot::PackedVector3Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		const godot::Vector3 *r = src.ptr();
+		godot::Vector3 *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			w[i] = -r[i];
+		}
+	}
+	else if (raw.get_type() == godot::Variant::ARRAY)
+	{
+		const godot::Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		godot::Vector3 *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			const godot::Vector3 v = src[i];
+			w[i] = -v;
+		}
+	}
+	return out;
+}
+
+godot::PackedColorArray to_color_packed(const godot::Variant &raw)
+{
+	if (raw.get_type() == godot::Variant::PACKED_COLOR_ARRAY)
+	{
+		return raw;
+	}
+	godot::PackedColorArray out;
+	if (raw.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY)
+	{
+		const godot::PackedVector3Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		const godot::Vector3 *r = src.ptr();
+		godot::Color *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			w[i] = godot::Color(r[i].x, r[i].y, r[i].z, 1.0f);
+		}
+	}
+	else if (raw.get_type() == godot::Variant::ARRAY)
+	{
+		const godot::Array src = raw;
+		const int n = static_cast<int>(src.size());
+		out.resize(n);
+		godot::Color *w = out.ptrw();
+		for (int i = 0; i < n; ++i)
+		{
+			const godot::Variant &val = src[i];
+			if (val.get_type() == godot::Variant::COLOR)
+			{
+				w[i] = val;
+			}
+			else if (val.get_type() == godot::Variant::VECTOR4)
+			{
+				const godot::Vector4 vec = val;
+				w[i] = godot::Color(vec.x, vec.y, vec.z, vec.w);
+			}
+			else
+			{
+				const godot::Vector3 vec = val;
+				w[i] = godot::Color(vec.x, vec.y, vec.z, 1.0f);
+			}
+		}
+	}
+	return out;
+}
+
+template <typename PackedT, typename ElemT>
+PackedT gather_packed_elements(const PackedT &src, const std::vector<int> &indices)
+{
+	const int out_count = static_cast<int>(indices.size());
+	const int src_size = static_cast<int>(src.size());
+	PackedT dst;
+	dst.resize(out_count);
+	const ElemT *r = src.ptr();
+	ElemT *w = dst.ptrw();
+	for (int i = 0; i < out_count; ++i)
+	{
+		const int src_i = indices[static_cast<size_t>(i)];
+		w[i] = (src_i >= 0 && src_i < src_size) ? r[src_i] : ElemT();
+	}
+	return dst;
+}
+
+godot::Variant gather_variant_by_indices(const godot::Variant &src, const std::vector<int> &indices)
+{
+	const int src_size = variant_collection_size(src);
+	if (src_size <= 0)
+	{
+		return src;
+	}
+	switch (src.get_type())
+	{
+		case godot::Variant::PACKED_VECTOR3_ARRAY:
+			return gather_packed_elements<godot::PackedVector3Array, godot::Vector3>(src, indices);
+		case godot::Variant::PACKED_VECTOR2_ARRAY:
+			return gather_packed_elements<godot::PackedVector2Array, godot::Vector2>(src, indices);
+		case godot::Variant::PACKED_COLOR_ARRAY:
+			return gather_packed_elements<godot::PackedColorArray, godot::Color>(src, indices);
+		case godot::Variant::PACKED_FLOAT32_ARRAY:
+			return gather_packed_elements<godot::PackedFloat32Array, float>(src, indices);
+		case godot::Variant::PACKED_INT32_ARRAY:
+			return gather_packed_elements<godot::PackedInt32Array, int32_t>(src, indices);
+		case godot::Variant::PACKED_STRING_ARRAY:
+		{
+			const godot::PackedStringArray p = src;
+			const int out_count = static_cast<int>(indices.size());
+			godot::PackedStringArray dst;
+			dst.resize(out_count);
+			for (int i = 0; i < out_count; ++i)
+			{
+				const int src_i = indices[static_cast<size_t>(i)];
+				dst.set(i, (src_i >= 0 && src_i < src_size) ? p[src_i] : godot::String());
+			}
+			return dst;
+		}
+		case godot::Variant::ARRAY:
+		{
+			const godot::Array orig = src;
+			const int out_count = static_cast<int>(indices.size());
+			godot::Array dst;
+			dst.resize(out_count);
+			for (int i = 0; i < out_count; ++i)
+			{
+				const int src_i = indices[static_cast<size_t>(i)];
+				dst[i] = (src_i >= 0 && src_i < src_size) ? orig[src_i] : godot::Variant();
+			}
+			return dst;
+		}
+		default:
+			return src;
+	}
 }
 
 inline void hash_variant_append(std::vector<uint32_t> &key, const godot::Variant &val)
@@ -165,6 +342,98 @@ struct SplitVertexKeyHash
 		return h;
 	}
 };
+
+struct PackedAttrSource
+{
+	godot::String out_key;
+	godot::Variant values;
+	int count = 0;
+	bool is_vertex = false;
+
+	// Fast typed views populated once before the vertex-seam loop (zero Variant alloc per vertex).
+	godot::PackedVector3Array v3_view;
+	godot::PackedVector2Array v2_view;
+	godot::PackedColorArray col_view;
+	godot::PackedFloat32Array f32_view;
+	godot::PackedInt32Array i32_view;
+	godot::Array arr_view;
+	godot::Variant::Type type = godot::Variant::NIL;
+
+	void prepare_view()
+	{
+		type = values.get_type();
+		count = variant_collection_size(values);
+		switch (type)
+		{
+			case godot::Variant::PACKED_VECTOR3_ARRAY:
+				v3_view = values;
+				break;
+			case godot::Variant::PACKED_VECTOR2_ARRAY:
+				v2_view = values;
+				break;
+			case godot::Variant::PACKED_COLOR_ARRAY:
+				col_view = values;
+				break;
+			case godot::Variant::PACKED_FLOAT32_ARRAY:
+				f32_view = values;
+				break;
+			case godot::Variant::PACKED_INT32_ARRAY:
+				i32_view = values;
+				break;
+			case godot::Variant::ARRAY:
+				arr_view = values;
+				break;
+			default:
+				break;
+		}
+	}
+
+	inline void hash_at(std::vector<uint32_t> &key, int idx) const
+	{
+		if (idx < 0 || idx >= count)
+		{
+			return;
+		}
+		switch (type)
+		{
+			case godot::Variant::PACKED_VECTOR3_ARRAY:
+			{
+				const godot::Vector3 &v = v3_view.ptr()[idx];
+				key.push_back(float_bits_clean(v.x));
+				key.push_back(float_bits_clean(v.y));
+				key.push_back(float_bits_clean(v.z));
+				break;
+			}
+			case godot::Variant::PACKED_VECTOR2_ARRAY:
+			{
+				const godot::Vector2 &v = v2_view.ptr()[idx];
+				key.push_back(float_bits_clean(v.x));
+				key.push_back(float_bits_clean(v.y));
+				break;
+			}
+			case godot::Variant::PACKED_COLOR_ARRAY:
+			{
+				const godot::Color &c = col_view.ptr()[idx];
+				key.push_back(float_bits_clean(c.r));
+				key.push_back(float_bits_clean(c.g));
+				key.push_back(float_bits_clean(c.b));
+				key.push_back(float_bits_clean(c.a));
+				break;
+			}
+			case godot::Variant::PACKED_FLOAT32_ARRAY:
+				key.push_back(float_bits_clean(f32_view.ptr()[idx]));
+				break;
+			case godot::Variant::PACKED_INT32_ARRAY:
+				key.push_back(static_cast<uint32_t>(i32_view.ptr()[idx]));
+				break;
+			case godot::Variant::ARRAY:
+				hash_variant_append(key, arr_view[idx]);
+				break;
+			default:
+				break;
+		}
+	}
+};
 } // namespace
 
 bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, const godot::PackedStringArray &point_attribs, godot::Array &out_prims,
@@ -186,36 +455,55 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 	out_prims = convert_face_counts_to_array(face_counts);
 
 	const godot::PackedStringArray vertex_attr_names = cache.attribute_names(part, HAPI_ATTROWNER_VERTEX);
-	const godot::Array point_positions = cache.attribute(part, HAPI_ATTROWNER_POINT, "P");
+	const godot::Variant point_positions = cache.attribute_packed(part, HAPI_ATTROWNER_POINT, "P");
 
-	struct AttrSource
-	{
-		godot::String out_key;
-		godot::Array values;
-		bool is_vertex = false;
-	};
-	std::vector<AttrSource> attr_sources;
+	std::vector<PackedAttrSource> attr_sources;
 	bool has_any_vertex_attr = false;
 
-	auto load_attr_with_vertex_fallback = [&](const godot::String &out_key, const godot::String &hapi_name, bool flip_uv, bool invert_v3) {
-		AttrSource src;
+	auto transform_attr = [](const godot::Variant &raw, bool flip_uv, bool invert_v3, bool as_color) -> godot::Variant {
+		if (raw.get_type() == godot::Variant::NIL)
+		{
+			return godot::Variant();
+		}
+		if (flip_uv)
+		{
+			return to_flipped_uv_packed(raw);
+		}
+		if (invert_v3)
+		{
+			return invert_vector3_packed(raw);
+		}
+		if (as_color)
+		{
+			return to_color_packed(raw);
+		}
+		return raw;
+	};
+
+	auto load_attr_with_vertex_fallback = [&](const godot::String &out_key, const godot::String &hapi_name, bool flip_uv, bool invert_v3, bool as_color) {
+		PackedAttrSource src;
 		src.out_key = out_key;
 		if (vertex_attr_names.has(hapi_name))
 		{
-			godot::Array raw = cache.attribute(part, HAPI_ATTROWNER_VERTEX, hapi_name);
-			if (raw.size() == part.vertexCount && part.vertexCount > 0)
+			const godot::Variant raw = cache.attribute_packed(part, HAPI_ATTROWNER_VERTEX, hapi_name);
+			if (variant_collection_size(raw) == part.vertexCount && part.vertexCount > 0)
 			{
-				src.values = flip_uv ? flip_uv_v_axis(raw) : (invert_v3 ? invert_vector3_array(raw) : raw);
+				src.values = transform_attr(raw, flip_uv, invert_v3, as_color);
 				src.is_vertex = true;
+				src.prepare_view();
 				has_any_vertex_attr = true;
 				attr_sources.push_back(std::move(src));
 				return;
 			}
 		}
-		godot::Array raw = cache.attribute(part, HAPI_ATTROWNER_POINT, hapi_name);
-		src.values = flip_uv ? flip_uv_v_axis(raw) : (invert_v3 ? invert_vector3_array(raw) : raw);
-		src.is_vertex = false;
-		attr_sources.push_back(std::move(src));
+		const godot::Variant raw = cache.attribute_packed(part, HAPI_ATTROWNER_POINT, hapi_name);
+		if (variant_collection_size(raw) > 0)
+		{
+			src.values = transform_attr(raw, flip_uv, invert_v3, as_color);
+			src.is_vertex = false;
+			src.prepare_view();
+			attr_sources.push_back(std::move(src));
+		}
 	};
 
 	for (int i = 0; i < point_attribs.size(); i++)
@@ -223,16 +511,20 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 		const godot::String name = point_attribs[i];
 		if (name == "uv" || name == "uv2")
 		{
-			load_attr_with_vertex_fallback(name, name, true, false);
+			load_attr_with_vertex_fallback(name, name, true, false, false);
+		}
+		else if (name == "Cd")
+		{
+			load_attr_with_vertex_fallback("Cd", "Cd", false, false, true);
 		}
 		else if (name == "tangents")
 		{
-			load_attr_with_vertex_fallback("tangentu", "tangentu", false, false);
-			load_attr_with_vertex_fallback("tangentv", "tangentv", false, true);
+			load_attr_with_vertex_fallback("tangentu", "tangentu", false, false, false);
+			load_attr_with_vertex_fallback("tangentv", "tangentv", false, true, false);
 		}
 		else
 		{
-			load_attr_with_vertex_fallback(name, name, false, false);
+			load_attr_with_vertex_fallback(name, name, false, false, false);
 		}
 	}
 
@@ -242,21 +534,21 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 
 	if (!has_any_vertex_attr)
 	{
-		// Zero-overhead point-only fast path: no vertex attributes present.
+		// Zero-boxing point-only fast path: Packed*Array buffers pass straight through.
 		for (size_t i = 0; i < vertex_point_indices.size(); i++)
 		{
 			out_vertex_point_indices[static_cast<int>(i)] = vertex_point_indices[i];
 		}
 		out_point_attrs["P"] = point_positions;
-		for (const AttrSource &src : attr_sources)
+		for (const PackedAttrSource &src : attr_sources)
 		{
 			out_point_attrs[src.out_key] = src.values;
 		}
 		return true;
 	}
 
-	// Vertex-seam point splitting: split shared points wherever vertex-level attributes
-	// (hard-edge N, UV/UV2 seams, Cd, tangents) differ, while welding identical corners.
+	// Zero-boxing vertex-seam point splitting: split shared points wherever vertex-level
+	// attributes (hard-edge N, UV/UV2 seams, Cd, tangents) differ, welding identical corners.
 	std::unordered_map<SplitVertexKey, int, SplitVertexKeyHash> dedup_map;
 	dedup_map.reserve(static_cast<size_t>(part.vertexCount));
 	std::vector<int> split_orig_point;
@@ -270,11 +562,11 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 		SplitVertexKey key;
 		key.words.reserve(1 + attr_sources.size() * 4);
 		key.words.push_back(static_cast<uint32_t>(orig_pt));
-		for (const AttrSource &src : attr_sources)
+		for (const PackedAttrSource &src : attr_sources)
 		{
-			if (src.is_vertex && v < src.values.size())
+			if (src.is_vertex)
 			{
-				hash_variant_append(key.words, src.values[v]);
+				src.hash_at(key.words, v);
 			}
 		}
 
@@ -294,44 +586,10 @@ bool prepare_surface_data_for_part(GeoCache &cache, const HAPI_PartInfo &part, c
 		out_vertex_point_indices[v] = split_idx;
 	}
 
-	const int split_count = static_cast<int>(split_orig_point.size());
-	godot::Array split_P;
-	split_P.resize(split_count);
-	const int p_size = point_positions.size();
-	for (int i = 0; i < split_count; ++i)
+	out_point_attrs["P"] = gather_variant_by_indices(point_positions, split_orig_point);
+	for (const PackedAttrSource &src : attr_sources)
 	{
-		const int pt = split_orig_point[static_cast<size_t>(i)];
-		split_P[i] = (pt >= 0 && pt < p_size) ? point_positions[pt] : godot::Vector3();
-	}
-	out_point_attrs["P"] = split_P;
-
-	for (const AttrSource &src : attr_sources)
-	{
-		if (src.values.is_empty())
-		{
-			out_point_attrs[src.out_key] = godot::Array();
-			continue;
-		}
-		godot::Array split_arr;
-		split_arr.resize(split_count);
-		const int src_size = src.values.size();
-		if (src.is_vertex)
-		{
-			for (int i = 0; i < split_count; ++i)
-			{
-				const int v = split_orig_vertex[static_cast<size_t>(i)];
-				split_arr[i] = (v >= 0 && v < src_size) ? src.values[v] : godot::Variant();
-			}
-		}
-		else
-		{
-			for (int i = 0; i < split_count; ++i)
-			{
-				const int pt = split_orig_point[static_cast<size_t>(i)];
-				split_arr[i] = (pt >= 0 && pt < src_size) ? src.values[pt] : godot::Variant();
-			}
-		}
-		out_point_attrs[src.out_key] = split_arr;
+		out_point_attrs[src.out_key] = gather_variant_by_indices(src.values, src.is_vertex ? split_orig_vertex : split_orig_point);
 	}
 
 	return true;
@@ -533,135 +791,118 @@ void modify_base_entries(
 		const godot::PackedInt32Array index_mapping = filter_and_update_dictionary(filtered_point_attrs, id_arr, vertex_point_indices);
 		godot::Array surface_array;
 		surface_array.resize(godot::Mesh::ARRAY_MAX);
-		surface_array[godot::Mesh::ARRAY_VERTEX] = godot::PackedVector3Array(filtered_point_attrs["P"]);
+
+		// Zero-boxing direct Packed*Array assignment for vertex channels.
+		const godot::Variant p_var = filtered_point_attrs["P"];
+		surface_array[godot::Mesh::ARRAY_VERTEX] =
+				p_var.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY ? godot::PackedVector3Array(p_var) : godot::PackedVector3Array(godot::Array(p_var));
+
 		if (filtered_point_attrs.has("N"))
 		{
-			godot::Array normal_attr = filtered_point_attrs["N"];
-			if (normal_attr.size() > 0)
+			const godot::Variant n_var = filtered_point_attrs["N"];
+			if (variant_collection_size(n_var) > 0)
 			{
-				surface_array[godot::Mesh::ARRAY_NORMAL] = godot::PackedVector3Array(normal_attr);
+				surface_array[godot::Mesh::ARRAY_NORMAL] =
+						n_var.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY ? godot::PackedVector3Array(n_var) : godot::PackedVector3Array(godot::Array(n_var));
 			}
 		}
 		if (filtered_point_attrs.has("Cd"))
 		{
-			godot::Array color_attr = filtered_point_attrs["Cd"];
-			const int color_count = color_attr.size();
-			if (color_count > 0)
+			const godot::Variant cd_var = filtered_point_attrs["Cd"];
+			if (variant_collection_size(cd_var) > 0)
 			{
-				godot::PackedColorArray packed_colors;
-				packed_colors.resize(color_count);
-				godot::Color *dst = packed_colors.ptrw();
-				for (int i = 0; i < color_count; i++)
-				{
-					const godot::Variant &val = color_attr[i];
-					if (val.get_type() == godot::Variant::COLOR)
-					{
-						dst[i] = val;
-					}
-					else if (val.get_type() == godot::Variant::VECTOR4)
-					{
-						const godot::Vector4 vec = val;
-						dst[i] = godot::Color(vec.x, vec.y, vec.z, vec.w);
-					}
-					else
-					{
-						const godot::Vector3 vec = val;
-						dst[i] = godot::Color(vec.x, vec.y, vec.z);
-					}
-				}
-				surface_array[godot::Mesh::ARRAY_COLOR] = packed_colors;
+				surface_array[godot::Mesh::ARRAY_COLOR] = to_color_packed(cd_var);
 			}
 		}
 		if (filtered_point_attrs.has("uv"))
 		{
-			godot::Array uv_attr = filtered_point_attrs["uv"];
-			const int uv_count = uv_attr.size();
-			if (uv_count > 0)
+			const godot::Variant uv_var = filtered_point_attrs["uv"];
+			if (variant_collection_size(uv_var) > 0)
 			{
-				godot::PackedVector2Array packed_uv;
-				packed_uv.resize(uv_count);
-				godot::Vector2 *dst = packed_uv.ptrw();
-				for (int i = 0; i < uv_count; ++i)
+				if (uv_var.get_type() == godot::Variant::PACKED_VECTOR2_ARRAY)
 				{
-					const godot::Variant &val = uv_attr[i];
-					if (val.get_type() == godot::Variant::VECTOR2)
-					{
-						dst[i] = val;
-					}
-					else
-					{
-						const godot::Vector3 v = val;
-						dst[i] = godot::Vector2(v.x, v.y);
-					}
+					surface_array[godot::Mesh::ARRAY_TEX_UV] = godot::PackedVector2Array(uv_var);
 				}
-				surface_array[godot::Mesh::ARRAY_TEX_UV] = packed_uv;
+				else
+				{
+					godot::Array uv_attr = uv_var;
+					const int uv_count = uv_attr.size();
+					godot::PackedVector2Array packed_uv;
+					packed_uv.resize(uv_count);
+					godot::Vector2 *dst = packed_uv.ptrw();
+					for (int i = 0; i < uv_count; ++i)
+					{
+						const godot::Variant &val = uv_attr[i];
+						dst[i] = val.get_type() == godot::Variant::VECTOR2 ? godot::Vector2(val) : godot::Vector2(godot::Vector3(val).x, godot::Vector3(val).y);
+					}
+					surface_array[godot::Mesh::ARRAY_TEX_UV] = packed_uv;
+				}
 			}
 		}
 		if (filtered_point_attrs.has("uv2"))
 		{
-			godot::Array uv2_attr = filtered_point_attrs["uv2"];
-			const int uv2_count = uv2_attr.size();
-			if (uv2_count > 0)
+			const godot::Variant uv2_var = filtered_point_attrs["uv2"];
+			if (variant_collection_size(uv2_var) > 0)
 			{
-				godot::PackedVector2Array packed_uv2;
-				packed_uv2.resize(uv2_count);
-				godot::Vector2 *dst = packed_uv2.ptrw();
-				for (int i = 0; i < uv2_count; ++i)
+				if (uv2_var.get_type() == godot::Variant::PACKED_VECTOR2_ARRAY)
 				{
-					const godot::Variant &val = uv2_attr[i];
-					if (val.get_type() == godot::Variant::VECTOR2)
-					{
-						dst[i] = val;
-					}
-					else
-					{
-						const godot::Vector3 v = val;
-						dst[i] = godot::Vector2(v.x, v.y);
-					}
-				}
-				surface_array[godot::Mesh::ARRAY_TEX_UV2] = packed_uv2;
-			}
-		}
-		// Tangent calculation
-		if (filtered_point_attrs.has("tangentu") && filtered_point_attrs.has("tangentv") && filtered_point_attrs.has("N"))
-		{
-			godot::Array tangentu_attr = filtered_point_attrs["tangentu"];
-			godot::Array tangentv_attr = filtered_point_attrs["tangentv"];
-			godot::Array normal_attr = filtered_point_attrs["N"];
-
-			if (tangentu_attr.size() > 0 && tangentv_attr.size() > 0 && normal_attr.size() > 0)
-			{
-				// Ensure all arrays have the same size
-				int vertex_count = tangentu_attr.size();
-				if (tangentv_attr.size() != vertex_count || normal_attr.size() != vertex_count)
-				{
-					HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Tangent arrays and normal array size mismatch!");
+					surface_array[godot::Mesh::ARRAY_TEX_UV2] = godot::PackedVector2Array(uv2_var);
 				}
 				else
 				{
-					HEGo::Util::Log::debug(HEGo::Util::Log::Category::OUTPUT, "Calculating tangents");
-					godot::PackedFloat32Array tangent_array;
-					tangent_array.resize(vertex_count * 4); // 4 floats per vertex: [tangent.x, tangent.y, tangent.z, bitangent_sign]
-					float *dst = tangent_array.ptrw();
-
-					for (int i = 0; i < vertex_count; i++)
+					godot::Array uv2_attr = uv2_var;
+					const int uv2_count = uv2_attr.size();
+					godot::PackedVector2Array packed_uv2;
+					packed_uv2.resize(uv2_count);
+					godot::Vector2 *dst = packed_uv2.ptrw();
+					for (int i = 0; i < uv2_count; ++i)
 					{
-						const godot::Vector3 tangent = tangentu_attr[i];
-						const godot::Vector3 bitangent = tangentv_attr[i];
-						const godot::Vector3 normal = normal_attr[i];
-
-						const godot::Vector3 expected_bitangent = normal.cross(tangent).normalized();
-						const float bitangent_sign = expected_bitangent.dot(bitangent) >= 0.0f ? 1.0f : -1.0f;
-
-						const int idx = i * 4;
-						dst[idx + 0] = tangent.x;
-						dst[idx + 1] = tangent.y;
-						dst[idx + 2] = tangent.z;
-						dst[idx + 3] = bitangent_sign;
+						const godot::Variant &val = uv2_attr[i];
+						dst[i] = val.get_type() == godot::Variant::VECTOR2 ? godot::Vector2(val) : godot::Vector2(godot::Vector3(val).x, godot::Vector3(val).y);
 					}
-
-					surface_array[godot::Mesh::ARRAY_TANGENT] = tangent_array;
+					surface_array[godot::Mesh::ARRAY_TEX_UV2] = packed_uv2;
 				}
+			}
+		}
+		// Tangent calculation (zero-boxing raw Vector3 pointer loop)
+		if (filtered_point_attrs.has("tangentu") && filtered_point_attrs.has("tangentv") && filtered_point_attrs.has("N"))
+		{
+			const godot::Variant tu_var = filtered_point_attrs["tangentu"];
+			const godot::Variant tv_var = filtered_point_attrs["tangentv"];
+			const godot::Variant n_var = filtered_point_attrs["N"];
+
+			const godot::PackedVector3Array tu_packed =
+					tu_var.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY ? godot::PackedVector3Array(tu_var) : godot::PackedVector3Array(godot::Array(tu_var));
+			const godot::PackedVector3Array tv_packed =
+					tv_var.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY ? godot::PackedVector3Array(tv_var) : godot::PackedVector3Array(godot::Array(tv_var));
+			const godot::PackedVector3Array n_packed =
+					n_var.get_type() == godot::Variant::PACKED_VECTOR3_ARRAY ? godot::PackedVector3Array(n_var) : godot::PackedVector3Array(godot::Array(n_var));
+
+			const int vertex_count = static_cast<int>(tu_packed.size());
+			if (vertex_count > 0 && static_cast<int>(tv_packed.size()) == vertex_count && static_cast<int>(n_packed.size()) == vertex_count)
+			{
+				godot::PackedFloat32Array tangent_array;
+				tangent_array.resize(vertex_count * 4);
+				float *dst = tangent_array.ptrw();
+				const godot::Vector3 *tu = tu_packed.ptr();
+				const godot::Vector3 *tv = tv_packed.ptr();
+				const godot::Vector3 *nv = n_packed.ptr();
+
+				for (int i = 0; i < vertex_count; ++i)
+				{
+					const godot::Vector3 expected_bitangent = nv[i].cross(tu[i]).normalized();
+					const float bitangent_sign = expected_bitangent.dot(tv[i]) >= 0.0f ? 1.0f : -1.0f;
+					const int idx = i * 4;
+					dst[idx + 0] = tu[i].x;
+					dst[idx + 1] = tu[i].y;
+					dst[idx + 2] = tu[i].z;
+					dst[idx + 3] = bitangent_sign;
+				}
+				surface_array[godot::Mesh::ARRAY_TANGENT] = tangent_array;
+			}
+			else if (vertex_count > 0)
+			{
+				HEGo::Util::Log::error(HEGo::Util::Log::Category::OUTPUT, "Tangent arrays and normal array size mismatch!");
 			}
 		}
 
@@ -718,10 +959,12 @@ void modify_base_entries(
 godot::PackedInt32Array filter_and_update_dictionary(
 		godot::Dictionary &point_attrs, const godot::Array &id_arr, const godot::Array &vertex_point_indices)
 {
-	// Get the keys from the point_attrs dictionary
 	godot::Array keys = point_attrs.keys();
-	godot::Array first_attr = point_attrs[keys[0]];
-	const int point_count = first_attr.size();
+	if (keys.is_empty())
+	{
+		return godot::PackedInt32Array();
+	}
+	const int point_count = variant_collection_size(point_attrs.has("P") ? point_attrs["P"] : point_attrs[keys[0]]);
 
 	// Step 1: Mark which points this group's primitives use.
 	std::vector<uint8_t> is_index_used(static_cast<size_t>(point_count), 0);
@@ -762,31 +1005,14 @@ godot::PackedInt32Array filter_and_update_dictionary(
 		}
 	}
 
-	// Step 3: Filter point_attrs arrays by iterating ONLY the used points (O(used) per attribute).
+	// Step 3: Filter point_attrs via zero-boxing raw pointer gather (O(used) per attribute).
 	godot::Dictionary filtered_point_attrs;
-	const int used_count = static_cast<int>(used_points.size());
-
 	for (int key_index = 0; key_index < keys.size(); ++key_index)
 	{
 		const godot::Variant key = keys[key_index];
-		const godot::Array original_array = point_attrs[key];
-		const int orig_size = original_array.size();
-		godot::Array filtered_array;
-		if (orig_size > 0)
-		{
-			filtered_array.resize(used_count);
-			for (int out_i = 0; out_i < used_count; ++out_i)
-			{
-				const int src_i = used_points[static_cast<size_t>(out_i)];
-				filtered_array[out_i] = src_i < orig_size ? original_array[src_i] : godot::Variant();
-			}
-		}
-		filtered_point_attrs[key] = filtered_array;
+		filtered_point_attrs[key] = gather_variant_by_indices(point_attrs[key], used_points);
 	}
 
-	// Step 4: Replace the original point_attrs with the filtered version. The
-	// caller applies the mapping to its own vertices; the shared vertex list is
-	// left alone.
 	point_attrs = filtered_point_attrs;
 	return index_mapping;
 }

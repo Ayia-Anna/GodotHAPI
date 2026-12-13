@@ -60,6 +60,11 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 - **Instancing Enhancements**: Bulk `MultiMesh.buffer` uploads with `hego_custom_data` (`INSTANCE_CUSTOM`), shared-`Shape3D` per-instance colliders (`hego_multimesh_col_type`), and C++ `HEGoInstancerExtractor` + `HEGoPartInstancerOutput` for Houdini Packed Primitives / Part Instancers (`HAPI_PACKEDPRIM_INSTANCING_MODE_HIERARCHY`).
 - **3D Viewport Interactive Handles**: C++ `HEGoHandleQuery` + `HEGoHandleGizmoModule` (`EditorNode3DGizmoPlugin`) render and drag HDA Transform (`xform`) and Bound (`bound`) handles directly in Godot's 3D viewport, committing updated parameter bindings back to Houdini.
 
+### Unified Sync, Data Asset Output & Shelf Tools
+- **NodeSync, GeoSync & Viewport Sync (P2.10)**: `HEGoViewportSync` (C++) + lightweight `HEGoSyncNode3D` base with `HEGoNodeSync` (direct `/obj/...` Houdini node sync without wrapping an HDA, optional bidirectional Godot input push, Live Sync cook-count polling), `HEGoGeoSync` (direct `.bgeo`/`.bgeo.sc` sync with file-timestamp watching), and the dynamic **"Sync"** dock tab (`HEGoSyncModule`: Godot ↔ Houdini viewport camera sync & live `/obj` node browser). Both `HEGoInspectorModule` and `HEGoEditorMenu` seamlessly cook/sync and bake `HEGoSyncNode3D` alongside `HEGoNode3D`.
+- **Zero-Boxing C++ Transfer (P2.12)**: `fetch_packed_by_name()` + `GeoCache::attribute_packed()` + `HEGoSurfaceOutput`/`HEGoPointOutput.load_attributes_packed()` & `get_attribute_packed()` write directly into Godot's contiguous `PackedVector3Array` / `PackedVector2Array` / `PackedColorArray` / `PackedFloat32Array` / `PackedInt32Array` / `PackedStringArray` buffers (`ptrw()`) and feed `fetch_surfaces.cpp` end-to-end with zero per-vertex `Variant` boxing.
+- **Data Asset Output & Shelf Tools (P3.15)**: `HEGoDataTable` (`Resource`, `.tres` / JSON / CSV export) + pluggable `HEGoDataOutput` pipeline handler (`hego_data_table` / `hego_data_export_path`) and the dynamic **"Shelf Tools"** dock (`HEGoShelfToolsModule` + `HEGoShelfConfig`) with recursive HDA / Expanded HDA discovery, JSON manifests, category/search filtering, and one-click Generator / Modifier application with automatic selected-node Input 0 wiring.
+
 ### High-Performance C++ HAPI Core & Pluggable Architecture
 - **Batched HAPI IPC**: Deduplicated batch string resolution (`get_strings_batch`), bulk node-level parameter snapshots, tuple-batched parameter writes, cached multi-part geometry & curve reads, $O(N)$ selection splitting, main-thread single-pass mesh extraction, adaptive cook polling, and **0 ObjectDB leaks** on exit.
 - **Pluggable Extension Seams**: Priority-ordered registries for Inputs (`HEGoInputNodes`), Outputs (`HEGoOutputPipeline`), Materials (`HEGoMaterialResolver`), Collisions (`HEGoCollisionBuilder`), Node Post-Processing (`HEGoOutputPostProcessor`), Parameter Widgets (`HEGoParmUIBuilder`), and Editor Modules / Dynamic Panel Tabs (`HEGoEditorModule`). See **[ARCHITECTURE.md](ARCHITECTURE.md)** for full design boundaries.
@@ -80,8 +85,11 @@ GodotHAPI's architecture and feature set are built upon and informed by three pa
 | **P1.7** | Pluggable Input Adapters (HDA-to-HDA, Native Bezier, `TileMapLayer`, `MultiMesh`, BoundingVolume) | Done |
 | **P1.8** | Instancing Enhancements (`MultiMesh` `custom_data`, Packed Primitives / Part Instancer) | Done |
 | **P1.9** | 3D Viewport Interactive Handles (`EditorNode3DGizmoPlugin`) | Done |
-| **P2.10–13** | Unified `NodeSync` / `GeoSync` / Viewport Sync, PDG / TOPs Pipeline, Editable Node Brushes | Planned |
-| **P3.14–15** | KineFX Skeleton & Animation, Data Asset Output, Shelf Tools | Planned |
+| **P2.10** | Unified Sync (`HEGoNodeSync`, `HEGoGeoSync`, Viewport Camera Sync & Scene Browser) | Done |
+| **P2.12** | C++ Zero-Boxing `Packed*Array` Attribute & Surface Transfer | Done |
+| **P3.15** | Data Asset Output (`HEGoDataTable` `.tres`/JSON/CSV) & Shelf Tools Dock | Done |
+| **P2.11 / P2.13** | PDG / TOPs Pipeline & Editable Nodes Viewport Brush | Planned |
+| **P3.14** | KineFX Skeleton & Animation | Planned |
 
 ---
 
@@ -154,6 +162,7 @@ godot --headless --path demo --script res://tests/hego_parms_p02_enhanced_test.g
 godot --headless --path demo --script res://tests/hego_session_sync_p03_test.gd
 godot --headless --path demo --script res://tests/hego_baking_p04_test.gd
 godot --headless --path demo --script res://tests/hego_p1_full_test.gd
+godot --headless --path demo --script res://tests/hego_p2_p3_test.gd
 godot --headless --path demo --script res://tests/hego_refactor_test.gd
 ```
 

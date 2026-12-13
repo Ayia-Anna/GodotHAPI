@@ -76,6 +76,12 @@ public:
 	/// Returns an empty array when the part has no such attribute.
 	godot::Array attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
 
+	/// P2.12 zero-boxing attribute reader: fetches directly into a contiguous Packed*Array
+	/// (PackedVector3Array / PackedVector2Array / PackedColorArray / PackedFloat32Array /
+	/// PackedInt32Array / PackedStringArray), falling back to Array for Vector*i/Dictionary.
+	godot::Variant attribute_packed(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
+	godot::Variant cached_attribute_packed(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
+
 	/// Reads already loaded values without HAPI calls. Warns when not loaded.
 	/// Returns a duplicate so GDScript callers cannot mutate the cache.
 	godot::Array cached_attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name);
@@ -108,6 +114,7 @@ private:
 	std::vector<HAPI_PartInfo> my_parts;
 
 	std::map<std::string, godot::Array> my_attributes;
+	std::map<std::string, godot::Variant> my_packed_attributes;
 	std::map<std::string, godot::PackedStringArray> my_attribute_names;
 
 	std::mutex my_attributes_mutex;

@@ -51,14 +51,6 @@ static func handle(context: HEGoOutputContext) -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = array_mesh
-			mm.use_colors = colors.size() == xforms.size()
-			mm.use_custom_data = custom_data.size() == xforms.size()
-			mm.instance_count = xforms.size()
-			for i in range(xforms.size()):
-				mm.set_instance_transform(i, xforms[i])
-				if mm.use_colors:
-					mm.set_instance_color(i, colors[i])
-				if mm.use_custom_data:
-					mm.set_instance_custom_data(i, custom_data[i])
+			HEGoMultiMeshOutput.populate_multimesh_buffer(mm, xforms, colors, custom_data)
 			mmi.multimesh = mm
 			context.post_process(mmi, {})

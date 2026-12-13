@@ -9,6 +9,7 @@
 #include "util/log/log.h"
 #include "util/material/material_extractor.h"
 #include "util/session/session_sync.h"
+#include "util/session/viewport_sync.h"
 
 #include "hego_nodes/hego_base_node.h"
 
@@ -46,6 +47,7 @@ void initialize_hego_module(ModuleInitializationLevel p_level)
 	ClassDB::register_class<HEGo::HEGoSurfaceOutput>();
 	ClassDB::register_class<HEGo::HEGoSurfaceSelection>();
 	ClassDB::register_class<HEGo::HEGoSessionSync>();
+	ClassDB::register_class<HEGo::HEGoViewportSync>();
 	ClassDB::register_class<HEGo::HEGoMaterialExtractor>();
 	ClassDB::register_class<HEGo::HEGoCopOutput>();
 	ClassDB::register_class<HEGo::HEGoInstancerExtractor>();

@@ -10,10 +10,10 @@ var _inspector_plugin: EditorInspectorPlugin
 
 class _HEGoNodeInspectorPlugin extends EditorInspectorPlugin:
 	func _can_handle(object: Object) -> bool:
-		return object is HEGoNode3D
+		return object is HEGoNode3D or object is HEGoSyncNode3D
 
 	func _parse_begin(object: Object) -> void:
-		if object is HEGoNode3D:
+		if object is HEGoNode3D or object is HEGoSyncNode3D:
 			add_custom_control(HEGoInspectorModule.build_action_bar(object))
 
 
@@ -34,9 +34,9 @@ func detach(plugin: EditorPlugin, _bottom_panel: Control) -> void:
 	_inspector_plugin = null
 
 
-## Builds the Inspector quick-action bar for [param node].
+## Builds the Inspector quick-action bar for [param node] ([HEGoNode3D] or [HEGoSyncNode3D]).
 ## Public and stateless so both EditorInspectorPlugin and headless tests can use it directly.
-static func build_action_bar(node: HEGoNode3D) -> Control:
+static func build_action_bar(node: Node) -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "HEGoInspectorQuickBar"
 
@@ -51,8 +51,9 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	vbox.add_theme_constant_override("separation", 4)
 	margin.add_child(vbox)
 
+	var is_sync_node := node is HEGoSyncNode3D
 	var title := Label.new()
-	title.text = "Houdini Engine Actions"
+	title.text = "Houdini Sync Actions" if is_sync_node else "Houdini Engine Actions"
 	vbox.add_child(title)
 
 	var status_label := Label.new()
@@ -60,46 +61,59 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.visible = false
 
-	# Row 1: Cook Lifecycle
+	# Row 1: Cook / Sync Lifecycle
 	var cook_row := HBoxContainer.new()
-	var recook_btn := Button.new()
-	recook_btn.text = "Recook"
-	recook_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	recook_btn.pressed.connect(func() -> void:
-		if not is_instance_valid(node):
-			return
-		_set_status(status_label, "Cooking...")
-		await node.cook()
-		_set_status(status_label, "Cook finished.")
-	)
+	if is_sync_node:
+		var sync_btn := Button.new()
+		sync_btn.text = "Sync Now"
+		sync_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sync_btn.pressed.connect(func() -> void:
+			if not is_instance_valid(node):
+				return
+			_set_status(status_label, "Syncing...")
+			var ok: bool = await (node as HEGoSyncNode3D).sync_now()
+			_set_status(status_label, "Sync succeeded." if ok else "Sync failed.")
+		)
+		cook_row.add_child(sync_btn)
+	else:
+		var recook_btn := Button.new()
+		recook_btn.text = "Recook"
+		recook_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		recook_btn.pressed.connect(func() -> void:
+			if not is_instance_valid(node):
+				return
+			_set_status(status_label, "Cooking...")
+			await (node as HEGoNode3D).cook()
+			_set_status(status_label, "Cook finished.")
+		)
 
-	var reload_btn := Button.new()
-	reload_btn.text = "Reload HDA"
-	reload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reload_btn.pressed.connect(func() -> void:
-		if not is_instance_valid(node):
-			return
-		_set_status(status_label, "Reloading HDA...")
-		await node.reload_asset(true)
-		_set_status(status_label, "HDA reloaded.")
-	)
+		var reload_btn := Button.new()
+		reload_btn.text = "Reload HDA"
+		reload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		reload_btn.pressed.connect(func() -> void:
+			if not is_instance_valid(node):
+				return
+			_set_status(status_label, "Reloading HDA...")
+			await (node as HEGoNode3D).reload_asset(true)
+			_set_status(status_label, "HDA reloaded.")
+		)
 
-	var reset_btn := Button.new()
-	reset_btn.text = "Reset Parms"
-	reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reset_btn.pressed.connect(func() -> void:
-		if not is_instance_valid(node):
-			return
-		var asset: HEGoAssetNode = node.hego_get_asset_node()
-		if asset != null and asset.get_id() >= 0:
-			await HEGoNodeUtil.await_task(node, asset.revert_all_parms_to_default())
-		await node.cook()
-		_set_status(status_label, "Parameters reset to defaults.")
-	)
+		var reset_btn := Button.new()
+		reset_btn.text = "Reset Parms"
+		reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		reset_btn.pressed.connect(func() -> void:
+			if not is_instance_valid(node):
+				return
+			var asset: HEGoAssetNode = (node as HEGoNode3D).hego_get_asset_node()
+			if asset != null and asset.get_id() >= 0:
+				await HEGoNodeUtil.await_task(node, asset.revert_all_parms_to_default())
+			await (node as HEGoNode3D).cook()
+			_set_status(status_label, "Parameters reset to defaults.")
+		)
 
-	cook_row.add_child(recook_btn)
-	cook_row.add_child(reload_btn)
-	cook_row.add_child(reset_btn)
+		cook_row.add_child(recook_btn)
+		cook_row.add_child(reload_btn)
+		cook_row.add_child(reset_btn)
 	vbox.add_child(cook_row)
 
 	# Row 2: One-Click Baking
@@ -111,8 +125,8 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	bake_scene_btn.pressed.connect(func() -> void:
 		if not is_instance_valid(node):
 			return
-		var res_dir := node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + "_resources")
-		var res := HEGoBaker.bake_to_scene_nodes(node, null, node.bake_replace_mode, res_dir, false)
+		var res_dir: String = node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + "_resources")
+		var res := HEGoBaker.bake_to_scene_nodes(node, null, int(node.bake_replace_mode), res_dir, false)
 		if bool(res.get("ok", false)):
 			_set_status(status_label, "Baked scene node: %s" % res["baked_root"].name)
 		else:
@@ -126,8 +140,8 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	bake_packed_btn.pressed.connect(func() -> void:
 		if not is_instance_valid(node):
 			return
-		var scene_path := node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + ".tscn")
-		var res := HEGoBaker.bake_to_packed_scene(node, scene_path, node.bake_replace_mode, true)
+		var scene_path: String = node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + ".tscn")
+		var res := HEGoBaker.bake_to_packed_scene(node, scene_path, int(node.bake_replace_mode), true)
 		if bool(res.get("ok", false)):
 			_set_status(status_label, "Baked PackedScene: %s" % str(res.get("scene_path", "")))
 		else:
@@ -141,8 +155,8 @@ static func build_action_bar(node: HEGoNode3D) -> Control:
 	bake_res_btn.pressed.connect(func() -> void:
 		if not is_instance_valid(node):
 			return
-		var res_dir := node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + "_resources")
-		var res := HEGoBaker.bake_resources(node, res_dir, node.bake_replace_mode)
+		var res_dir: String = node.bake_folder.path_join(HEGoBaker._safe_file_stem(node.name) + "_resources")
+		var res := HEGoBaker.bake_resources(node, res_dir, int(node.bake_replace_mode))
 		if bool(res.get("ok", false)):
 			_set_status(status_label, "Saved %d resource(s) to %s" % [int(res.get("count", 0)), res_dir])
 		else:

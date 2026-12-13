@@ -33,6 +33,7 @@ static func _ensure_builtins() -> void:
 	register_handler("terrain3d_instancer", 60, HEGoTerrain3DInstancer, HEGoTerrain3DUtil.is_available)
 	register_handler("curve", 50, HEGoCurveOutput)
 	register_handler("sockets", 45, HEGoSocketOutput)
+	register_handler("data_table", 35, HEGoDataOutput)
 
 
 ## Registers (or replaces by [param id]) an output handler. Higher [param priority] runs first.

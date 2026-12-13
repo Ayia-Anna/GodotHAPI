@@ -191,7 +191,26 @@ godot::Array GeoCache::attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner 
 	}
 
 	my_misses++;
-	godot::Array values = HEGo::Util::Attribs::fetch_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+	// Reuse already-fetched packed representation if present to avoid duplicate HAPI IPC.
+	auto packed_it = my_packed_attributes.find(key);
+	godot::Array values;
+	if (packed_it != my_packed_attributes.end())
+	{
+		values = HEGo::Util::Attribs::unpack_variant_to_array(packed_it->second);
+	}
+	else
+	{
+		godot::Variant packed = HEGo::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+		if (packed.get_type() != godot::Variant::NIL)
+		{
+			my_packed_attributes[key] = packed;
+			values = HEGo::Util::Attribs::unpack_variant_to_array(packed);
+		}
+		else
+		{
+			values = HEGo::Util::Attribs::fetch_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+		}
+	}
 	my_attributes[key] = values;
 
 	HEGO_LOG_TRACE(HEGo::Util::Log::Category::ATTRIB,
@@ -199,6 +218,43 @@ godot::Array GeoCache::attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner 
 					" values)");
 
 	return values;
+}
+
+godot::Variant GeoCache::attribute_packed(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name)
+{
+	const std::string key = attribute_key(part, owner, name);
+	std::lock_guard<std::mutex> lock(my_attributes_mutex);
+
+	auto cached = my_packed_attributes.find(key);
+	if (cached != my_packed_attributes.end())
+	{
+		my_hits++;
+		return cached->second;
+	}
+
+	my_misses++;
+	godot::Variant packed = HEGo::Util::Attribs::fetch_packed_by_name(my_session_mgr->get_session(), my_geo_info, part, owner, name.utf8().get_data());
+	my_packed_attributes[key] = packed;
+	return packed;
+}
+
+godot::Variant GeoCache::cached_attribute_packed(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name)
+{
+	std::lock_guard<std::mutex> lock(my_attributes_mutex);
+	const std::string key = attribute_key(part, owner, name);
+	auto cached = my_packed_attributes.find(key);
+	if (cached != my_packed_attributes.end())
+	{
+		my_hits++;
+		return cached->second;
+	}
+	auto arr_cached = my_attributes.find(key);
+	if (arr_cached != my_attributes.end())
+	{
+		my_hits++;
+		return arr_cached->second.duplicate();
+	}
+	return godot::Variant();
 }
 
 godot::Array GeoCache::cached_attribute(const HAPI_PartInfo &part, HAPI_AttributeOwner owner, const godot::String &name)
