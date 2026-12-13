@@ -15,6 +15,23 @@ GodotHAPI is a C++17 GDExtension and modular GDScript plugin that brings full pr
 
 ---
 
+## Documentation / 完整文档
+
+> **[English Documentation](docs/en/README.md)** | **[简体中文文档](docs/zh/README.md)** | **[Architecture Guide](ARCHITECTURE.md)**
+
+| Topic / 主题 | English | 简体中文 |
+| :--- | :--- | :--- |
+| Getting Started, Sessions & Coordinate Systems | [Getting Started](docs/en/getting-started.md) | [快速开始、会话与坐标系](docs/zh/getting-started.md) |
+| Assets, Cooking Lifecycle & Complete Parameters | [Assets & Parameters](docs/en/assets-and-parameters.md) | [资产加载、Cook 与参数系统](docs/zh/assets-and-parameters.md) |
+| Inputs & Pluggable Input Adapters (`GridMap`, `NavMesh`, 2D/3D) | [Inputs](docs/en/inputs.md) | [输入系统与可插拔适配器](docs/zh/inputs.md) |
+| Outputs: Meshes, Collisions, Instancing, Sockets & Data Assets | [Outputs & Data](docs/en/outputs-meshes-instancing.md) | [输出系统：网格、碰撞、实例化与数据资产](docs/zh/outputs-meshes-instancing.md) |
+| Materials, Custom Godot `.gdshader` & Copernicus (COPs) | [Materials, Shaders & COPs](docs/en/materials-shaders-cops.md) | [材质、自定义 `.gdshader` 与 COPs](docs/zh/materials-shaders-cops.md) |
+| Sync, Baking, Variant `MeshLibrary`, 3D Handles & Shelf Tools | [Sync, Baking & Shelf](docs/en/sync-baking-handles-shelf.md) | [同步、烘焙、3D 视口手柄与工具架](docs/zh/sync-baking-handles-shelf.md) |
+| Complete Attributes & Groups Reference | [Attributes & Groups](docs/en/attributes-and-groups.md) | [属性与分组速查手册](docs/zh/attributes-and-groups.md) |
+| Scripting API, Extending & Troubleshooting | [Scripting & Extending](docs/en/scripting-and-extending.md) | [脚本 API、自定义扩展与排错](docs/zh/scripting-and-extending.md) |
+
+---
+
 ## Reference Baselines / 参考基线
 
 GodotHAPI's architecture and feature set are built upon and informed by three parallel reference baselines:

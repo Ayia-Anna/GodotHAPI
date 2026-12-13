@@ -17,6 +17,8 @@ exclude_patterns = [
     ".DS_Store",
     ".tmp_rst/**",
     "tools/**",
+    "en/**",
+    "zh/**",
 ]
 
 html_theme = "sphinx_rtd_theme"
